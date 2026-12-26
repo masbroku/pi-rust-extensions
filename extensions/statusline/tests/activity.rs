@@ -45,6 +45,18 @@ fn manual_and_hidden_respect_placement_and_badges() {
 }
 
 #[test]
+fn narrow_rows_keep_failure_counts_and_daemon_input_requests() {
+    let mut state = busy();
+    state.activity.remove("build");
+    state
+        .activity
+        .insert("daemon".into(), "⧉ 1 needs input · ← agents".into());
+    let layout = builtin(json!({"chip":"block","segments":["dir"]}));
+    let rows = plain(&layout.render(&state, 38));
+    assert_eq!(rows[1], "agents: 3● bg: 2● 1✗ ⧉ 1 needs input");
+}
+
+#[test]
 fn narrow_activity_row_shares_space_between_sources() {
     let state = busy();
     for chip in [

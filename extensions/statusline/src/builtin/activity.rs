@@ -19,11 +19,11 @@ impl BuiltinStatusLine {
         {
             return None;
         }
-        let mut pieces: Vec<_> = MODULES
+        let (segments, mut pieces): (Vec<_>, Vec<_>) = MODULES
             .into_iter()
             .filter(|&segment| !self.shows(segment))
-            .filter_map(|segment| self.piece(&Item::segment(segment), snapshot))
-            .collect();
+            .filter_map(|segment| Some((segment, self.piece(&Item::segment(segment), snapshot)?)))
+            .unzip();
         if pieces.is_empty() {
             return None;
         }
@@ -31,8 +31,27 @@ impl BuiltinStatusLine {
         if visible_width(&full) <= width {
             return Some(full);
         }
-        // On narrow terminals drop decoration before content. Give short summaries
-        // their full width and share the rest rather than losing the rightmost one.
+        // Drop decoration first. Keep the counts visible even when state names won't fit.
+        let plain = join(Chip::Plain, &pieces, " ", false);
+        if visible_width(&plain) <= width {
+            return Some(plain);
+        }
+        for (segment, piece) in segments.into_iter().zip(&mut pieces) {
+            piece.text = match segment {
+                Segment::Subagents | Segment::BackgroundTasks => piece
+                    .text
+                    .replace(" running", "●")
+                    .replace(" queued", "◌")
+                    .replace(" completed", "✓")
+                    .replace(" failed", "✗")
+                    .replace(" killed", "■")
+                    .replace(" timed out", "◷")
+                    .replace(", ", " "),
+                Segment::Daemon => piece.text.trim_end_matches(" · ← agents").to_owned(),
+                _ => continue,
+            };
+        }
+        // Give short summaries their full width and share the rest.
         let mut room = width.saturating_sub(pieces.len() - 1);
         let mut order: Vec<_> = (0..pieces.len()).collect();
         order.sort_by_key(|&index| visible_width(&pieces[index].text));
