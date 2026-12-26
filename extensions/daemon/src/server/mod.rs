@@ -242,12 +242,15 @@ impl Daemon {
     fn trim_ended(&self) {
         let keep = self.config().keep_ended;
         let mut sessions = self.sessions.lock().unwrap();
-        let mut ended: Vec<(u64, String)> = sessions
+        let mut ended: Vec<(bool, u64, String)> = sessions
             .iter()
             .filter(|s| !s.is_live() && !s.lock().info.pinned)
             .map(|s| {
                 let info = s.lock();
+                // Transient sessions go first: Paseo starts some only to list the models, and they
+                // must not push out agents that a user can respawn.
                 (
+                    !info.info.transient,
                     info.info.ended_at.unwrap_or(info.info.created_at),
                     s.id.clone(),
                 )
@@ -259,7 +262,7 @@ impl Daemon {
         ended.sort();
         let drop_ids: Vec<String> = ended[..ended.len() - keep]
             .iter()
-            .map(|(_, id)| id.clone())
+            .map(|(_, _, id)| id.clone())
             .collect();
         sessions.retain(|s| !drop_ids.contains(&s.id));
     }

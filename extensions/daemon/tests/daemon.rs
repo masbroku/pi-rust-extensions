@@ -167,6 +167,26 @@ fn a_proxy_pipes_stdio_and_its_unnamed_agent_stops_when_the_client_left() {
 }
 
 #[test]
+fn ended_unnamed_proxies_leave_the_list_before_other_agents() {
+    let daemon = Daemon::new(json!({"keepEnded": 1}));
+    daemon.agents(&["new", "-d", "-n", "mine"]);
+    daemon.wait_for("mine", "running", live);
+    daemon.agents(&["stop", "mine"]);
+    for _ in 0..3 {
+        let mut pipe = daemon.spawn_proxy(&["--daemon", "--mode", "rpc"]);
+        pipe.send("x");
+        pipe.line();
+        pipe.finish();
+        eventually("the unnamed agent ended", || {
+            daemon.sessions().iter().all(|s| !live(s)).then_some(())
+        })
+        .unwrap();
+    }
+    assert_eq!(daemon.session("mine").unwrap()["state"], "stopped");
+    assert!(daemon.sessions().len() <= 2, "{:?}", daemon.sessions());
+}
+
+#[test]
 fn a_named_proxy_reconnects_and_the_newest_connection_takes_over() {
     let daemon = Daemon::new(json!({}));
     let mut first = daemon.spawn_proxy(&["--daemon=editor", "--mode", "acp"]);
