@@ -186,7 +186,7 @@ async fn tools_notify_and_shutdown_over_protocol() {
 #[tokio::test]
 async fn bg_command_and_tasks_panel_over_protocol() {
     let temp = Temp::new();
-    let ctx = json!({"cwd":temp.0,"hasUI":true,"sessionId":"ui"});
+    let ctx = json!({"cwd":temp.0,"hasUI":true,"sessionId":"ui","mode":"tui"});
     let mut host = Host::start();
     let init =
         json!({"protocolVersion":1,"cwd":temp.0,"agentDir":temp.0.join("agent"),"hasUI":true});
@@ -215,6 +215,17 @@ async fn bg_command_and_tasks_panel_over_protocol() {
         .find(|r| r["method"] == "ui.setStatus")
         .unwrap();
     assert_eq!(status["params"]["text"], "bg: 1 running");
+    let activity = host
+        .requests
+        .iter()
+        .find(|r| r["method"] == "events.emit" && r["params"]["channel"] == "statusline:activity")
+        .unwrap();
+    assert_eq!(
+        activity["params"]["data"],
+        json!({
+            "id":"background-tasks","sessionId":"ui","text":"bg: 1 running"
+        })
+    );
     assert!(host.requests.iter().any(|r| r["method"] == "ui.setWidget"));
 
     host.send(json!({"jsonrpc":"2.0","id":2,"method":"command.run","params":{"name":"tasks","args":"","ctx":ctx}})).await;
