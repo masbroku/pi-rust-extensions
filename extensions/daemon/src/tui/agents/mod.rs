@@ -15,7 +15,7 @@ pub use run::{AgentsView, End};
 
 use super::field::Field;
 use super::paint::{Note, Tone};
-use crate::proto::{SessionInfo, State, TranscriptItem};
+use crate::proto::SessionInfo;
 use crate::view::{self, Group};
 
 /// The id of the row that shows the rest of the completed agents.
@@ -114,7 +114,7 @@ pub struct Agents {
     pub query: Field,
     pub selected: Option<String>,
     pub peek: bool,
-    pub transcript: Option<(String, Vec<TranscriptItem>)>,
+    pub transcript: Option<(String, preview::Transcript)>,
     pub target: Target,
     pub note: Option<Note>,
     pub frame: usize,
@@ -124,6 +124,9 @@ pub struct Agents {
     pub leave_key: String,
     /// Shows every completed agent.
     expanded: bool,
+    top: usize,
+    page: usize,
+    help_top: usize,
     armed: Option<(Armed, Instant)>,
 }
 
@@ -147,6 +150,9 @@ impl Agents {
             back: None,
             leave_key: String::new(),
             expanded: false,
+            top: 0,
+            page: 10,
+            help_top: 0,
             armed: None,
         }
     }
@@ -250,10 +256,7 @@ impl Agents {
 
     /// Whether anything on the screen moves.
     pub fn animating(&self) -> bool {
-        self.sessions
-            .iter()
-            .any(|s| matches!(s.state, State::Working | State::Starting))
-            || self.note.as_ref().is_some_and(|n| n.tone == Tone::Busy)
+        self.note.as_ref().is_some_and(|n| n.tone == Tone::Busy)
     }
 }
 

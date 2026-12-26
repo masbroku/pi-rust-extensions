@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use pi_ext_sdk::{Host, PanelEvent};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::View;
 use super::agents::{Agents, AgentsView, End};
@@ -24,7 +24,7 @@ pub async fn agents(host: &Host) -> pi_ext_sdk::Result<Option<String>> {
     if let Some(warning) = warning {
         view.state.tell(Tone::Bad, warning);
     }
-    Ok(match show(host, &mut view).await? {
+    Ok(match show(host, &mut view, true).await? {
         Some(End::Open(id)) => Some(id),
         Some(End::Shell) => {
             // This panel belongs to foreground pi, not a detachable daemon session.
@@ -41,11 +41,15 @@ pub async fn agents(host: &Host) -> pi_ext_sdk::Result<Option<String>> {
 /// `/daemon`: the settings page.
 pub async fn settings(host: &Host) -> pi_ext_sdk::Result<()> {
     let mut view = SettingsView::open(crate::bridge::paths(host)).await;
-    show(host, &mut view).await.map(drop)
+    show(host, &mut view, false).await.map(drop)
 }
 
 /// Shows a page in a panel until it ends; `None` when pi closed the panel.
-async fn show<V: View>(host: &Host, view: &mut V) -> pi_ext_sdk::Result<Option<V::End>> {
+async fn show<V: View>(
+    host: &Host,
+    view: &mut V,
+    fullscreen: bool,
+) -> pi_ext_sdk::Result<Option<V::End>> {
     let paint: Box<dyn Paint> = match host.theme().await {
         Ok(theme) => Box::new(ThemePaint(theme)),
         Err(_) => Box::new(AnsiPaint),
@@ -54,9 +58,22 @@ async fn show<V: View>(host: &Host, view: &mut V) -> pi_ext_sdk::Result<Option<V
     let size = |value: Option<u64>, default: usize| value.map_or(default, |v| v as usize);
     let mut width = size(snapshot.as_ref().and_then(|s| s.terminal_width), 100);
     let rows = size(snapshot.as_ref().and_then(|s| s.terminal_height), 30);
-    let mut height = rows.saturating_sub(HOST_ROWS).max(10);
+    let panel_height = |rows: usize| {
+        if fullscreen {
+            rows
+        } else {
+            rows.saturating_sub(HOST_ROWS).max(10)
+        }
+    };
+    let mut height = panel_height(rows);
     let mut shown = view.lines(paint.as_ref(), width, height);
-    let mut panel = host.panel(shown.clone()).open().await?;
+    // An inline panel shares rows with the editor's widgets and footer as they change.
+    let mut builder = host.panel(shown.clone());
+    if fullscreen {
+        builder = builder
+            .overlay_options(json!({"width":"100%", "maxHeight":"100%", "anchor":"top-left"}));
+    }
+    let mut panel = builder.open().await?;
     let mut tick = tokio::time::interval(Duration::from_millis(120));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut quiet_ticks = 0u32;
@@ -67,7 +84,7 @@ async fn show<V: View>(host: &Host, view: &mut V) -> pi_ext_sdk::Result<Option<V
                 PanelEvent::Resize(now) => {
                     width = now;
                     if let Some(rows) = panel.height() {
-                        height = rows.saturating_sub(HOST_ROWS).max(10);
+                        height = panel_height(rows);
                     }
                 }
                 PanelEvent::Key(key) => {

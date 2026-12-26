@@ -186,13 +186,16 @@ impl Drop for Screen {
     }
 }
 
-fn draw(lines: &[String], width: usize) {
-    let mut frame = String::with_capacity(lines.len() * (width + 8));
-    frame.push_str("\x1b[?2026h\x1b[H");
+fn frame(lines: &[String], shown: &[String], width: usize) -> String {
+    let mut frame = String::from("\x1b[?2026h");
+    if shown.is_empty() {
+        frame.push_str("\x1b[2J");
+    }
     for (i, line) in lines.iter().enumerate() {
-        if i > 0 {
-            frame.push_str("\r\n");
+        if shown.get(i) == Some(line) {
+            continue;
         }
+        frame.push_str(&format!("\x1b[{};1H", i + 1));
         frame.push_str(line);
         frame.push_str("\x1b[0m");
         // After a full-width line the cursor sits on the last column, where erasing would
@@ -201,10 +204,24 @@ fn draw(lines: &[String], width: usize) {
             frame.push_str("\x1b[K");
         }
     }
-    frame.push_str("\x1b[J\x1b[?2026l");
-    let mut stdout = io::stdout().lock();
-    let _ = stdout.write_all(frame.as_bytes());
-    let _ = stdout.flush();
+    if shown.len() > lines.len() {
+        frame.push_str(&format!("\x1b[{};1H\x1b[J", lines.len() + 1));
+    }
+    frame.push_str("\x1b[?2026l");
+    frame
+}
+
+#[cfg(test)]
+#[test]
+fn a_frame_only_rewrites_changed_rows() {
+    let shown = ["header".into(), "selection".into(), "footer".into()];
+    let next = ["header".into(), "short".into(), "footer".into()];
+    let diff = frame(&next, &shown, 10);
+    assert!(diff.contains("\x1b[2;1Hshort\x1b[0m\x1b[K"));
+    assert!(!diff.contains("header") && !diff.contains("footer"));
+    assert!(!diff.contains("\x1b[J"));
+    assert!(frame(&next[..2], &shown, 10).contains("\x1b[3;1H\x1b[J"));
+    assert!(frame(&next, &[], 10).contains("\x1b[2J"));
 }
 
 /// Shows a page until it ends; `None` when the terminal closed.
@@ -217,12 +234,18 @@ async fn show<V: View>(view: &mut V, stdin: &mut StdinReader) -> io::Result<Opti
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut quiet_ticks = 0u32;
     let mut shown: Vec<String> = Vec::new();
+    let mut dirty = true;
     loop {
-        let lines = view.lines(&AnsiPaint, size.0 as usize, size.1 as usize);
-        if lines != shown {
-            draw(&lines, size.0 as usize);
-            shown = lines;
+        if dirty {
+            let lines = view.lines(&AnsiPaint, size.0 as usize, size.1 as usize);
+            if lines != shown {
+                let mut stdout = io::stdout().lock();
+                stdout.write_all(frame(&lines, &shown, size.0 as usize).as_bytes())?;
+                stdout.flush()?;
+                shown = lines;
+            }
         }
+        dirty = true;
         tokio::select! {
             input = stdin.recv() => {
                 let Some(bytes) = input else {
@@ -237,15 +260,16 @@ async fn show<V: View>(view: &mut V, stdin: &mut StdinReader) -> io::Result<Opti
             event = view.next_event() => view.on_event(event).await,
             _ = resizes.next() => {
                 let now = term::size();
-                if now != size {
+                dirty = now != size;
+                if dirty {
                     size = now;
                     shown.clear();
                 }
             }
             _ = tick.tick() => {
-                // Working marks move with each tick; otherwise the ages move once a second.
                 quiet_ticks += 1;
-                if view.animating() || quiet_ticks >= 8 {
+                dirty = view.animating() || quiet_ticks >= 8;
+                if dirty {
                     quiet_ticks = 0;
                     view.tick().await;
                 }

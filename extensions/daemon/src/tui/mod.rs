@@ -18,7 +18,7 @@ pub(crate) trait View {
     type End;
     type Update;
 
-    fn lines(&self, paint: &dyn Paint, width: usize, height: usize) -> Vec<String>;
+    fn lines(&mut self, paint: &dyn Paint, width: usize, height: usize) -> Vec<String>;
     /// Handles a key; `Some` ends the page.
     async fn key(&mut self, key: Key) -> Option<Self::End>;
     /// Waits for the next update without consuming it on cancellation.

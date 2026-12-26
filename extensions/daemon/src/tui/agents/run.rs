@@ -207,8 +207,8 @@ impl View for AgentsView {
     type End = End;
     type Update = Update;
 
-    fn lines(&self, paint: &dyn Paint, width: usize, height: usize) -> Vec<String> {
-        render::render(&self.state, paint, width, height)
+    fn lines(&mut self, paint: &dyn Paint, width: usize, height: usize) -> Vec<String> {
+        render::render(&mut self.state, paint, width, height)
     }
 
     async fn key(&mut self, key: Key) -> Option<End> {

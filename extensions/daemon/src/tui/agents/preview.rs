@@ -6,11 +6,11 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use super::{Agents, Tone};
+use super::Agents;
 use crate::proto::{Event, TranscriptItem, methods as m};
 use crate::tui::link::Link;
 
-type Transcript = Result<Vec<TranscriptItem>, String>;
+pub(super) type Transcript = Result<Vec<TranscriptItem>, String>;
 type Fetch = Pin<Box<dyn Future<Output = Transcript> + Send>>;
 
 pub enum Update {
@@ -81,10 +81,7 @@ impl Preview {
             && state.peek
             && state.selected.as_ref() == Some(&id)
         {
-            match result {
-                Ok(items) => state.transcript = Some((id, items)),
-                Err(err) => state.tell(Tone::Bad, err),
-            }
+            state.transcript = Some((id, result));
         }
     }
 }

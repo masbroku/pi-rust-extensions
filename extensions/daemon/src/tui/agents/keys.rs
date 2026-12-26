@@ -6,6 +6,7 @@ use pi_ext_sdk::Key;
 
 use super::input::{self, Line};
 use super::{Action, Agents, Armed, Field, GroupBy, MORE, Mode, Tone};
+use crate::proto::Kind;
 use crate::tui::{NEWLINE, OPEN};
 
 /// How long a key waits for its second press.
@@ -23,7 +24,17 @@ impl Agents {
             .filter(|(_, at)| at.elapsed() < ARMED_FOR)
             .map(|(armed, _)| armed);
         match std::mem::replace(&mut self.mode, Mode::Normal) {
-            Mode::Help => Action::None,
+            Mode::Help => {
+                match key {
+                    Key::Down => self.help_top += 1,
+                    Key::Up => self.help_top = self.help_top.saturating_sub(1),
+                    Key::PageDown => self.help_top += self.page,
+                    Key::PageUp => self.help_top = self.help_top.saturating_sub(self.page),
+                    _ => return Action::None,
+                }
+                self.mode = Mode::Help;
+                Action::None
+            }
             Mode::Find => self.key_find(key),
             Mode::Rename { id } => self.key_rename(key, id),
             Mode::Normal => self.key_normal(key, armed),
@@ -53,8 +64,8 @@ impl Agents {
             Key::Escape => return Action::Quit { back: true },
             Key::Up => return self.move_by(-1),
             Key::Down => return self.move_by(1),
-            Key::PageUp => return self.move_by(-10),
-            Key::PageDown => return self.move_by(10),
+            Key::PageUp => return self.move_by(-(self.page as isize)),
+            Key::PageDown => return self.move_by(self.page as isize),
             Key::Home if empty => return self.move_by(-10_000),
             Key::End if empty => return self.move_by(10_000),
             Key::Unknown(name) if name == NEWLINE => self.input.insert("\n"),
@@ -71,7 +82,10 @@ impl Agents {
             Key::Unknown(name) if name == OPEN && !empty => return self.submit(true),
             Key::Right if empty => return self.open(),
             Key::Char(' ') if empty => return self.toggle_peek(),
-            Key::Char('?') if empty => self.mode = Mode::Help,
+            Key::Char('?') if empty => {
+                self.help_top = 0;
+                self.mode = Mode::Help;
+            }
             Key::Tab => {
                 if let [command, ..] = input::matching(&self.input.text).as_slice() {
                     self.input = Field::with(&format!("{} ", command.name));
@@ -117,6 +131,7 @@ impl Agents {
             return Action::None;
         }
         match self.current() {
+            Some(info) if info.kind != Kind::Pty => self.toggle_peek(),
             Some(info) => Action::Open(info.id.clone()),
             None => Action::None,
         }
