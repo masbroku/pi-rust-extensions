@@ -1,8 +1,8 @@
 //! How sessions look in the CLI, the agents view, and the panel in pi.
 
-use pi_ext_sdk::style::Color;
+use pi_ext_sdk::style::{Color, strip};
 
-use crate::proto::{Attention, SessionInfo, State};
+use crate::proto::{Attention, CONNECTION_CLOSED, Kind, SessionInfo, State};
 use crate::util;
 
 /// Frames of a working session's mark.
@@ -34,14 +34,16 @@ pub enum Group {
     NeedsInput,
     Working,
     Completed,
+    Closed,
 }
 
 impl Group {
-    pub const ALL: [Group; 4] = [
+    pub const ALL: [Group; 5] = [
         Group::Pinned,
         Group::NeedsInput,
         Group::Working,
         Group::Completed,
+        Group::Closed,
     ];
 
     pub fn label(self) -> &'static str {
@@ -50,6 +52,7 @@ impl Group {
             Group::NeedsInput => "Needs input",
             Group::Working => "Working",
             Group::Completed => "Completed",
+            Group::Closed => "Closed",
         }
     }
 }
@@ -60,6 +63,7 @@ pub fn state_group(info: &SessionInfo) -> Group {
         (_, State::Working | State::Starting) => Group::Working,
         (_, State::Asking) => Group::NeedsInput,
         (Some(Attention::Input | Attention::Error), State::Idle) => Group::NeedsInput,
+        (_, State::Stopped) if empty_connection(info) => Group::Closed,
         _ => Group::Completed,
     }
 }
@@ -78,6 +82,46 @@ pub fn state_label(info: &SessionInfo) -> &'static str {
         (Some(attention), _) => attention.label(),
         (_, state) => state.label(),
     }
+}
+
+/// An unnamed editor or Paseo connection that stopped when its client left.
+fn disconnected(info: &SessionInfo) -> bool {
+    info.transient
+        && info.kind != Kind::Pty
+        && info.state == State::Stopped
+        && info.exit_reason.as_deref() == Some(CONNECTION_CLOSED)
+}
+
+fn empty_connection(info: &SessionInfo) -> bool {
+    if info.pinned
+        || !disconnected(info)
+        || info.attention.is_some()
+        || info.status.error.is_some()
+        || !info.meta.is_empty()
+        || conversation(info).is_some()
+    {
+        return false;
+    }
+    // Renaming a transient session leaves it transient. Keep custom names visible.
+    let base = util::clean_name(&util::base_name(&info.cwd));
+    info.name == base
+        || info
+            .name
+            .strip_prefix(&base)
+            .and_then(|suffix| suffix.strip_prefix('-'))
+            .is_some_and(|n| n.parse::<u64>().is_ok_and(|n| n >= 2))
+}
+
+fn conversation(info: &SessionInfo) -> Option<&str> {
+    let status = &info.status;
+    [
+        status.session_name.as_deref(),
+        status.last_prompt.as_deref(),
+        status.last_text.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|text| !text.trim().is_empty())
 }
 
 /// What the session does or did last, in one line.
@@ -99,6 +143,14 @@ pub fn activity(info: &SessionInfo) -> String {
             .map(|error| util::first_line(error, 200))
             .or_else(text)
             .or_else(prompt),
+        State::Exited | State::Stopped if info.kind != Kind::Pty => match conversation(info) {
+            Some(line) => Some(util::first_line(&strip(line), 200)),
+            None if disconnected(info) => {
+                let branch = status.git_branch.as_deref().unwrap_or("disconnected");
+                Some(format!("{branch} · {}", info.id))
+            }
+            None => info.exit_reason.clone(),
+        },
         State::Exited | State::Stopped => text().or_else(|| info.exit_reason.clone()),
         State::Failed | State::Lost => {
             let reason = info.exit_reason.clone().unwrap_or_default();
@@ -151,6 +203,7 @@ pub fn counts<'a>(sessions: impl Iterator<Item = &'a SessionInfo>) -> Vec<(Group
         (Group::NeedsInput, 0),
         (Group::Working, 0),
         (Group::Completed, 0),
+        (Group::Closed, 0),
     ];
     for session in sessions {
         let group = state_group(session);
