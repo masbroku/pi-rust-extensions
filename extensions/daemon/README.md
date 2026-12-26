@@ -154,7 +154,7 @@ All other arguments go to pi. `PI_DAEMON_NAME` sets the name for clients that ca
 | `notify.terminal` | `auto` | `auto` (OSC 9 in terminals known to show it), `osc`, `bell`, or `off` |
 | `notify.desktop` | `false` | Desktop notifications |
 | `statusLine` | `true` | The status line in pi |
-| `keepEnded` | `50` | Ended agents kept in the list; unnamed `--daemon` agents are dropped first |
+| `keepEnded` | `50` | Ended agents kept in the list; unnamed `--daemon` agents are dropped first, and none in its first 20 seconds |
 | `piBin` | | The pi program of new agents; default `PI_BIN`, else the pi that started the command, else `pi` on `PATH` |
 | `defaultArgs` | `[]` | pi arguments before each agent's own |
 | `worktreeDir` | | Where `--worktree` creates worktrees |

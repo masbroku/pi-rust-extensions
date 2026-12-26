@@ -27,8 +27,8 @@ use crate::util::now_ms;
 
 pub use session::{Session, StopKind};
 
-/// How long an ended transient session stays in the list at least.
-const RECENT_MS: u64 = 10_000;
+/// How long an ended session stays in the list at least; longer than the longest restart delay.
+const RECENT_MS: u64 = 20_000;
 
 /// Writes a timestamped line to the daemon log (stderr).
 macro_rules! dlog {
@@ -251,11 +251,10 @@ impl Daemon {
             .filter(|s| {
                 let inner = s.lock();
                 let info = &inner.info;
-                // A client may still reconnect to a transient session that ended just now.
-                let recent = info.transient
-                    && info
-                        .ended_at
-                        .is_none_or(|at| now.saturating_sub(at) < RECENT_MS);
+                // A client may still reconnect to it, or `restart` start it again.
+                let recent = info
+                    .ended_at
+                    .is_none_or(|at| now.saturating_sub(at) < RECENT_MS);
                 inner.live.is_none() && !info.pinned && !recent
             })
             .map(|s| {

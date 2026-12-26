@@ -181,10 +181,12 @@ fn ended_unnamed_proxies_leave_the_list_before_other_agents() {
             daemon.sessions().iter().all(|s| !live(s)).then_some(())
         })
         .unwrap();
+        // It stays for some seconds, so that a client can still find it.
+        assert!(daemon.sessions().len() >= 2);
     }
     assert_eq!(daemon.session("mine").unwrap()["state"], "stopped");
-    // They stay for some seconds, so that a client can still find them, and then make room.
-    std::thread::sleep(std::time::Duration::from_secs(11));
+    // Then they make room.
+    std::thread::sleep(std::time::Duration::from_secs(21));
     daemon.agents(&["new", "-d", "-n", "next"]);
     let mut names: Vec<_> = daemon
         .sessions()
@@ -207,7 +209,6 @@ fn a_crash_restarts_a_named_agent_and_no_unnamed_one() {
     std::fs::write(&broken, script).unwrap();
     std::fs::set_permissions(&broken, std::fs::Permissions::from_mode(0o755)).unwrap();
     daemon.ok(&["config", "set", "piBin", &broken.display().to_string()]);
-    let args = daemon.path("args");
 
     let mut unnamed = daemon.spawn_proxy(&["--daemon", "--mode", "rpc"]);
     unnamed.send("x");
@@ -217,7 +218,9 @@ fn a_crash_restarts_a_named_agent_and_no_unnamed_one() {
     assert_eq!(named.wait().0, Some(3));
     // The restart of the unnamed agent would come first.
     daemon.wait_for("named", "restarted", |s| s["restarts"] == 1);
-    assert_eq!(lines(&args).len(), 3, "{:?}", lines(&args));
+    let sessions = daemon.sessions();
+    let other = sessions.iter().find(|s| s["name"] != "named").unwrap();
+    assert_eq!(other["restarts"], 0);
 }
 
 #[test]
