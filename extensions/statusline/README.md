@@ -102,7 +102,7 @@ Pi v0.13.8 and earlier do not report Fast Mode to extensions. On these hosts the
 
 `~/.pi/agent/ext/statusline.json` (global) and `<cwd>/.pi/ext/statusline.json` (project, wins per key). The keys are: `type`, `preset`, `chip` (`style`), `theme`, `icons`, `layout`, `contextBarStyle`, `rightPadding`, `fastModeDisplay`, `activityDisplay`, `segments`, `separator`, `colors`, `padding`, `command`, `refreshInterval`. In a git worktree without this file, the main checkout's copy applies.
 
-The project editor previews inherited values. Choosing a project preset resets inherited layout and style overrides for that project.
+The project editor previews inherited values. Choosing a project preset resets inherited layout and style overrides for that project. Choosing **preset** for just the shape, palette, icons or separator resets only that setting. The editor writes `null` to mask a global override; deleting the key inherits the global value again.
 
 Without either file, the old `statusLine` setting applies (through `settings.get`, with `command` from `~/.pi/agent/settings.json` only). Without that too, the `minimal` preset applies.
 
@@ -110,7 +110,23 @@ In a project that is not trusted, `command` and the `command`, `claude`, and `cu
 
 ## Builtin spacing
 
-Crowded rows shorten paths and session names inside the badge before drawing its edges. Context bars can collapse to a percentage. Secondary modules yield space to the model, thinking level, and Fast Mode. Rounded caps supply their own padding. Adjacent Powerline or slanted badges with identical fills have a visible gap.
+Block, rounded, Powerline and slanted badges touch by default. Rounded caps wrap the whole group. Powerline and slanted shapes use a thin divider when adjacent fills match. **Separator** adds a gap or symbol between badges. Choose **none** (`"separator": ""`) to join them again.
+
+**Alignment** controls each row. `spread` pushes modules after `fill` to the right, even if the left side is empty. `stacked` breaks at `fill`. The other modes ignore `fill`: `compact` groups badges on the left, `center` centers the group, and `right` aligns it to the right. Margins apply before alignment.
+
+In **Modules / order**, press Enter on a module, then choose **width ≥ 80** to hide it below 80 columns. Choose **always show** to remove that limit. Ctrl+S saves the layout. In JSON, `minWidth` accepts any nonnegative number of whole terminal columns, including margins:
+
+```json
+{
+  "preset": "powerline",
+  "segments": [
+    "dir", {"segment": "branch", "minWidth": 60},
+    "fill", "modelWithReasoning", {"segment": "contextBar", "minWidth": 80}
+  ]
+}
+```
+
+The width check happens before fitting. If space is still tight, the renderer can shorten paths, session names and model labels, reduce a context bar to its percentage, or omit secondary badges. A hidden activity module does not reappear on the automatic row.
 
 Named palettes adjust low-contrast text for Pi's light or dark appearance. Chip fills, terminal tokens and explicit color overrides keep their configured colors.
 
