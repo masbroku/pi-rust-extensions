@@ -19,7 +19,7 @@ Use Home and End to jump to the first and last items, or Page Up and Page Down t
 
 ## Presets and modules
 
-Run `/statusline focus` for a single underlined row, `/statusline monitor` for the current tool and context meter, or `/statusline ledger` for routing, cache and cost totals. Use **Palette** to try `aurora`, `graphite`, `citrus`, `orchid`, `tidepool` or `ember` independently of the layout.
+Run `/statusline focus` for a single underlined row, `/statusline monitor` for the current tool and context meter, or `/statusline ledger` for routing, cache and cost totals. Use **Palette** to change the colors without changing the layout.
 
 **Pill shape** includes `rail` (a colored vertical mark) and `underline` (colored underlined text). Neither requires a Nerd Font. **Context meter** changes the ten cells of `contextBar` without changing their meaning. Choose `braille` (default), `blocks`, `dots` or `ascii`. If the current layout has no bar, select `contextBar` in **Context display** first. **Right padding** reserves columns at the right edge of builtin rows, including the activity row. Both margins accept 0–40 columns in JSON.
 
@@ -136,7 +136,17 @@ Open `/statusline`, choose a scope, then choose **Badge colors**. Select a badge
 
 Choose a color token, a swatch, or a custom `#rrggbb` color. The footer previews the highlighted color. Apply saves the badge colors; Esc discards unsaved changes. Reset removes that badge's background and text overrides and restores its inherited colors. Backgrounds appear on block, rounded, powerline, and slanted shapes. Plain, brackets, dot, rail, and underline shapes use text colors.
 
-The **Palette** list includes `ocean`, `forest`, `sunset`, `pastel`, `high-contrast`, and `paper`, alongside the existing palettes. A palette sets the default badge colors. Filled badges pick dark or light text for contrast unless you set a text color yourself.
+**Palette** shows sample badges for each color scheme. On a narrow terminal it shows three badges or a row of swatches. Type a name, color or style such as `blue`, `muted` or `dark` to filter the list. The footer previews your current layout; Enter saves and Esc cancels.
+
+| Look | Palettes to try |
+| --- | --- |
+| Dark with one bright accent | `carbon`, `midnight`, `signal` |
+| Muted and warm | `everforest`, `kanagawa`, `espresso`, `velvet` |
+| Light backgrounds | `catppuccin-latte`, `rose-pine-dawn`, `frost`, `paper` |
+| Vivid colors | `synthwave`, `cobalt`, `citrus`, `aurora` |
+| Soft colors | `orchid`, `tidepool`, `pastel`, `nord` |
+
+Filled badges pick dark or light text against the displayed background unless you set a text color yourself. In 256-color mode the renderer chooses between the terminal's color cube and its grayscale ramp before checking contrast.
 
 For example, this draws two model badges with different colors:
 
