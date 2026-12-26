@@ -53,6 +53,53 @@ export default function (pi) {
 }
 
 #[test]
+fn explicit_on_activates_inactive_tools_alongside_deferred_search() {
+    if pi_bin_or_skip().is_none() {
+        return;
+    }
+    let settings = json!({ "deferred": {
+        "tools": {
+            "tool_search": "on", "codemode": "on", "find": "on", "grep": "on", "ls": "on",
+            "write": "on", "context_budget": "on", "bash": "names"
+        },
+        "skills": { "demo": "deferred" }
+    } });
+    let output = Run::new(cargo_bin("pi-rust-ext", "pi-rust-ext"))
+        .args(["deferred"])
+        .settings(settings)
+        .pi_args(["--exclude-tools", "write"])
+        .file("agent/skills/demo/SKILL.md", SKILL)
+        .turns([
+            Turn::tool_call("deferred_search", json!({ "query": "select:bash,demo" })),
+            Turn::text("done"),
+        ])
+        .run()
+        .unwrap();
+    let first = output.tool_names(0);
+    for name in [
+        "tool_search",
+        "codemode",
+        "find",
+        "grep",
+        "ls",
+        "deferred_search",
+    ] {
+        assert!(
+            first.iter().any(|n| n == name),
+            "missing {name}: {first:?}\n{}",
+            output.stderr
+        );
+    }
+    for name in ["write", "context_budget", "bash"] {
+        assert!(!first.iter().any(|n| n == name), "{first:?}");
+    }
+    assert!(!output.system_prompt(0).contains("<name>demo</name>"));
+    let result = output.tool_result_text("deferred_search").unwrap();
+    assert!(result.contains("DEMO-SKILL-BODY-41c2"), "{result}");
+    assert!(output.tool_names(1).iter().any(|n| n == "bash"));
+}
+
+#[test]
 fn deferred_tool_loads_on_the_next_call_and_skills_list_by_name() {
     if pi_bin_or_skip().is_none() {
         return;

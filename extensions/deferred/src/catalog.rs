@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use crate::config::{Config, Kind, Mode};
+use crate::config::{Config, DEFAULT_RULE_SOURCE, Kind, Mode};
 use crate::measure::{
     context_tokens, is_addon, is_undeclared, section_tokens, skill_tokens, str_of, summary_line,
     tool_tokens,
@@ -131,8 +131,18 @@ fn plan_tools(input: &Inputs, plan: &mut Plan) {
         let is_active = plan.active.iter().any(|n| n == name);
         match mode {
             Mode::On | Mode::User => {
-                if !is_active && input.removed.contains(name) {
+                if is_active {
+                    continue;
+                }
+                let removed = input.removed.contains(name);
+                let explicit = input
+                    .config
+                    .rule(Kind::Tool, name)
+                    .is_some_and(|rule| rule.source != DEFAULT_RULE_SOURCE);
+                if removed || explicit {
                     plan.active.push(name.to_owned());
+                }
+                if removed {
                     plan.restored.push(name.to_owned());
                 }
                 continue;
