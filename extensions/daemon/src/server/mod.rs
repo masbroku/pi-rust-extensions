@@ -512,7 +512,7 @@ impl Daemon {
                 Some(StopKind::Kill) => "killed".into(),
                 Some(StopKind::Idle) => "stopped while idle".into(),
                 Some(StopKind::Shutdown) => "stopped with the daemon".into(),
-                Some(StopKind::Left) => "stopped after its connection closed".into(),
+                Some(StopKind::Left) => crate::proto::CONNECTION_CLOSED.into(),
                 None => exit.describe(),
             });
             info.pid = None;

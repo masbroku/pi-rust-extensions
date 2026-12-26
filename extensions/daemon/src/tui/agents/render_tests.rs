@@ -3,7 +3,7 @@ use pi_ext_sdk::style::{strip, visible_width};
 use super::render::render;
 use super::tests::session;
 use super::{Agents, Mode};
-use crate::proto::{Attention, State, TranscriptItem};
+use crate::proto::{Attention, CONNECTION_CLOSED, Kind, SessionInfo, State, TranscriptItem};
 use crate::tui::field::Field;
 use crate::tui::paint::AnsiPaint;
 
@@ -111,4 +111,140 @@ fn an_empty_view_says_what_to_do_and_a_slash_lists_the_commands() {
     a.input = Field::with("/");
     let shown = text(&a, 80, 14);
     assert!(shown.contains("/worktree [BRANCH|off]"), "{shown}");
+}
+
+fn disconnected(id: &str, kind: Kind) -> SessionInfo {
+    let mut info = session(id, State::Stopped, crate::util::now_ms());
+    info.cwd = "/root".into();
+    info.name = format!("root-{id}");
+    info.kind = kind;
+    info.transient = true;
+    info.exit_reason = Some(CONNECTION_CLOSED.into());
+    info
+}
+
+#[test]
+fn editor_connections_show_the_task_and_keep_the_exit_reason_in_peek() {
+    let mut a = agents(0);
+    let mut rpc = disconnected("18", Kind::Rpc);
+    rpc.status.session_name = Some("Release notes".into());
+    rpc.status.last_prompt = Some("Write a draft".into());
+    rpc.status.last_text = Some("Done".into());
+    let mut acp = disconnected("19", Kind::Acp);
+    acp.status.session_name = Some("  ".into());
+    acp.status.last_prompt = Some("Fix login\nMore details".into());
+    a.set_sessions(vec![rpc, acp]);
+    for width in [40, 120] {
+        let shown = text(&a, width, 14);
+        assert!(shown.contains("rpc · Release notes"), "{shown}");
+        assert!(shown.contains("acp · Fix login"), "{shown}");
+        assert!(!shown.contains("More details"));
+        assert!(!shown.contains(CONNECTION_CLOSED));
+    }
+    a.find("RELEASE");
+    assert_eq!(a.current().unwrap().id, "18");
+    assert!(!text(&a, 80, 14).contains("root-19"));
+    a.peek = true;
+    assert!(text(&a, 80, 24).contains(CONNECTION_CLOSED));
+}
+
+#[test]
+fn empty_connections_fold_behind_tasks_and_remain_searchable() {
+    use pi_ext_sdk::Key;
+
+    let mut a = agents(0);
+    let mut sessions: Vec<_> = (2..=21)
+        .map(|n| {
+            let kind = if n % 2 == 0 { Kind::Rpc } else { Kind::Acp };
+            let mut info = disconnected(&n.to_string(), kind);
+            info.ended_at = Some(info.created_at - (22 - n) * 60000);
+            info
+        })
+        .collect();
+    let mut task = session("release", State::Idle, crate::util::now_ms());
+    task.name = "have-paseo-start-pi".into();
+    task.status.last_text = Some("Neither release is out yet".into());
+    sessions.push(task);
+    a.set_sessions(sessions);
+    a.key(&Key::End);
+    for width in [40, 90, 120] {
+        let shown = text(&a, width, 14);
+        assert!(
+            shown.starts_with(" pi agents  1 completed · 20 closed"),
+            "{shown}"
+        );
+        assert!(shown.contains("Neither"), "{shown}");
+        assert!(shown.contains("❯ … 20 closed connections"), "{shown}");
+        assert!(shown.contains("enter show all"), "{shown}");
+        assert!(!shown.contains("root-"));
+    }
+    a.key(&Key::Ctrl('s'));
+    assert!(a.current().is_some());
+    assert_eq!(a.ids().len(), 21);
+    a.key(&Key::Ctrl('s'));
+    a.find("root-18");
+    assert_eq!(a.current().unwrap().id, "18");
+    a.find("");
+    a.key(&Key::End);
+    assert_eq!(a.key(&Key::Enter), super::Action::None);
+    assert_eq!(a.current().unwrap().name, "root-21");
+    assert_eq!(a.ids().len(), 21);
+    let expanded = text(&a, 90, 14);
+    assert!(expanded.contains("acp · disconnected · 21"), "{expanded}");
+    assert!(!expanded.contains(CONNECTION_CLOSED));
+}
+
+#[test]
+fn closed_connections_do_not_displace_older_tasks() {
+    let mut a = agents(0);
+    let mut sessions: Vec<_> = (2..=16)
+        .map(|n| disconnected(&n.to_string(), Kind::Rpc))
+        .collect();
+    sessions[0].pinned = true;
+    sessions[1].name = "custom".into();
+    sessions[2].attention = Some(Attention::Error);
+    sessions[3].status.last_text = Some("An answer".into());
+    sessions[4].kind = Kind::Pty;
+    sessions[5].exit_reason = Some("killed".into());
+    sessions[6].transient = false;
+    sessions.push(session("old", State::Exited, 1));
+    a.set_sessions(sessions);
+    let shown = text(&a, 90, 24);
+    for label in [
+        "root-2 ",
+        "custom",
+        "root-4 ",
+        "An answer",
+        "root-6 ",
+        "killed",
+        "root-8 ",
+        "old-name",
+        "8 closed connections",
+    ] {
+        assert!(shown.contains(label), "{label}: {shown}");
+    }
+    a.find("root-");
+    assert_eq!(a.ids().len(), 14);
+}
+
+#[test]
+fn completed_and_closed_rows_expand_independently() {
+    use pi_ext_sdk::Key;
+
+    let mut a = agents(0);
+    let mut sessions: Vec<_> = (0..10)
+        .map(|n| session(&n.to_string(), State::Exited, n))
+        .collect();
+    sessions.push(disconnected("18", Kind::Rpc));
+    a.set_sessions(sessions);
+    a.key(&Key::End);
+    a.key(&Key::Up);
+    a.key(&Key::Enter);
+    assert_eq!(a.current().unwrap().id, "1");
+    let shown = text(&a, 80, 24);
+    assert!(shown.contains("1 closed connection"), "{shown}");
+    a.key(&Key::End);
+    a.key(&Key::Enter);
+    assert_eq!(a.current().unwrap().id, "18");
+    assert_eq!(a.ids().len(), 11);
 }

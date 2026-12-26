@@ -2,7 +2,7 @@
 
 use pi_ext_sdk::style::{fit, truncate, visible_width};
 
-use super::{Agents, GroupBy, MORE, Mode, Row, Worktree, input};
+use super::{Agents, CLOSED, GroupBy, MORE, Mode, Row, Worktree, input};
 use crate::proto::{Kind, SessionInfo, State, TranscriptItem};
 use crate::tui::paint::{Ink, Paint, hints, ink_of, spread, wrap};
 use crate::view::Group;
@@ -103,12 +103,17 @@ fn list(a: &Agents, paint: &dyn Paint, width: usize, room: usize) -> Vec<String>
                 }
                 lines.push(agent(a, info, selected, paint, name_width, width, now));
             }
-            Row::More(count) => {
-                let selected = a.selected.as_deref() == Some(MORE);
+            Row::More { count, id } => {
+                let selected = a.selected.as_deref() == Some(id);
                 if selected {
                     at = lines.len();
                 }
-                let text = paint.dim(&format!("… {count} more"));
+                let label = match (id, count) {
+                    (CLOSED, 1) => "closed connection",
+                    (CLOSED, _) => "closed connections",
+                    _ => "more",
+                };
+                let text = paint.dim(&format!("… {count} {label}"));
                 lines.push(mark(selected, &text, paint, width));
             }
         }
@@ -354,6 +359,9 @@ fn footer(a: &Agents, paint: &dyn Paint, width: usize) -> String {
             ("ctrl+o", "start and open"),
             ("esc", "clear"),
         ],
+        Mode::Normal if matches!(a.selected.as_deref(), Some(MORE | CLOSED)) => {
+            vec![("enter", "show all"), ("esc", quit)]
+        }
         Mode::Normal if a.current().is_some() => vec![
             ("enter", "open"),
             ("space", "peek"),

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use pi_ext_sdk::Key;
 
 use super::input::{self, Line};
-use super::{Action, Agents, Armed, Field, GroupBy, MORE, Mode, Tone};
+use super::{Action, Agents, Armed, CLOSED, Field, GroupBy, MORE, Mode, Tone};
 use crate::tui::{NEWLINE, OPEN};
 
 /// How long a key waits for its second press.
@@ -77,10 +77,12 @@ impl Agents {
             }
             Key::Ctrl('f') => self.mode = Mode::Find,
             Key::Ctrl('s') => {
+                let before = self.ids();
                 self.group_by = match self.group_by {
                     GroupBy::State => GroupBy::Directory,
                     GroupBy::Directory => GroupBy::State,
                 };
+                self.keep_selection(&before);
             }
             Key::Ctrl('t') => {
                 if let Some(info) = self.current() {
@@ -106,10 +108,14 @@ impl Agents {
     }
 
     fn open(&mut self) -> Action {
-        if self.selected.as_deref() == Some(MORE) {
+        if let Some(row @ (MORE | CLOSED)) = self.selected.as_deref() {
             let ids = self.ids();
-            let at = ids.iter().position(|id| id == MORE).unwrap_or(0);
-            self.expanded = true;
+            let at = ids.iter().position(|id| id == row).unwrap_or(0);
+            if row == CLOSED {
+                self.show_closed = true;
+            } else {
+                self.expanded = true;
+            }
             self.selected = self.ids().get(at).cloned();
             return Action::None;
         }
