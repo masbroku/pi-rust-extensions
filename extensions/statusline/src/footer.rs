@@ -193,7 +193,8 @@ impl Footer {
     pub fn observe_footer(&self, footer: Value) {
         if let Some(ctx) = self.lock().ctx.as_mut() {
             // The event snapshot predates the updated context totals in this notification.
-            if footer["sessionStats"].get("contextTokens").is_some() {
+            let stats = &footer["sessionStats"];
+            if stats.get("contextTokens").is_some() || stats.get("contextPercent").is_some() {
                 ctx.context_usage = None;
             }
             ctx.footer = Some(footer);
