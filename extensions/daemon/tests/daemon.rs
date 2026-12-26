@@ -219,6 +219,49 @@ fn an_unnamed_proxy_reconnects_to_the_pi_of_its_conversation() {
 }
 
 #[test]
+fn a_proxy_that_reconnects_to_a_stopping_pi_starts_its_conversation_again() {
+    use std::os::unix::fs::PermissionsExt;
+    let daemon = Daemon::new(json!({}));
+    // A pi that takes a second to exit, as the real one does while its extensions shut down.
+    let slow = daemon.path("slow-pi");
+    let script = format!(
+        "#!/bin/sh\ntrap 'touch {0}/stopping; sleep 1; exit 143' TERM\necho \"$*\" >> {0}/args\n\
+         while :; do if IFS= read -r line; then echo \"$$:$line\"; else sleep 0.1; fi; done\n",
+        daemon.root.path().display()
+    );
+    std::fs::write(&slow, script).unwrap();
+    std::fs::set_permissions(&slow, std::fs::Permissions::from_mode(0o755)).unwrap();
+    daemon.ok(&["config", "set", "piBin", &slow.display().to_string()]);
+
+    let id = "11111111-2222-4333-8444-555555555555";
+    let args = ["--daemon", "--mode", "rpc", "--session-id", id];
+    let mut first = daemon.spawn_proxy(&args);
+    first.send("one");
+    let before = first.line();
+    let name = daemon.sessions()[0]["name"].as_str().unwrap().to_owned();
+    daemon.wait_for(&name, "idle", |s| s["state"] == "idle");
+    assert_eq!(first.finish().0, Some(0));
+    eventually("the daemon stops pi", || {
+        daemon.path("stopping").exists().then_some(())
+    })
+    .unwrap();
+
+    let mut second = daemon.spawn_proxy(&args);
+    second.send("two");
+    let after = second.line();
+    assert!(after.ends_with(":two"), "{after}");
+    assert_ne!(
+        before.split(':').next(),
+        after.split(':').next(),
+        "a new pi"
+    );
+    assert_eq!(lines(&daemon.path("args")).len(), 2);
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    second.send("three");
+    assert!(second.line().ends_with(":three"));
+}
+
+#[test]
 fn the_cli_reports_bad_input_plainly() {
     let daemon = Daemon::new(json!({}));
     let out = daemon.run(&["agents", "proxy", "--daemon", "--model", "m"]);

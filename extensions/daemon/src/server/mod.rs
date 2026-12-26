@@ -410,14 +410,19 @@ impl Daemon {
     /// Stops a transient session once no client is attached and pi is not working.
     pub fn stop_if_left(self: &Arc<Self>, session: &Arc<Session>) {
         let left = {
-            let inner = session.lock();
-            inner.info.transient
+            let mut inner = session.lock();
+            let left = inner.info.transient
                 && inner.stopping.is_none()
                 && inner
                     .live
                     .as_ref()
                     .is_some_and(|live| live.clients.is_empty())
-                && !matches!(inner.info.state, State::Starting | State::Working)
+                && !matches!(inner.info.state, State::Starting | State::Working);
+            if left {
+                // Marked under the same lock, so no client attaches between the check and the stop.
+                inner.stopping = Some(StopKind::Left);
+            }
+            left
         };
         if left {
             dlog!("stopping session {}: its connection closed", session.id);

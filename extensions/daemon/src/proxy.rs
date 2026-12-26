@@ -8,19 +8,20 @@
 //! answer a new client's requests with the same ids. A client that reconnects asks pi for the
 //! state instead (`get_state` and `get_messages` in RPC mode, `session/load` in ACP mode).
 
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::process::ExitCode;
 
 use tokio::sync::mpsc;
 
 use crate::cli::{Args, Outcome, pi_program, session_env};
-use crate::client::{self, Client};
+use crate::client::{self, AttachStream, Client};
 use crate::config::Config;
 use crate::paths::Paths;
 use crate::proto::{AttachRequest, Control, CreateRequest, Kind, SessionInfo, frame};
 
 const CLIENT: &str = "proxy";
 const CHUNK: usize = 64 * 1024;
+const ATTACH_TRIES: usize = 3;
 
 /// pi gives `--daemon[=NAME]`, its options, and the messages after `--`.
 pub async fn run(paths: &Paths, mut args: Args) -> Outcome {
@@ -41,18 +42,29 @@ pub async fn run(paths: &Paths, mut args: Args) -> Outcome {
         .map_err(|err| format!("cannot reach the daemon: {err}"))?;
     let program = pi_program(&Config::load(&paths.config).0);
     let new = |name| create(&client, name, kind, pi_args.clone(), program.clone());
-    let info = match name {
-        Some(name) => match reconnect(&client, &name, kind).await? {
-            Some(info) => info,
-            None => new(Some(name)).await?,
-        },
-        None => match same_conversation(&client, kind, &pi_args).await? {
-            Some(info) => info,
-            None => new(None).await?,
-        },
+    let mut tries = 0;
+    let (info, stream) = loop {
+        let info = match &name {
+            Some(name) => match reconnect(&client, name, kind).await? {
+                Some(info) => info,
+                None => new(Some(name.clone())).await?,
+            },
+            None => match same_conversation(&client, kind, &pi_args).await? {
+                Some(info) => info,
+                None => new(None).await?,
+            },
+        };
+        tries += 1;
+        match connect(paths, &info).await {
+            Ok(stream) => break (info, stream),
+            // That pi was being stopped, as when Paseo closes a session and resumes it at once.
+            // It exited by now, so the next try starts the conversation again.
+            Err(err) if err.kind() == ErrorKind::NotConnected && tries < ATTACH_TRIES => {}
+            Err(err) => return Err(format!("cannot connect to {}: {err}", info.label())),
+        }
     };
     drop(client);
-    pipe(paths, &info).await
+    pipe(&info, stream).await
 }
 
 /// The session kind from pi's `--mode`, which the daemon passes to pi itself.
@@ -182,17 +194,18 @@ fn mode_name(kind: Kind) -> &'static str {
     }
 }
 
-/// Copies stdin to pi and pi's output to stdout until either side ends.
-async fn pipe(paths: &Paths, info: &SessionInfo) -> Outcome {
+async fn connect(paths: &Paths, info: &SessionInfo) -> std::io::Result<AttachStream> {
     let request = AttachRequest {
         session: info.id.clone(),
         cols: 80,
         rows: 24,
         read_only: false,
     };
-    let stream = client::attach(paths, request, CLIENT)
-        .await
-        .map_err(|err| format!("cannot connect to {}: {err}", info.label()))?;
+    client::attach(paths, request, CLIENT).await
+}
+
+/// Copies stdin to pi and pi's output to stdout until either side ends.
+async fn pipe(info: &SessionInfo, stream: AttachStream) -> Outcome {
     let mut reader = frame::Reader::new(stream.reader);
     let mut writer = stream.writer;
     let mut input = stdin_chunks().map_err(|err| format!("cannot read stdin: {err}"))?;
@@ -261,7 +274,7 @@ fn stdin_chunks() -> std::io::Result<mpsc::Receiver<Vec<u8>>> {
                             break;
                         }
                     }
-                    Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(err) if err.kind() == ErrorKind::Interrupted => {}
                     Err(err) => {
                         eprintln!("pi daemon: reading stdin: {err}");
                         break;

@@ -301,6 +301,9 @@ async fn serve_attach(
     {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
+    // A client that reaches a pi on its way out would lose it a moment later. It gets the error
+    // below once pi exited, and can start the conversation again.
+    session.stopped().await;
     let Some(new_client) =
         session.add_client(&hello.client, request.cols, request.rows, request.read_only)
     else {
