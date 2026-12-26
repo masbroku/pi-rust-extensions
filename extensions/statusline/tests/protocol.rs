@@ -59,6 +59,8 @@ struct Seen {
     warnings: Vec<String>,
     responded: bool,
     breakdowns: usize,
+    activity_subscriptions: usize,
+    activity_syncs: Vec<Value>,
 }
 
 /// Answers host requests until `done` holds.
@@ -67,6 +69,17 @@ async fn pump(host: &mut TestHost, seen: &mut Seen, event_id: u64, done: impl Fn
         let message = host.recv().await;
         let id = message["id"].clone();
         match message["method"].as_str() {
+            Some("events.subscribe") => {
+                assert_eq!(message["params"]["channel"], "statusline:activity");
+                seen.activity_subscriptions += 1;
+                host.answer(&id, Value::Null).await;
+            }
+            Some("events.emit") => {
+                assert_eq!(message["params"]["channel"], "statusline:activity:sync");
+                seen.activity_syncs
+                    .push(message["params"]["data"]["sessionId"].clone());
+                host.answer(&id, Value::Null).await;
+            }
             Some("settings.get") => host.answer(&id, Value::Null).await,
             Some("ctx.getContextBreakdown") => {
                 seen.breakdowns += 1;
@@ -259,6 +272,8 @@ async fn rpc_mode_subscribes_to_no_render_events() {
     host.finish().await.unwrap();
 }
 
+#[path = "protocol/activity.rs"]
+mod activity;
 #[path = "protocol/live.rs"]
 mod live;
 

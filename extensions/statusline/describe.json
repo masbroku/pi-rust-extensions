@@ -290,6 +290,21 @@
             "title": "Fast Mode badge",
             "default": "active"
           },
+          "activityDisplay": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual",
+              "hidden"
+            ],
+            "x-enumDescriptions": [
+              "Add a row for activity not placed in the layout",
+              "Only show activity modules in the layout",
+              "Hide all activity modules"
+            ],
+            "title": "Extension activity",
+            "default": "auto"
+          },
           "segments": {
             "anyOf": [
               {
@@ -332,6 +347,10 @@
                               "usageReset",
                               "version",
                               "runState",
+                              "subagents",
+                              "backgroundTasks",
+                              "daemon",
+                              "extensions",
                               "time",
                               "user",
                               "host",
@@ -406,6 +425,10 @@
                                   "usageReset",
                                   "version",
                                   "runState",
+                                  "subagents",
+                                  "backgroundTasks",
+                                  "daemon",
+                                  "extensions",
                                   "time",
                                   "user",
                                   "host",
@@ -706,6 +729,10 @@
                             "usageReset",
                             "version",
                             "runState",
+                            "subagents",
+                            "backgroundTasks",
+                            "daemon",
+                            "extensions",
                             "time",
                             "user",
                             "host",
@@ -780,6 +807,10 @@
                                 "usageReset",
                                 "version",
                                 "runState",
+                                "subagents",
+                                "backgroundTasks",
+                                "daemon",
+                                "extensions",
                                 "time",
                                 "user",
                                 "host",
@@ -1308,6 +1339,21 @@
             "title": "Fast Mode badge",
             "default": "active"
           },
+          "activityDisplay": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual",
+              "hidden"
+            ],
+            "x-enumDescriptions": [
+              "Add a row for activity not placed in the layout",
+              "Only show activity modules in the layout",
+              "Hide all activity modules"
+            ],
+            "title": "Extension activity",
+            "default": "auto"
+          },
           "segments": {
             "anyOf": [
               {
@@ -1350,6 +1396,10 @@
                               "usageReset",
                               "version",
                               "runState",
+                              "subagents",
+                              "backgroundTasks",
+                              "daemon",
+                              "extensions",
                               "time",
                               "user",
                               "host",
@@ -1424,6 +1474,10 @@
                                   "usageReset",
                                   "version",
                                   "runState",
+                                  "subagents",
+                                  "backgroundTasks",
+                                  "daemon",
+                                  "extensions",
                                   "time",
                                   "user",
                                   "host",
@@ -1724,6 +1778,10 @@
                             "usageReset",
                             "version",
                             "runState",
+                            "subagents",
+                            "backgroundTasks",
+                            "daemon",
+                            "extensions",
                             "time",
                             "user",
                             "host",
@@ -1798,6 +1856,10 @@
                                 "usageReset",
                                 "version",
                                 "runState",
+                                "subagents",
+                                "backgroundTasks",
+                                "daemon",
+                                "extensions",
                                 "time",
                                 "user",
                                 "host",

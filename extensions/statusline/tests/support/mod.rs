@@ -83,6 +83,7 @@ pub fn snapshot() -> StatusSnapshot {
         auth_provider: None,
         subscription: false,
         run_state: RunState::Working,
+        activity: Default::default(),
         version: "0.8.0".into(),
         context_parts: Vec::new(),
     }

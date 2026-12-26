@@ -1,5 +1,6 @@
 //! What the status line knows about the session, built from the ctx snapshot and footer data.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pi_ext_sdk::Snapshot;
@@ -99,6 +100,7 @@ pub struct StatusSnapshot {
     pub auth_provider: Option<String>,
     pub subscription: bool,
     pub run_state: RunState,
+    pub activity: BTreeMap<String, String>,
     pub version: String,
     /// Estimated tokens of each part of the context, from `ctx.getContextBreakdown`; empty when
     /// the host has no breakdown.
@@ -108,6 +110,7 @@ pub struct StatusSnapshot {
 /// What the extension tracks beside the ctx snapshot.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Extras {
+    pub activity: BTreeMap<String, String>,
     pub home: Option<PathBuf>,
     pub project: Option<String>,
     pub cache_hit_rate: Option<f64>,
@@ -223,6 +226,7 @@ impl StatusSnapshot {
             },
             version: extras.version.clone(),
             context_parts: extras.context_parts.clone(),
+            activity: extras.activity.clone(),
         }
     }
 

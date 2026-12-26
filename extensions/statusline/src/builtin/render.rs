@@ -52,6 +52,9 @@ impl BuiltinStatusLine {
                 }
             }
         }
+        if let Some(activity) = self.activity_row(snapshot, inner) {
+            lines.push(format!("{pad}{activity}"));
+        }
         lines
     }
 

@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+mod activity;
 mod render;
 
 use pi_ext_sdk::style::bold;
@@ -29,6 +30,7 @@ pub struct BuiltinStatusLine {
     pub padding: usize,
     pub layout: String,
     pub fast_mode_display: String,
+    pub activity_display: String,
 }
 
 impl BuiltinStatusLine {
@@ -69,6 +71,10 @@ impl BuiltinStatusLine {
             colors: settings.colors.clone().unwrap_or_default(),
             padding,
             layout: settings.layout.clone().unwrap_or_else(|| "spread".into()),
+            activity_display: settings
+                .activity_display
+                .clone()
+                .unwrap_or_else(|| "auto".into()),
             fast_mode_display: settings
                 .fast_mode_display
                 .clone()
@@ -101,6 +107,7 @@ impl BuiltinStatusLine {
             padding,
             layout: "compact".into(),
             fast_mode_display: "active".into(),
+            activity_display: "manual".into(),
         }
     }
 
@@ -111,6 +118,11 @@ impl BuiltinStatusLine {
     }
 
     fn piece(&self, item: &Item, snapshot: &StatusSnapshot) -> Option<Piece> {
+        if self.activity_display == "hidden"
+            && matches!(item.kind, ItemKind::Segment(segment) if activity::MODULES.contains(&segment))
+        {
+            return None;
+        }
         let fast = item.kind == ItemKind::Segment(Segment::FastMode);
         if fast && !self.show_fast(snapshot) {
             return None;

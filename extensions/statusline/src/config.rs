@@ -38,6 +38,8 @@ pub struct StatusLineSettings {
     pub layout: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fast_mode_display: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity_display: Option<String>,
     /// Segment names for one line, or a list of lines.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub segments: Option<Value>,

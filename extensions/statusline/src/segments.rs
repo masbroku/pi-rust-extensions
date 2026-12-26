@@ -65,6 +65,10 @@ segments! {
     UsageReset => "usageReset",
     Version => "version" | "codex-version",
     RunState => "runState" | "run-state",
+    Subagents => "subagents",
+    BackgroundTasks => "backgroundTasks",
+    Daemon => "daemon",
+    Extensions => "extensions",
     Time => "time",
     User => "user",
     Host => "host",
@@ -109,7 +113,10 @@ impl Segment {
             }
             Segment::Usage | Segment::UsageReset => usage::segment_role(snapshot),
             Segment::Version | Segment::User | Segment::Host | Segment::Fill => Role::Meta,
-            Segment::RunState => Role::State,
+            Segment::RunState | Segment::Extensions => Role::State,
+            Segment::Subagents => Role::Model,
+            Segment::BackgroundTasks => Role::Tokens,
+            Segment::Daemon => Role::Session,
             Segment::Time => Role::Time,
         }
     }
@@ -273,6 +280,20 @@ pub fn segment_text(segment: Segment, snapshot: &StatusSnapshot) -> Option<Strin
             }
             .to_string(),
         ),
+        Segment::Subagents => snapshot.activity.get("subagents").cloned(),
+        Segment::BackgroundTasks => snapshot.activity.get("background-tasks").cloned(),
+        Segment::Daemon => snapshot.activity.get("daemon").cloned(),
+        Segment::Extensions => {
+            let others: Vec<_> = snapshot
+                .activity
+                .iter()
+                .filter(|(id, _)| {
+                    !matches!(id.as_str(), "subagents" | "background-tasks" | "daemon")
+                })
+                .map(|(_, text)| text.as_str())
+                .collect();
+            (!others.is_empty()).then(|| others.join(" · "))
+        }
         Segment::Time => Some(crate::clock::local_hhmm()),
         Segment::User => user_and_host().0.clone(),
         Segment::Host => user_and_host().1.clone(),
