@@ -4,7 +4,7 @@ use pi_ext_sdk::style::{fit, inverse, visible_width};
 
 use super::{Agents, Ink, Paint};
 use crate::proto::{Kind, SessionInfo, State};
-use crate::tui::agents::{GroupBy, MORE, Row};
+use crate::tui::agents::{CLOSED, GroupBy, MORE, Row};
 use crate::tui::paint::{ink_of, wrap};
 use crate::view::Group;
 use crate::{util, view};
@@ -28,7 +28,7 @@ pub(super) fn list(a: &mut Agents, paint: &dyn Paint, width: usize, room: usize)
     let selected = |row: &Row<'_>| match row {
         Row::Heading(_) => false,
         Row::Agent(info) => a.selected.as_deref() == Some(&info.id),
-        Row::More(_) => a.selected.as_deref() == Some(MORE),
+        Row::More { id, .. } => a.selected.as_deref() == Some(*id),
     };
     let at = rows.iter().position(selected).unwrap_or(0);
     let first = if room > 1 && at > 0 && matches!(rows[at - 1], Row::Heading(_)) {
@@ -56,9 +56,9 @@ pub(super) fn list(a: &mut Agents, paint: &dyn Paint, width: usize, room: usize)
                 let count: usize = rows[index + 1..]
                     .iter()
                     .map_while(|r| match r {
-                        Row::Heading(_) => None,
+                        Row::Heading(_) | Row::More { id: CLOSED, .. } => None,
                         Row::Agent(_) => Some(1),
-                        Row::More(n) => Some(*n),
+                        Row::More { count, .. } => Some(*count),
                     })
                     .sum();
                 let head = format!(
@@ -71,7 +71,15 @@ pub(super) fn list(a: &mut Agents, paint: &dyn Paint, width: usize, room: usize)
                 continue;
             }
             Row::Agent(info) => agent(info, active, paint, width, now),
-            Row::More(count) => paint.fg(Ink::Accent, &format!("… Show {count} more")),
+            Row::More { id: MORE, count } => paint.fg(Ink::Accent, &format!("… Show {count} more")),
+            Row::More { count, .. } => {
+                let label = if *count == 1 {
+                    "closed connection"
+                } else {
+                    "closed connections"
+                };
+                paint.fg(Ink::Accent, &format!("… {count} {label}"))
+            }
         };
         page += 1;
         lines.push(if active {
@@ -100,6 +108,8 @@ fn agent(info: &SessionInfo, selected: bool, paint: &dyn Paint, width: usize, no
     let available = width.saturating_sub(8 + visible_width(&age));
     let name_width = if width < 36 {
         available
+    } else if info.kind != Kind::Pty && width < 60 {
+        width / 5
     } else {
         (width * 2 / 5).min(28)
     };

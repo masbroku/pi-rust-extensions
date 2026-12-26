@@ -5,7 +5,7 @@ mod peek;
 
 use pi_ext_sdk::style::{fit, truncate, visible_width};
 
-use super::{Agents, MORE, Mode, Worktree, input};
+use super::{Agents, CLOSED, GroupBy, MORE, Mode, Worktree, input};
 use crate::proto::Kind;
 use crate::tui::paint::{Ink, Paint, hints, spread, wrap};
 use crate::view::Group;
@@ -15,8 +15,8 @@ pub fn render(a: &mut Agents, paint: &dyn Paint, width: usize, height: usize) ->
     if width == 0 || height == 0 {
         return Vec::new();
     }
-    let mut out = vec![header(a, paint, width)];
-    let body = height.saturating_sub(2);
+    let mut out = header(a, paint, width, height);
+    let body = height.saturating_sub(out.len() + 1);
     if a.mode == Mode::Help {
         let keys = help(paint, &a.leave_key, width);
         a.page = body.max(1);
@@ -35,8 +35,9 @@ pub fn render(a: &mut Agents, paint: &dyn Paint, width: usize, height: usize) ->
             _ => Vec::new(),
         };
         let list_room = room - peek.len();
-        out.extend(list::list(a, paint, width, list_room));
-        out.resize(1 + list_room, String::new());
+        let mut list = list::list(a, paint, width, list_room);
+        list.resize(list_room, String::new());
+        out.extend(list);
         out.extend(peek);
         out.extend(menu);
         out.extend(input);
@@ -48,13 +49,19 @@ pub fn render(a: &mut Agents, paint: &dyn Paint, width: usize, height: usize) ->
     out.into_iter().map(|line| truncate(&line, width)).collect()
 }
 
-fn header(a: &Agents, paint: &dyn Paint, width: usize) -> String {
+fn header(a: &Agents, paint: &dyn Paint, width: usize, height: usize) -> Vec<String> {
     let exit = format!("{} {}", paint.accent("ctrl+d"), paint.dim("shell"));
     if width < 25 {
-        return exit;
+        return vec![exit];
     }
+    // Budget by screen size, not by counts that change during a run.
+    let two_rows = (36..56).contains(&width) && height >= 13;
     let mut left = format!(" {}", paint.accent("pi agents"));
-    let available = width.saturating_sub(visible_width(&exit) + 3);
+    let available = if two_rows {
+        width - 1
+    } else {
+        width - visible_width(&exit) - 3
+    };
     let counts = view::counts(a.sessions.iter());
     for (i, (group, count)) in counts.iter().enumerate() {
         let text = format!("{count} {}", group.label().to_lowercase());
@@ -70,6 +77,16 @@ fn header(a: &Agents, paint: &dyn Paint, width: usize) -> String {
         left.push_str(&paint.dim(gap));
         left.push_str(&paint.fg(ink, &text));
     }
+    if two_rows {
+        let grouping = match a.group_by {
+            GroupBy::State => " by state",
+            GroupBy::Directory => " by directory",
+        };
+        return vec![
+            left,
+            spread(&paint.dim(grouping), &format!("{exit} "), width),
+        ];
+    }
     let context = match (&a.back, &a.query.text) {
         (_, query) if !query.is_empty() && a.mode != Mode::Find => {
             paint.accent(&format!("find: {query}"))
@@ -80,7 +97,7 @@ fn header(a: &Agents, paint: &dyn Paint, width: usize) -> String {
         _ => String::new(),
     };
     let left = spread(&left, &context, available);
-    spread(&left, &format!("{exit} "), width)
+    vec![spread(&left, &format!("{exit} "), width)]
 }
 
 fn menu(a: &Agents, paint: &dyn Paint, width: usize) -> Vec<String> {
@@ -182,7 +199,7 @@ fn footer(a: &Agents, paint: &dyn Paint, width: usize) -> String {
             ("ctrl+o", "start and open"),
             ("esc", "clear"),
         ],
-        Mode::Normal if a.selected.as_deref() == Some(MORE) => {
+        Mode::Normal if matches!(a.selected.as_deref(), Some(MORE | CLOSED)) => {
             vec![("enter", "show all"), ("↑↓", "move"), ("esc", quit)]
         }
         Mode::Normal if selected.is_some() => {

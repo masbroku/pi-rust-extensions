@@ -18,6 +18,8 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 pub const PROTOCOL_VERSION: u32 = 1;
 
+pub(crate) const CONNECTION_CLOSED: &str = "stopped after its connection closed";
+
 /// Request methods of an `rpc` connection.
 pub mod methods {
     pub const HELLO: &str = "hello";

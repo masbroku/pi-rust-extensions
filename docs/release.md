@@ -81,6 +81,7 @@ The generator reads digests from `SHA256SUMS` and sizes from the archive files.
 Each extension needs `name`, `displayName`, and `description`.
 The optional `version` defaults to the workspace version. The optional `args` defaults to `[name]`; its first item must be the name.
 The optional `tags` field holds an array of strings.
+`npmParity` lists exact npm releases with verified feature and configuration parity, for example `["pi-example@1.2.3", "@scope/example@1.2.4"]`. Include a version only after testing the native port against that release. Omit the field for partial ports. Each release can appear only once in the signed catalog. Pi uses these entries to suggest native alternatives without changing the user's installation.
 The optional `cli` field lists shell commands that pi adds for the extension, such as `pi agents`. Each has a `name`, `flags`, or both, a `description`, an optional `usage`, and `args`, whose first item must be the extension name. See [Shell commands](https://github.com/yannelli/pi-rust/blob/main/docs/extensions/native-protocol.md#shell-commands) in pi-rust. A pi without that feature ignores the field.
 The optional `binary` defaults to `pi-rust-ext`. Set it to `pi-rust-ext-extra` for extensions that add third-party dependencies beyond the SDK. The generator sets `platforms` and rejects unknown binaries and fields.
 

@@ -1,6 +1,7 @@
 //! Live updates to the list and its selection.
 
-use super::{Agents, Field, matches};
+use super::rows::matches;
+use super::{Agents, CLOSED, Field};
 use crate::proto::SessionInfo;
 use crate::view;
 
@@ -59,9 +60,16 @@ impl Agents {
         if self.selected.as_ref().is_some_and(|id| ids.contains(id)) {
             return;
         }
-        if self.query.is_empty() && self.current().is_some() {
-            // The selected session slipped below the fold of completed agents.
-            self.expanded = true;
+        if self.query.is_empty()
+            && let Some(info) = self.current()
+        {
+            if view::group(info) == view::Group::Closed {
+                self.selected = Some(CLOSED.into());
+                self.peek = false;
+            } else {
+                // The selected session slipped below the fold of completed agents.
+                self.expanded = true;
+            }
             return;
         }
         let place = self

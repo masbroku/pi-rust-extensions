@@ -96,6 +96,32 @@ fn builds_contract_index() {
 }
 
 #[test]
+fn publishes_only_unambiguous_exact_npm_parity() {
+    let mut catalog = sample_catalog();
+    let specs = json!(["pi-example@0.36.0", "@scope/example@1.0.0-rc.1"]);
+    catalog["extensions"][0]["npmParity"] = specs.clone();
+    let index = build_index(&catalog, "v0.1.0", "0.1.0", &sample_archives()).unwrap();
+    assert_eq!(index["extensions"][0]["npmParity"], specs);
+    for bad in [
+        "pkg",
+        "pkg@latest",
+        "pkg@^1.0.0",
+        "npm:pkg@1.0.0",
+        "@pkg@1.0.0",
+        "a/b@1.0.0",
+        "@scope/../b@1.0.0",
+    ] {
+        catalog["extensions"][0]["npmParity"] = json!([bad]);
+        assert!(build_error(&catalog).contains("npmParity"), "{bad}");
+    }
+    catalog["extensions"][0]["npmParity"] = specs.clone();
+    catalog["extensions"].as_array_mut().unwrap().push(json!({
+        "name":"second", "displayName":"Second", "description":"Another port", "npmParity": specs
+    }));
+    assert!(build_error(&catalog).contains("duplicate npmParity"));
+}
+
+#[test]
 fn separate_binaries_keep_their_own_archives() {
     let mut catalog = sample_catalog();
     let extra = "pi-rust-ext-extra";

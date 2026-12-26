@@ -6,6 +6,7 @@ mod input;
 mod keys;
 mod preview;
 mod render;
+mod rows;
 mod run;
 mod sessions;
 
@@ -16,12 +17,11 @@ pub use run::{AgentsView, End};
 use super::field::Field;
 use super::paint::{Note, Tone};
 use crate::proto::SessionInfo;
-use crate::view::{self, Group};
+use rows::Row;
 
 /// The id of the row that shows the rest of the completed agents.
 const MORE: &str = "\0more";
-/// Completed agents shown before that row.
-const COMPLETED_SHOWN: usize = 8;
+const CLOSED: &str = "\0closed";
 
 /// A key that needs a second press within two seconds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,14 +98,6 @@ pub enum Action {
     },
 }
 
-/// A line of the list.
-#[derive(Debug, Clone, Copy)]
-pub enum Row<'a> {
-    Heading(&'a str),
-    Agent(&'a SessionInfo),
-    More(usize),
-}
-
 pub struct Agents {
     pub sessions: Vec<SessionInfo>,
     pub mode: Mode,
@@ -124,6 +116,7 @@ pub struct Agents {
     pub leave_key: String,
     /// Shows every completed agent.
     expanded: bool,
+    show_closed: bool,
     top: usize,
     page: usize,
     help_top: usize,
@@ -150,71 +143,12 @@ impl Agents {
             back: None,
             leave_key: String::new(),
             expanded: false,
+            show_closed: false,
             top: 0,
             page: 10,
             help_top: 0,
             armed: None,
         }
-    }
-
-    pub fn rows(&self) -> Vec<Row<'_>> {
-        let query = self.query.text.to_lowercase();
-        let shown: Vec<&SessionInfo> = self
-            .sessions
-            .iter()
-            .filter(|s| query.is_empty() || matches(s, &query))
-            .collect();
-        let mut rows = Vec::with_capacity(shown.len() + 4);
-        if self.group_by == GroupBy::Directory {
-            let mut dirs: Vec<&str> = Vec::new();
-            for session in &shown {
-                if !dirs.contains(&session.cwd.as_str()) {
-                    dirs.push(&session.cwd);
-                }
-            }
-            for dir in dirs {
-                rows.push(Row::Heading(dir));
-                rows.extend(shown.iter().filter(|s| s.cwd == dir).map(|s| Row::Agent(s)));
-            }
-            return rows;
-        }
-        for group in Group::ALL {
-            let members: Vec<&SessionInfo> = shown
-                .iter()
-                .filter(|s| view::group(s) == group)
-                .copied()
-                .collect();
-            if members.is_empty() {
-                continue;
-            }
-            rows.push(Row::Heading(group.label()));
-            let folded = group == Group::Completed
-                && !self.expanded
-                && query.is_empty()
-                && members.len() > COMPLETED_SHOWN + 1;
-            let limit = if folded {
-                COMPLETED_SHOWN
-            } else {
-                members.len()
-            };
-            rows.extend(members[..limit].iter().map(|s| Row::Agent(s)));
-            if folded {
-                rows.push(Row::More(members.len() - limit));
-            }
-        }
-        rows
-    }
-
-    /// The ids of the rows that can be selected, in display order.
-    fn ids(&self) -> Vec<String> {
-        self.rows()
-            .iter()
-            .filter_map(|row| match row {
-                Row::Heading(_) => None,
-                Row::Agent(info) => Some(info.id.clone()),
-                Row::More(_) => Some(MORE.to_owned()),
-            })
-            .collect()
     }
 
     pub fn current(&self) -> Option<&SessionInfo> {
@@ -258,21 +192,6 @@ impl Agents {
     pub fn animating(&self) -> bool {
         self.note.as_ref().is_some_and(|n| n.tone == Tone::Busy)
     }
-}
-
-fn matches(info: &SessionInfo, query: &str) -> bool {
-    info.name.to_lowercase().contains(query)
-        || info.id.starts_with(query)
-        || info.cwd.to_lowercase().contains(query)
-        || info
-            .worktree
-            .as_deref()
-            .is_some_and(|w| w.to_lowercase().contains(query))
-        || info
-            .status
-            .last_prompt
-            .as_deref()
-            .is_some_and(|p| p.to_lowercase().contains(query))
 }
 
 #[cfg(test)]
