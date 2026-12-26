@@ -29,15 +29,18 @@ The input at the bottom takes a task, and `enter` starts an agent with it in the
 
 | Key | Action |
 | --- | --- |
-| `enter`, `→` | Opens the selected agent; an ended one starts again with its conversation. With text in the input, starts an agent |
+| `↑`, `↓`, `pgup`, `pgdn` | Moves through the list or scrolls the shortcuts |
+| `enter`, `→` | Opens the selected agent or previews it if it has no terminal. An ended agent restarts with its conversation. With text in the input, `enter` starts an agent |
 | `ctrl+o` | Starts an agent with the text and opens it |
 | `space` | Peeks at the selected agent: its last messages, or its question. `enter` then sends the text as a reply |
 | `ctrl+x` | Stops the agent. Pressed again within 2 seconds, or on an ended agent, removes it from the list |
 | `ctrl+r`, `ctrl+t` | Renames; pins to the top |
 | `ctrl+s`, `ctrl+f` | Groups by state or by directory; finds by name or directory |
 | `ctrl+j`, `\` `enter` | New line |
-| `?` | Shows the keys |
-| `esc`, `ctrl+c` twice | Goes back, or leaves the view. The agents keep running |
+| `?` | Shows the keyboard shortcuts |
+| `esc` | Goes back one step. From the list, returns to the conversation or leaves `pi agents` |
+| `ctrl+d` | Returns to the shell from any mode. Foreground pi asks before closing. Background agents keep running |
+| `ctrl+c` twice | Leaves the view from an empty input |
 
 These inputs set where and how new agents start:
 

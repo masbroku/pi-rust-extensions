@@ -5,6 +5,25 @@ use tokio::io::AsyncWriteExt;
 use super::frame;
 
 #[tokio::test]
+async fn the_last_rpc_handle_closes_the_socket() {
+    use tokio::io::{AsyncReadExt, BufReader, duplex, split};
+
+    let (client, mut server) = duplex(256);
+    let (reader, writer) = split(client);
+    let peer = crate::peer::Peer::start(BufReader::new(reader), writer, None, None);
+    let last = peer.clone();
+    drop(peer);
+    assert!(last.notify("ping", serde_json::Value::Null));
+    drop(last);
+    let mut data = String::new();
+    tokio::time::timeout(Duration::from_secs(1), server.read_to_string(&mut data))
+        .await
+        .expect("the subscription must not outlive the panel")
+        .unwrap();
+    assert!(data.contains("ping"));
+}
+
+#[tokio::test]
 async fn frames_survive_a_cancelled_read() {
     let (mut tx, rx) = tokio::io::duplex(64);
     let mut reader = frame::Reader::new(rx);

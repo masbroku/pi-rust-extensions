@@ -49,87 +49,77 @@ pub async fn agents(paths: Paths, start: Start) -> ExitCode {
             .unwrap_or_default()
     });
     let mut stdin = StdinReader::start();
-    let mut view: Option<AgentsView> = None;
+    let mut state = agents::Agents::new(cwd);
+    if let Some(find) = &start.find {
+        state.find(find);
+    }
+    if let Some(warning) = warning {
+        state.tell(Tone::Bad, warning);
+    }
+    let mut first = true;
     let from_shell = start.open.is_some() && !start.view_after;
     let mut target = start.open;
-    // The session that Esc returns to, after its pi asked for the view.
-    let mut back: Option<String> = None;
     loop {
+        let mut back = None;
+        let mut returned = None;
+        state.back = None;
         if let Some(id) = target.take() {
-            let ended = attach::run(&paths, &config, &id, start.read_only, &mut stdin).await;
-            let (info, end) = match ended {
-                Ok(ended) => ended,
-                Err(err) if from_shell && view.is_none() => return fail(err),
-                Err(err) => {
-                    let shown = open_view(&mut view, &paths, &cwd, &config).await;
-                    shown.state.back = None;
-                    shown.state.tell(Tone::Bad, err.to_string());
-                    continue;
+            match attach::run(&paths, &config, &id, start.read_only, &mut stdin).await {
+                Err(err) if from_shell && first => return fail(err),
+                Err(err) => state.tell(Tone::Bad, err.to_string()),
+                Ok((info, end)) => {
+                    let name = info.label().to_owned();
+                    let text = match end {
+                        End::Switch(to) => {
+                            target = Some(to);
+                            continue;
+                        }
+                        End::Agents => None,
+                        End::Detached => Some(format!("left {name} running")),
+                        End::Exited(reason) => Some(format!("{name}: {reason}")),
+                        End::Kicked(reason) => Some(format!("left {name}: {reason}")),
+                        End::Lost => Some("lost the connection to the daemon".to_owned()),
+                    };
+                    if let Some(text) = &text
+                        && from_shell
+                    {
+                        let paint = Paint::stdout();
+                        println!("{}", paint.dim(text));
+                        let back = cli::agents_hint(&format!("attach {name}"));
+                        println!("{}", paint.dim(&format!("back: {back}")));
+                        return ExitCode::SUCCESS;
+                    }
+                    if let Some(text) = text {
+                        state.tell(Tone::Info, text);
+                    } else {
+                        back = Some(info.id.clone());
+                        state.back = Some(name);
+                    }
+                    returned = Some(info.id);
                 }
-            };
-            let name = info.label().to_owned();
-            let text = match end {
-                End::Switch(to) => {
-                    target = Some(to);
-                    continue;
-                }
-                End::Agents => None,
-                End::Detached => Some(format!("left {name} running")),
-                End::Exited(reason) => Some(format!("{name}: {reason}")),
-                End::Kicked(reason) => Some(format!("left {name}: {reason}")),
-                End::Lost => Some("lost the connection to the daemon".to_owned()),
-            };
-            if let Some(text) = &text
-                && from_shell
-            {
-                let paint = Paint::stdout();
-                println!("{}", paint.dim(text));
-                let back = cli::agents_hint(&format!("attach {name}"));
-                println!("{}", paint.dim(&format!("back: {back}")));
+            }
+        }
+        first = false;
+        let mut shown = AgentsView::open(paths.clone(), state, &config).await;
+        if let Some(id) = returned {
+            shown.state.select(id);
+        }
+        match show(&mut shown, &mut stdin).await {
+            Err(err) => return fail(err),
+            Ok(None | Some(agents::End::Shell | agents::End::Quit { back: false })) => {
                 return ExitCode::SUCCESS;
             }
-            let shown = open_view(&mut view, &paths, &cwd, &config).await;
-            shown.state.selected = Some(info.id.clone());
-            back = text.is_none().then(|| info.id.clone());
-            shown.state.back = back.is_some().then(|| name.clone());
-            if let Some(text) = text {
-                shown.state.tell(Tone::Info, text);
-            }
-            continue;
-        }
-        let first = view.is_none();
-        let shown = open_view(&mut view, &paths, &cwd, &config).await;
-        if first {
-            if let Some(find) = &start.find {
-                shown.state.find(find);
-            }
-            if let Some(warning) = &warning {
-                shown.state.tell(Tone::Bad, warning.clone());
-            }
-        }
-        match show(shown, &mut stdin).await {
-            Err(err) => return fail(err),
-            Ok(None | Some(agents::End::Quit { back: false })) => return ExitCode::SUCCESS,
-            Ok(Some(agents::End::Quit { back: true })) => match back.take() {
+            Ok(Some(agents::End::Quit { back: true })) => match back {
                 Some(id) => target = Some(id),
                 None => return ExitCode::SUCCESS,
             },
             Ok(Some(agents::End::Open(id))) => target = Some(id),
         }
+        // Drop the subscription while attached instead of replaying a backlog on return.
+        state = shown.state;
+        state.peek = false;
+        state.transcript = None;
     }
-}
-
-async fn open_view<'a>(
-    view: &'a mut Option<AgentsView>,
-    paths: &Paths,
-    cwd: &str,
-    config: &Config,
-) -> &'a mut AgentsView {
-    let shown = match view.take() {
-        Some(shown) => shown,
-        None => AgentsView::open(paths.clone(), cwd.to_owned(), config).await,
-    };
-    view.insert(shown)
 }
 
 /// `pi daemon`: the settings page.
@@ -196,13 +186,16 @@ impl Drop for Screen {
     }
 }
 
-fn draw(lines: &[String], width: usize) {
-    let mut frame = String::with_capacity(lines.len() * (width + 8));
-    frame.push_str("\x1b[?2026h\x1b[H");
+fn frame(lines: &[String], shown: &[String], width: usize) -> String {
+    let mut frame = String::from("\x1b[?2026h");
+    if shown.is_empty() {
+        frame.push_str("\x1b[2J");
+    }
     for (i, line) in lines.iter().enumerate() {
-        if i > 0 {
-            frame.push_str("\r\n");
+        if shown.get(i) == Some(line) {
+            continue;
         }
+        frame.push_str(&format!("\x1b[{};1H", i + 1));
         frame.push_str(line);
         frame.push_str("\x1b[0m");
         // After a full-width line the cursor sits on the last column, where erasing would
@@ -211,10 +204,24 @@ fn draw(lines: &[String], width: usize) {
             frame.push_str("\x1b[K");
         }
     }
-    frame.push_str("\x1b[J\x1b[?2026l");
-    let mut stdout = io::stdout().lock();
-    let _ = stdout.write_all(frame.as_bytes());
-    let _ = stdout.flush();
+    if shown.len() > lines.len() {
+        frame.push_str(&format!("\x1b[{};1H\x1b[J", lines.len() + 1));
+    }
+    frame.push_str("\x1b[?2026l");
+    frame
+}
+
+#[cfg(test)]
+#[test]
+fn a_frame_only_rewrites_changed_rows() {
+    let shown = ["header".into(), "selection".into(), "footer".into()];
+    let next = ["header".into(), "short".into(), "footer".into()];
+    let diff = frame(&next, &shown, 10);
+    assert!(diff.contains("\x1b[2;1Hshort\x1b[0m\x1b[K"));
+    assert!(!diff.contains("header") && !diff.contains("footer"));
+    assert!(!diff.contains("\x1b[J"));
+    assert!(frame(&next[..2], &shown, 10).contains("\x1b[3;1H\x1b[J"));
+    assert!(frame(&next, &[], 10).contains("\x1b[2J"));
 }
 
 /// Shows a page until it ends; `None` when the terminal closed.
@@ -227,12 +234,18 @@ async fn show<V: View>(view: &mut V, stdin: &mut StdinReader) -> io::Result<Opti
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut quiet_ticks = 0u32;
     let mut shown: Vec<String> = Vec::new();
+    let mut dirty = true;
     loop {
-        let lines = view.lines(&AnsiPaint, size.0 as usize, size.1 as usize);
-        if lines != shown {
-            draw(&lines, size.0 as usize);
-            shown = lines;
+        if dirty {
+            let lines = view.lines(&AnsiPaint, size.0 as usize, size.1 as usize);
+            if lines != shown {
+                let mut stdout = io::stdout().lock();
+                stdout.write_all(frame(&lines, &shown, size.0 as usize).as_bytes())?;
+                stdout.flush()?;
+                shown = lines;
+            }
         }
+        dirty = true;
         tokio::select! {
             input = stdin.recv() => {
                 let Some(bytes) = input else {
@@ -247,15 +260,16 @@ async fn show<V: View>(view: &mut V, stdin: &mut StdinReader) -> io::Result<Opti
             event = view.next_event() => view.on_event(event).await,
             _ = resizes.next() => {
                 let now = term::size();
-                if now != size {
+                dirty = now != size;
+                if dirty {
                     size = now;
                     shown.clear();
                 }
             }
             _ = tick.tick() => {
-                // Working marks move with each tick; otherwise the ages move once a second.
                 quiet_ticks += 1;
-                if view.animating() || quiet_ticks >= 8 {
+                dirty = view.animating() || quiet_ticks >= 8;
+                if dirty {
                     quiet_ticks = 0;
                     view.tick().await;
                 }

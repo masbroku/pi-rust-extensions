@@ -140,6 +140,25 @@ fn ctrl_x_stops_and_a_second_press_removes() {
 }
 
 #[test]
+fn ctrl_d_returns_to_the_shell_from_every_mode() {
+    let mut a = agents();
+    a.back = Some("current agent".into());
+    a.peek = true;
+    typed(&mut a, "quick draft");
+    for mode in [
+        Mode::Normal,
+        Mode::Help,
+        Mode::Find,
+        Mode::Rename { id: "bbb".into() },
+    ] {
+        a.mode = mode;
+        for raw in ["\x04", "\x1b[100;5u", "\x1b[27;5;100~"] {
+            assert_eq!(a.key(&crate::tui::key_of(raw)), Action::Shell);
+        }
+    }
+}
+
+#[test]
 fn ctrl_c_clears_the_input_and_leaves_on_the_second_press() {
     let mut a = agents();
     typed(&mut a, "draft");
@@ -216,6 +235,39 @@ fn old_completed_agents_fold_and_the_row_unfolds_them() {
         "s11",
         "the selection moves to the first unfolded one"
     );
+}
+
+#[test]
+fn activity_does_not_reorder_agents_within_a_group() {
+    let mut a = agents();
+    a.upsert(session("ddd", State::Working, 40));
+    let before = a.ids();
+    a.upsert(session("bbb", State::Working, 50));
+    assert_eq!(a.ids(), before);
+    assert_eq!(a.current().unwrap().last_activity_at, 50);
+    a.upsert(session("bbb", State::Asking, 60));
+    assert_eq!(a.ids()[0], "bbb");
+    assert_eq!(a.current().unwrap().id, "bbb");
+}
+
+#[test]
+fn selection_survives_folding_and_regrouping() {
+    let mut a = agents();
+    for i in 0..12 {
+        a.upsert(session(&format!("old{i}"), State::Stopped, i));
+    }
+    a.key(&Key::End);
+    a.key(&Key::Ctrl('s'));
+    assert!(a.current().is_some(), "the more row is gone");
+    a.key(&Key::Ctrl('s'));
+    a.find("ccc");
+    a.key(&Key::Escape);
+    assert_eq!(a.current().unwrap().id, "ccc");
+    assert!(a.ids().iter().any(|id| id == "ccc"));
+    a.find("bbb");
+    a.select("aaa".into());
+    assert!(a.query.is_empty());
+    assert_eq!(a.current().unwrap().id, "aaa");
 }
 
 #[test]

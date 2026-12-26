@@ -4,9 +4,11 @@
 
 mod input;
 mod keys;
+mod preview;
 mod render;
 mod rows;
 mod run;
+mod sessions;
 
 use std::time::Instant;
 
@@ -14,8 +16,7 @@ pub use run::{AgentsView, End};
 
 use super::field::Field;
 use super::paint::{Note, Tone};
-use crate::proto::{SessionInfo, State, TranscriptItem};
-use crate::view;
+use crate::proto::SessionInfo;
 use rows::Row;
 
 /// The id of the row that shows the rest of the completed agents.
@@ -69,6 +70,8 @@ pub enum Action {
     Quit {
         back: bool,
     },
+    /// Return to the shell, even when the view was opened from pi.
+    Shell,
     Open(String),
     /// Show this agent in the peek panel and mark it as seen.
     Peek(String),
@@ -103,7 +106,7 @@ pub struct Agents {
     pub query: Field,
     pub selected: Option<String>,
     pub peek: bool,
-    pub transcript: Option<(String, Vec<TranscriptItem>)>,
+    pub transcript: Option<(String, preview::Transcript)>,
     pub target: Target,
     pub note: Option<Note>,
     pub frame: usize,
@@ -114,6 +117,9 @@ pub struct Agents {
     /// Shows every completed agent.
     expanded: bool,
     show_closed: bool,
+    top: usize,
+    page: usize,
+    help_top: usize,
     armed: Option<(Armed, Instant)>,
 }
 
@@ -138,6 +144,9 @@ impl Agents {
             leave_key: String::new(),
             expanded: false,
             show_closed: false,
+            top: 0,
+            page: 10,
+            help_top: 0,
             armed: None,
         }
     }
@@ -145,44 +154,6 @@ impl Agents {
     pub fn current(&self) -> Option<&SessionInfo> {
         let id = self.selected.as_deref()?;
         self.sessions.iter().find(|s| s.id == id)
-    }
-
-    /// Replaces the sessions. The selection stays on its session.
-    pub fn set_sessions(&mut self, mut sessions: Vec<SessionInfo>) {
-        view::sort(&mut sessions);
-        let before = self.ids();
-        self.sessions = sessions;
-        self.keep_selection(&before);
-    }
-
-    pub fn upsert(&mut self, info: SessionInfo) {
-        let mut sessions = std::mem::take(&mut self.sessions);
-        match sessions.iter_mut().find(|s| s.id == info.id) {
-            Some(slot) => *slot = info,
-            None => sessions.push(info),
-        }
-        self.set_sessions(sessions);
-    }
-
-    pub fn remove(&mut self, id: &str) {
-        let before = self.ids();
-        self.sessions.retain(|s| s.id != id);
-        self.keep_selection(&before);
-    }
-
-    /// Selects the row that took the place of a selected one that is gone.
-    fn keep_selection(&mut self, before: &[String]) {
-        let ids = self.ids();
-        if self.selected.as_ref().is_some_and(|id| ids.contains(id)) {
-            return;
-        }
-        let place = self
-            .selected
-            .as_ref()
-            .and_then(|id| before.iter().position(|b| b == id))
-            .unwrap_or(0);
-        self.selected = ids.get(place.min(ids.len().saturating_sub(1))).cloned();
-        self.peek &= self.current().is_some();
     }
 
     /// Shows only the sessions that match `query`.
@@ -202,7 +173,11 @@ impl Agents {
             .and_then(|id| ids.iter().position(|i| i == id))
             .unwrap_or(0) as isize;
         let next = (at + delta).clamp(0, ids.len() as isize - 1) as usize;
+        if next == at as usize {
+            return Action::None;
+        }
         self.selected = Some(ids[next].clone());
+        self.peek &= self.current().is_some();
         match self.current() {
             Some(info) if self.peek => Action::Peek(info.id.clone()),
             _ => Action::None,
@@ -215,10 +190,7 @@ impl Agents {
 
     /// Whether anything on the screen moves.
     pub fn animating(&self) -> bool {
-        self.sessions
-            .iter()
-            .any(|s| matches!(s.state, State::Working | State::Starting))
-            || self.note.as_ref().is_some_and(|n| n.tone == Tone::Busy)
+        self.note.as_ref().is_some_and(|n| n.tone == Tone::Busy)
     }
 }
 
@@ -227,3 +199,6 @@ mod tests;
 
 #[cfg(test)]
 mod render_tests;
+
+#[cfg(all(test, unix))]
+mod preview_tests;

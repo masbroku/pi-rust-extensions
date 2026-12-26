@@ -1,16 +1,16 @@
 //! Carries out the actions of the agents view and keeps its sessions current.
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
 
 use pi_ext_sdk::Key;
 use serde_json::json;
 
+use super::preview::{Preview, Update};
 use super::{Action, Agents, Mode, Tone, Worktree, render};
 use crate::client::Client;
 use crate::config::Config;
 use crate::paths::Paths;
-use crate::proto::{CreateRequest, Event, Kind, SessionInfo, WorktreeRequest, methods as m};
+use crate::proto::{CreateRequest, Kind, SessionInfo, WorktreeRequest, methods as m};
 use crate::term::DetachKey;
 use crate::tui::View;
 use crate::tui::link::Link;
@@ -23,6 +23,7 @@ pub enum End {
     Quit {
         back: bool,
     },
+    Shell,
     /// Attach to this session.
     Open(String),
 }
@@ -32,15 +33,12 @@ pub struct AgentsView {
     link: Link,
     /// The pi program of new agents; `None` lets the daemon choose.
     program: Option<String>,
-    /// The peeked session changed since its conversation was fetched.
-    stale: bool,
-    fetched: Instant,
+    preview: Preview,
 }
 
 impl AgentsView {
-    pub async fn open(paths: Paths, cwd: String, config: &Config) -> AgentsView {
+    pub async fn open(paths: Paths, mut state: Agents, config: &Config) -> AgentsView {
         let (link, sessions) = Link::open(paths).await;
-        let mut state = Agents::new(cwd);
         state.target.branch = git_branch(Path::new(&state.target.cwd));
         state.leave_key = match DetachKey::parse(&config.detach_key) {
             Ok(key) if cfg!(windows) => key.label(),
@@ -54,26 +52,8 @@ impl AgentsView {
             state,
             link,
             program: crate::cli::pi_program(config),
-            stale: false,
-            fetched: Instant::now(),
+            preview: Preview::default(),
         }
-    }
-
-    /// Fetches the conversation of the peeked session when it changed, at most once a second.
-    async fn refresh_peek(&mut self, now: bool) {
-        if !self.state.peek || !(now || self.stale && self.fetched.elapsed().as_millis() > 900) {
-            return;
-        }
-        let (Some(info), Ok(client)) = (self.state.current(), self.link.client()) else {
-            return;
-        };
-        let id = info.id.clone();
-        let fetch = client.transcript(&id, 30);
-        if let Ok(Ok(items)) = tokio::time::timeout(Duration::from_millis(1500), fetch).await {
-            self.state.transcript = Some((id, items));
-        }
-        self.stale = false;
-        self.fetched = Instant::now();
     }
 
     fn label(&self, id: &str) -> String {
@@ -99,10 +79,11 @@ impl AgentsView {
         match action {
             Action::None => {}
             Action::Quit { back } => return Ok(Some(End::Quit { back })),
+            Action::Shell => return Ok(Some(End::Shell)),
             Action::Open(id) => return self.attach(id).await.map(Some),
-            Action::Peek(id) => {
-                self.call(m::MARK_SEEN, json!({ "id": id })).await?;
-                self.refresh_peek(true).await;
+            Action::Peek(_) => {
+                self.daemon().await?;
+                self.preview.load(&self.link, &self.state, true);
             }
             Action::Start { dir, text, open } => return self.start(dir, text, open).await,
             Action::SetCwd(dir) => {
@@ -217,27 +198,35 @@ impl AgentsView {
         self.state
             .tell(Tone::Good, format!("started {}", info.label()));
         self.state.upsert(info);
-        self.state.selected = Some(id.clone());
+        self.state.select(id.clone());
         Ok(open.then_some(End::Open(id)))
     }
 }
 
 impl View for AgentsView {
     type End = End;
+    type Update = Update;
 
-    fn lines(&self, paint: &dyn Paint, width: usize, height: usize) -> Vec<String> {
-        render::render(&self.state, paint, width, height)
+    fn lines(&mut self, paint: &dyn Paint, width: usize, height: usize) -> Vec<String> {
+        render::render(&mut self.state, paint, width, height)
     }
 
     async fn key(&mut self, key: Key) -> Option<End> {
-        let typed = self.state.input.clone();
+        let typed = matches!(key, Key::Enter | Key::Ctrl('o') | Key::Unknown(_))
+            .then(|| self.state.input.clone());
         let action = self.state.key(&key);
+        if !self.state.peek {
+            self.preview = Preview::default();
+        }
         // A failed start or reply gives the text back.
         let restore = matches!(action, Action::Start { .. } | Action::Reply { .. });
         match self.run(action).await {
             Ok(end) => end,
             Err(message) => {
-                if restore && self.state.mode == Mode::Normal {
+                if restore
+                    && self.state.mode == Mode::Normal
+                    && let Some(typed) = typed
+                {
                     self.state.input = typed;
                 }
                 self.state.tell(Tone::Bad, message);
@@ -246,12 +235,18 @@ impl View for AgentsView {
         }
     }
 
-    async fn next_event(&mut self) -> Option<Event> {
-        self.link.next().await
+    async fn next_event(&mut self) -> Update {
+        self.preview.next(&mut self.link).await
     }
 
-    async fn on_event(&mut self, event: Option<Event>) {
+    async fn on_event(&mut self, update: Update) {
+        let event = match update {
+            Update::Transcript(result) => return self.preview.finish(&mut self.state, result),
+            Update::Daemon(event) => event,
+        };
         let Some(event) = event else {
+            self.preview = Preview::default();
+            self.state.peek = false;
             self.link.close();
             match crate::saved::read(&self.link.paths.registry) {
                 Ok(saved) => {
@@ -285,13 +280,12 @@ impl View for AgentsView {
             }
             _ => {}
         }
-        self.stale |= peeked;
-        self.refresh_peek(false).await;
+        self.preview.refresh(&self.link, &self.state, peeked);
     }
 
     async fn tick(&mut self) {
         self.state.frame = self.state.frame.wrapping_add(1);
-        self.refresh_peek(false).await;
+        self.preview.refresh(&self.link, &self.state, false);
     }
 
     fn animating(&self) -> bool {

@@ -69,13 +69,13 @@ type Pending = Mutex<HashMap<u64, oneshot::Sender<Result<Value, RpcError>>>>;
 #[derive(Clone)]
 pub struct Peer {
     inner: Arc<Inner>,
+    closed: watch::Receiver<bool>,
 }
 
 struct Inner {
     out: mpsc::UnboundedSender<String>,
     pending: Pending,
     next: AtomicU64,
-    closed: watch::Receiver<bool>,
 }
 
 impl Peer {
@@ -91,22 +91,26 @@ impl Peer {
             out,
             pending: Mutex::new(HashMap::new()),
             next: AtomicU64::new(1),
-            closed,
         });
         tokio::spawn(write_loop(writer, out_rx));
-        let peer = Peer { inner };
-        let reading = peer.clone();
+        let reading = inner.clone();
         tokio::spawn(async move {
-            reading.read_loop(reader, handler, notes).await;
-            let pending: Vec<_> = reading.inner.pending.lock().unwrap().drain().collect();
+            // The reader must not keep an abandoned panel's socket and subscription alive.
+            tokio::select! {
+                _ = closed_tx.closed() => return,
+                _ = reading.read_loop(reader, handler, notes) => {}
+            }
+            let pending: Vec<_> = reading.pending.lock().unwrap().drain().collect();
             for (_, tx) in pending {
                 let _ = tx.send(Err(RpcError::closed()));
             }
             let _ = closed_tx.send(true);
         });
-        peer
+        Peer { inner, closed }
     }
+}
 
+impl Inner {
     async fn read_loop<R: AsyncBufRead + Unpin>(
         &self,
         mut reader: R,
@@ -140,7 +144,7 @@ impl Peer {
                     .get_mut("params")
                     .map(Value::take)
                     .unwrap_or(Value::Null);
-                let out = self.inner.out.clone();
+                let out = self.out.clone();
                 let Some(handler) = handler.cloned() else {
                     let _ = out.send(error_line(&id, &RpcError::new(-32601, method)));
                     return;
@@ -166,7 +170,7 @@ impl Peer {
             }
             (None, Some(id)) => {
                 let Some(id) = id.as_u64() else { return };
-                let tx = self.inner.pending.lock().unwrap().remove(&id);
+                let tx = self.pending.lock().unwrap().remove(&id);
                 if let Some(tx) = tx {
                     let result = match message.get("error") {
                         Some(error) => Err(RpcError::from_json(error)),
@@ -181,7 +185,9 @@ impl Peer {
             (None, None) => {}
         }
     }
+}
 
+impl Peer {
     pub async fn call(&self, method: &str, params: Value) -> Result<Value, RpcError> {
         let id = self.inner.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
@@ -212,12 +218,12 @@ impl Peer {
     }
 
     pub fn is_closed(&self) -> bool {
-        *self.inner.closed.borrow()
+        *self.closed.borrow()
     }
 
     /// Resolves when the other side closed the connection.
     pub async fn closed(&self) {
-        let mut closed = self.inner.closed.clone();
+        let mut closed = self.closed.clone();
         let _ = closed.wait_for(|closed| *closed).await;
     }
 }

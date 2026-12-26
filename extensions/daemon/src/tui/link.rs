@@ -1,5 +1,7 @@
 //! The connection of a page to the daemon: requests, and the events that keep it current.
 
+use std::sync::Arc;
+
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::client::Client;
@@ -10,7 +12,7 @@ const NAME: &str = "agents";
 
 pub struct Link {
     pub paths: Paths,
-    client: Option<Client>,
+    client: Option<Arc<Client>>,
     events: Option<UnboundedReceiver<Event>>,
 }
 
@@ -36,14 +38,14 @@ impl Link {
             .await
             .ok();
         let sessions = client.list().await.unwrap_or_default();
-        self.client = Some(client);
+        self.client = Some(Arc::new(client));
         sessions
     }
 
     /// The daemon, started when none runs. A new connection also returns the sessions.
     pub async fn ensure(&mut self) -> Result<(&Client, Option<Vec<SessionInfo>>), String> {
         let mut sessions = None;
-        if self.client.as_ref().is_none_or(Client::is_closed) {
+        if self.client.as_deref().is_none_or(Client::is_closed) {
             let client = Client::connect_or_start(&self.paths, NAME)
                 .await
                 .map_err(|err| err.to_string())?;
@@ -55,7 +57,7 @@ impl Link {
         }
     }
 
-    pub fn client(&self) -> Result<&Client, String> {
+    pub fn client(&self) -> Result<&Arc<Client>, String> {
         self.client
             .as_ref()
             .filter(|c| !c.is_closed())

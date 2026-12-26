@@ -87,7 +87,7 @@ impl Agents {
     }
 }
 
-fn matches(info: &SessionInfo, query: &str) -> bool {
+pub(super) fn matches(info: &SessionInfo, query: &str) -> bool {
     info.name.to_lowercase().contains(query)
         || info.id.starts_with(query)
         || info.cwd.to_lowercase().contains(query)
