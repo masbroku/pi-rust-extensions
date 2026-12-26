@@ -3,12 +3,12 @@
 use std::path::{Path, PathBuf};
 
 use pi_ext_sdk::Key;
-use pi_ext_sdk::style::{self, truncate};
 use serde_json::{Value, json};
+
+mod render;
 
 use crate::badge_colors::badge_lines;
 use crate::badge_editor::{BadgeEditor, BadgeOutput};
-use crate::colors::ThemeColor;
 use crate::config::{PRESET_OVERRIDES, status_line_choice};
 use crate::editor_items::build_items;
 use crate::layout::{change_layout, layout_items, layout_key};
@@ -39,7 +39,7 @@ pub fn edit_value(current: &Value, id: &str, selected: &str, home: &Path) -> Res
         return status_line_choice(Some(current.clone()), selected);
     }
     let mut value = current.clone();
-    if id != "fastModeDisplay" {
+    if !matches!(id, "fastModeDisplay" | "activityDisplay") {
         value["type"] = json!("builtin");
     }
     match id {
@@ -174,24 +174,33 @@ impl StatusLineEditor {
     pub fn handle_key(&mut self, key: &Key) {
         if let Some(mut badges) = self.badges.take() {
             match badges.handle_key(key) {
-                BadgeOutput::Cancel => {}
+                BadgeOutput::Cancel => self.error = None,
                 BadgeOutput::Apply(lines) => {
                     self.apply_change("segments", &json!(lines).to_string());
                     self.list.select_item("badges");
+                    if self.error.is_some() {
+                        self.badges = Some(badges);
+                    }
                 }
                 BadgeOutput::None => self.badges = Some(badges),
             }
             return;
         }
         if let Some((mut lines, mut list)) = self.layout.take() {
-            match layout_key(&mut list, &mut lines, key) {
-                ListOutput::Cancel => return,
+            match layout_key(&mut list, key) {
+                ListOutput::Cancel => {
+                    self.error = None;
+                    return;
+                }
                 ListOutput::Change(id, _) if id == "apply" => {
-                    return self.apply_change("segments", &json!(lines).to_string());
+                    self.apply_change("segments", &json!(lines).to_string());
+                    if self.error.is_none() {
+                        return;
+                    }
                 }
                 ListOutput::Change(id, selected) => {
-                    change_layout(&mut lines, &id, &selected);
-                    list.replace(layout_items(&lines), &id);
+                    let target = change_layout(&mut lines, &id, &selected).unwrap_or(id);
+                    list.replace(layout_items(&lines), &target);
                 }
                 ListOutput::None | ListOutput::Open(_) => {}
             }
@@ -252,7 +261,7 @@ impl StatusLineEditor {
         };
         match self.edited(&id, &selected) {
             Ok(value)
-                if id == "fastModeDisplay"
+                if matches!(id.as_str(), "fastModeDisplay" | "activityDisplay")
                     || matches!(value["type"].as_str(), Some("builtin" | "off")) =>
             {
                 value
@@ -275,28 +284,5 @@ impl StatusLineEditor {
         }
         self.list
             .replace(build_items(&self.over_defaults(&self.value)), id);
-    }
-
-    pub fn render(&self, width: usize, preview: &[String]) -> Vec<String> {
-        let mut title = format!("Status line · {}", self.scope);
-        let path = crate::model::format_cwd(&self.config_path, Some(&self.home));
-        if style::visible_width(&title) + 3 + style::visible_width(&path) <= width {
-            title.push_str(&format!(" · {path}"));
-        }
-        let mut lines = vec![ThemeColor::Accent.paint(&title)];
-        if let Some(error) = &self.error {
-            lines.push(ThemeColor::Error.paint(error));
-        }
-        lines.extend(preview.iter().cloned());
-        lines.push(style::dim(&"─".repeat(width.min(60))));
-        match (&self.badges, &self.layout) {
-            (Some(badges), _) => lines.extend(badges.render(width)),
-            (None, Some((_, list))) => lines.extend(list.render(width)),
-            (None, None) => lines.extend(self.list.render(width)),
-        }
-        lines
-            .into_iter()
-            .map(|line| truncate(&line, width))
-            .collect()
     }
 }

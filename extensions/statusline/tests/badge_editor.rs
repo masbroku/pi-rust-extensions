@@ -137,6 +137,10 @@ fn a_failed_save_keeps_the_settings_and_shows_the_error() {
     keys(&mut editor, &[ENTER, ENTER, DOWN, ENTER, ESC, DOWN, ENTER]);
     assert_eq!(editor.value, original);
     assert_eq!(editor.error.as_deref(), Some("read only"));
+    assert_eq!(
+        editor.preview_value()["segments"][0][0]["foreground"],
+        "accent"
+    );
     let shown = screen(&editor);
     assert!(
         shown.contains("read only") && shown.contains("Badge colors"),
@@ -150,10 +154,9 @@ fn module_reorder_keeps_badge_colors_and_legacy_attributes() {
         "color": "accent", "icon": "M"});
     let (mut editor, saved) = recording_editor(json!({"segments": [[pill.clone(), "dir"]]}));
     editor.select_item("segments");
-    keys(
-        &mut editor,
-        &[ENTER, ENTER, "later", ENTER, DOWN, DOWN, DOWN, DOWN, ENTER],
-    );
+    keys(&mut editor, &[ENTER, ENTER, "later", ENTER]);
+    assert!(screen(&editor).contains("→ 1.2 model"));
+    keys(&mut editor, &[DOWN, DOWN, DOWN, ENTER]);
     let saved = saved.lock().unwrap();
     assert_eq!(saved[0]["segments"], json!([[{"segment": "dir"}, pill]]));
 }

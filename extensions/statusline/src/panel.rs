@@ -85,7 +85,19 @@ async fn run_editor(
     shown: &mut Value,
 ) -> Result<()> {
     let initial_width = host.surface_width("footer").unwrap_or(DEFAULT_WIDTH);
-    let mut panel = host.panel(editor.render(initial_width, &[])).open().await?;
+    let height = host
+        .snapshot()
+        .and_then(|ctx| ctx.terminal_height)
+        .and_then(|height| usize::try_from(height).ok());
+    let render = |editor: &StatusLineEditor, width, height: Option<usize>| {
+        // Leave room for the footer and the terminal's top row.
+        let rows = height.map_or(usize::MAX, |h| h.saturating_sub(3));
+        editor.render_in(width, rows, &[])
+    };
+    let mut panel = host
+        .panel(render(editor, initial_width, height))
+        .open()
+        .await?;
     loop {
         match panel.next_event().await {
             PanelEvent::Key(key) => {
@@ -103,7 +115,7 @@ async fn run_editor(
             PanelEvent::Closed => return Ok(()),
         }
         let width = panel.width().unwrap_or(initial_width);
-        panel.set_lines(editor.render(width, &[]))?;
+        panel.set_lines(render(editor, width, panel.height().or(height)))?;
     }
     panel.close(Value::Null).await.map(|_| ())
 }
