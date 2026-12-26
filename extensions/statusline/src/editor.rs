@@ -159,10 +159,11 @@ impl StatusLineEditor {
             return Ok(value);
         }
         let mut value = edit_value(&self.value, id, selected, &self.home)?;
-        if id == "preset" {
-            // A removed project key inherits the global override; null restores the preset.
+        // Removing a key would expose the global override instead of the preset.
+        if id == "preset" || selected == "preset" {
             for key in PRESET_OVERRIDES {
-                if self.defaults.get(key).is_some() {
+                let reset = id == "preset" || key == id || (id == "chip" && key == "style");
+                if reset && self.defaults.get(key).is_some() {
                     value[key] = Value::Null;
                 }
             }

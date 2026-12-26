@@ -74,7 +74,7 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
         choice(
             "preset",
             "Preset",
-            "Resets layout, shape, palette, icons and separator.",
+            "Resets the layout and its appearance.",
             field("preset", "minimal"),
             &presets,
         ),
@@ -174,7 +174,7 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
         choice(
             "separator",
             "Separator",
-            "Spacing between pills. Block shapes already include inner padding.",
+            "Filled badges touch unless you add a separator.",
             field("separator", "preset"),
             &["preset", "", " ", "  ", " · ", " | "],
         ),

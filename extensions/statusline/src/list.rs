@@ -3,6 +3,7 @@
 use pi_ext_sdk::Key;
 
 mod render;
+mod samples;
 
 const VISIBLE: usize = 10;
 
@@ -160,16 +161,33 @@ impl SettingsList {
     fn filtered(&self, submenu: &Submenu) -> Vec<String> {
         let filter = submenu.filter.to_lowercase();
         let item = &self.items[submenu.item];
-        item.values
-            .iter()
-            .filter(|value| {
-                filter.is_empty()
-                    || value.to_lowercase().contains(&filter)
-                    || value_label(value).to_lowercase().contains(&filter)
-                    || choice_help(&item.id, value)
-                        .is_some_and(|text| text.to_lowercase().contains(&filter))
-            })
-            .cloned()
+        if filter.is_empty() {
+            return item.values.clone();
+        }
+        // A match in a description must not displace a typed choice like "right".
+        let mut matches = Vec::new();
+        for value in &item.values {
+            let name = value.to_lowercase();
+            let label = value_label(value).to_lowercase();
+            let rank = if name == filter || label == filter {
+                0
+            } else if name.starts_with(&filter) || label.starts_with(&filter) {
+                1
+            } else if name.contains(&filter) || label.contains(&filter) {
+                2
+            } else if choice_help(&item.id, value)
+                .is_some_and(|text| text.to_lowercase().contains(&filter))
+            {
+                3
+            } else {
+                continue;
+            };
+            matches.push((rank, value));
+        }
+        matches.sort_by_key(|(rank, _)| *rank);
+        matches
+            .into_iter()
+            .map(|(_, value)| value.clone())
             .collect()
     }
 

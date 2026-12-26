@@ -76,6 +76,51 @@ fn shapes_and_padding_apply_to_the_footer_and_activity_row() {
 }
 
 #[test]
+fn preset_and_shape_samples_fit_without_altering_the_choices() {
+    let mut editor = StatusLineEditor::new(None, HOME.into(), Box::new(|_| Ok(())));
+    for (id, filter, text) in [
+        ("chip", "powerline", " app \u{e0b0} pro \u{e0b0}"),
+        ("preset", "ledger", " Pro  high "),
+    ] {
+        editor.select_item(id);
+        editor.handle_input("\r");
+        editor.handle_input(filter);
+        let wide = strip(&editor.render(60, &[]).join("\n"));
+        assert!(wide.contains(text), "{wide}");
+        let small = editor.render_in(16, 10, &[]);
+        assert!(small.iter().all(|line| visible_width(line) <= 16));
+        assert!(!strip(&small.join("\n")).contains('\u{e0b0}'));
+        assert_eq!(editor.preview_value()[id], filter);
+        editor.handle_input("\x1b");
+        assert!(editor.value.get(id).is_none());
+    }
+}
+
+#[test]
+fn project_resets_do_not_restore_inherited_overrides() {
+    let defaults = json!({"theme":"ember","chip":"dot","style":"rail","icons":"emoji","separator":" | ","padding":1});
+    let mut editor = StatusLineEditor::new(
+        Some(json!({"preset":"ledger"})),
+        HOME.into(),
+        Box::new(|_| Ok(())),
+    )
+    .with_badge_defaults(defaults);
+    for key in ["chip", "theme", "icons", "separator"] {
+        editor.select_item(key);
+        for input in ["\r", "preset"] {
+            editor.handle_input(input);
+        }
+        assert!(editor.preview_value()[key].is_null());
+        editor.handle_input("\r");
+        assert_eq!(editor.value.get(key), Some(&serde_json::Value::Null));
+    }
+    assert!(editor.value["style"].is_null());
+    assert!(editor.value.get("padding").is_none());
+    let actual = builtin(editor.preview_value());
+    assert_eq!(actual, builtin(json!({"preset":"ledger","padding":1})));
+}
+
+#[test]
 fn new_appearance_choices_preview_cancel_and_save() {
     let mut editor = StatusLineEditor::new(
         Some(json!({"preset":"monitor"})),
@@ -83,6 +128,7 @@ fn new_appearance_choices_preview_cancel_and_save() {
         Box::new(|_| Ok(())),
     );
     for (key, choice, value) in [
+        ("layout", "right", json!("right")),
         ("theme", "citrus", json!("citrus")),
         ("chip", "underline", json!("underline")),
         ("contextBarStyle", "blocks", json!("blocks")),

@@ -1,36 +1,8 @@
 use pi_ext_sdk::style::{self, truncate, visible_width};
 
+use super::samples::choice_sample;
 use super::{SettingItem, SettingsList, VISIBLE, value_label};
-use crate::colors::{RESET, ThemeColor, foreground};
-use crate::themes::{Palette, Role, parse_badge_hex};
-
-fn choice_sample(id: &str, value: &str) -> Option<String> {
-    match id {
-        "contextBarStyle" => Some(crate::segments::meter(45.0, value)),
-        "theme" => {
-            let palette = Palette::named(value)?;
-            let mut sample = String::new();
-            for role in [
-                Role::Model,
-                Role::Thinking,
-                Role::Path,
-                Role::ContextOk,
-                Role::ContextWarn,
-            ] {
-                sample.push_str(&foreground(palette.rgb(role)));
-                sample.push('■');
-            }
-            sample.push_str(RESET);
-            Some(sample)
-        }
-        "foreground" | "background" => {
-            let rgb = parse_badge_hex(value)
-                .or_else(|| ThemeColor::from_name(value).map(ThemeColor::rgb))?;
-            Some(format!("{}■■{RESET}", foreground(rgb)))
-        }
-        _ => None,
-    }
-}
+use crate::colors::ThemeColor;
 
 fn fitting_hint(width: usize, hints: &[&'static str]) -> &'static str {
     hints
