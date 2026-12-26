@@ -10,7 +10,7 @@ use super::fit::Row;
 fn model(item: &Item) -> bool {
     matches!(
         item.kind,
-        ItemKind::Segment(Segment::Model | Segment::ModelWithReasoning)
+        ItemKind::Segment(Segment::Model | Segment::ModelName | Segment::ModelWithReasoning)
     )
 }
 
@@ -24,10 +24,10 @@ fn thinking(item: &Item) -> bool {
 impl BuiltinStatusLine {
     /// Insert the default indicator only at render time, leaving saved layouts intact.
     pub fn render(&self, snapshot: &StatusSnapshot, width: usize) -> Vec<String> {
-        if width <= self.padding {
+        if width <= self.padding + self.right_padding {
             return Vec::new();
         }
-        let inner = width - self.padding;
+        let inner = width - self.padding - self.right_padding;
         let pad = " ".repeat(self.padding);
         let mut automatic = !self.shows(Segment::FastMode) && self.show_fast(snapshot);
         let mut lines = Vec::new();
@@ -122,19 +122,27 @@ impl BuiltinStatusLine {
                 suffix = format!("{level} {suffix}");
             }
         }
+        let model_label = snapshot.model.as_ref().map(|m| {
+            if items
+                .iter()
+                .any(|i| i.kind == ItemKind::Segment(Segment::ModelName))
+            {
+                &m.name
+            } else {
+                &m.id
+            }
+        });
         if suffix.is_empty() {
-            return snapshot
-                .model
-                .as_ref()
-                .map(|model| truncate(&model.id, width))
+            return model_label
+                .map(|name| truncate(name, width))
                 .unwrap_or_default();
         }
         let space = width.saturating_sub(visible_width(&suffix) + 1);
         if space > 1
             && items.iter().any(model)
-            && let Some(model) = &snapshot.model
+            && let Some(name) = model_label
         {
-            return format!("{} {suffix}", truncate(&model.id, space));
+            return format!("{} {suffix}", truncate(name, space));
         }
         suffix
     }

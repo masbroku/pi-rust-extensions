@@ -19,16 +19,19 @@ pub enum Chip {
     Brackets,
     /// A colored dot before the text.
     Dot,
+    Rail,
+    Underline,
 }
 
 impl Chip {
-    pub const NAMES: &str = "plain, block, rounded, powerline, slanted, brackets, or dot";
+    pub const NAMES: &str =
+        "plain, block, rounded, powerline, slanted, brackets, dot, rail, or underline";
 
     /// The separator for this shape when the settings name none.
     pub fn default_separator(self) -> &'static str {
         match self {
             Chip::Plain => " • ",
-            Chip::Dot => "  ",
+            Chip::Dot | Chip::Rail | Chip::Underline => "  ",
             _ => " ",
         }
     }
@@ -43,6 +46,8 @@ impl Chip {
             "slanted" => Some(Chip::Slanted),
             "brackets" => Some(Chip::Brackets),
             "dot" => Some(Chip::Dot),
+            "rail" => Some(Chip::Rail),
+            "underline" => Some(Chip::Underline),
             _ => None,
         }
     }
@@ -151,7 +156,13 @@ pub fn join(chip: Chip, pieces: &[Piece], separator: &str, right: bool) -> Strin
                 .map(|piece| colored(piece, &|text| format!("[{text}]")))
                 .collect(),
         ),
-        Chip::Dot => joined(
+        Chip::Underline => joined(
+            pieces
+                .iter()
+                .map(|piece| colored(piece, &|text| pi_ext_sdk::style::underline(&text)))
+                .collect(),
+        ),
+        Chip::Dot | Chip::Rail => joined(
             pieces
                 .iter()
                 .map(|piece| {
@@ -159,7 +170,8 @@ pub fn join(chip: Chip, pieces: &[Piece], separator: &str, right: bool) -> Strin
                         || body(piece, None),
                         |ink| paint(ink, &body(piece, Some(ink))),
                     );
-                    format!("{} {text}", paint(piece.fg, "●"))
+                    let mark = if chip == Chip::Rail { "▎" } else { "●" };
+                    format!("{} {text}", paint(piece.fg, mark))
                 })
                 .collect(),
         ),

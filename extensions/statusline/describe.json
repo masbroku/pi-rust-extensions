@@ -10,6 +10,21 @@
             "panel": true
           },
           {
+            "name": "focus",
+            "description": "The focus preset",
+            "changes": true
+          },
+          {
+            "name": "monitor",
+            "description": "The monitor preset",
+            "changes": true
+          },
+          {
+            "name": "ledger",
+            "description": "The ledger preset",
+            "changes": true
+          },
+          {
             "name": "compact",
             "description": "The compact preset",
             "changes": true
@@ -165,6 +180,9 @@
           "preset": {
             "type": "string",
             "enum": [
+              "focus",
+              "monitor",
+              "ledger",
               "compact",
               "stacked",
               "minimal",
@@ -197,6 +215,8 @@
               "slanted",
               "brackets",
               "dot",
+              "rail",
+              "underline",
               "pills"
             ],
             "title": "Pill shape",
@@ -212,6 +232,8 @@
               "slanted",
               "brackets",
               "dot",
+              "rail",
+              "underline",
               "pills"
             ],
             "title": "Pill shape",
@@ -244,7 +266,13 @@
               "sunset",
               "pastel",
               "high-contrast",
-              "paper"
+              "paper",
+              "aurora",
+              "graphite",
+              "citrus",
+              "orchid",
+              "tidepool",
+              "ember"
             ],
             "title": "Palette",
             "description": "terminal follows the pi theme; the preset's without it."
@@ -274,6 +302,25 @@
             ],
             "title": "Alignment",
             "default": "spread"
+          },
+          "contextBarStyle": {
+            "type": "string",
+            "enum": [
+              "braille",
+              "blocks",
+              "dots",
+              "ascii"
+            ],
+            "title": "Context meter",
+            "default": "braille"
+          },
+          "rightPadding": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 40,
+            "title": "Right padding",
+            "description": "Reserved columns after builtin rows.",
+            "default": 0
           },
           "fastModeDisplay": {
             "type": "string",
@@ -355,6 +402,12 @@
                               "user",
                               "host",
                               "logo",
+                              "modelName",
+                              "routedModel",
+                              "cacheRead",
+                              "cacheWrite",
+                              "contextRatio",
+                              "activeTools",
                               "fill"
                             ]
                           },
@@ -433,6 +486,12 @@
                                   "user",
                                   "host",
                                   "logo",
+                                  "modelName",
+                                  "routedModel",
+                                  "cacheRead",
+                                  "cacheWrite",
+                                  "contextRatio",
+                                  "activeTools",
                                   "fill"
                                 ]
                               },
@@ -737,6 +796,12 @@
                             "user",
                             "host",
                             "logo",
+                            "modelName",
+                            "routedModel",
+                            "cacheRead",
+                            "cacheWrite",
+                            "contextRatio",
+                            "activeTools",
                             "fill"
                           ]
                         },
@@ -815,6 +880,12 @@
                                 "user",
                                 "host",
                                 "logo",
+                                "modelName",
+                                "routedModel",
+                                "cacheRead",
+                                "cacheWrite",
+                                "contextRatio",
+                                "activeTools",
                                 "fill"
                               ]
                             },
@@ -1214,6 +1285,9 @@
           "preset": {
             "type": "string",
             "enum": [
+              "focus",
+              "monitor",
+              "ledger",
               "compact",
               "stacked",
               "minimal",
@@ -1246,6 +1320,8 @@
               "slanted",
               "brackets",
               "dot",
+              "rail",
+              "underline",
               "pills"
             ],
             "title": "Pill shape",
@@ -1261,6 +1337,8 @@
               "slanted",
               "brackets",
               "dot",
+              "rail",
+              "underline",
               "pills"
             ],
             "title": "Pill shape",
@@ -1293,7 +1371,13 @@
               "sunset",
               "pastel",
               "high-contrast",
-              "paper"
+              "paper",
+              "aurora",
+              "graphite",
+              "citrus",
+              "orchid",
+              "tidepool",
+              "ember"
             ],
             "title": "Palette",
             "description": "terminal follows the pi theme; the preset's without it."
@@ -1323,6 +1407,25 @@
             ],
             "title": "Alignment",
             "default": "spread"
+          },
+          "contextBarStyle": {
+            "type": "string",
+            "enum": [
+              "braille",
+              "blocks",
+              "dots",
+              "ascii"
+            ],
+            "title": "Context meter",
+            "default": "braille"
+          },
+          "rightPadding": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 40,
+            "title": "Right padding",
+            "description": "Reserved columns after builtin rows.",
+            "default": 0
           },
           "fastModeDisplay": {
             "type": "string",
@@ -1404,6 +1507,12 @@
                               "user",
                               "host",
                               "logo",
+                              "modelName",
+                              "routedModel",
+                              "cacheRead",
+                              "cacheWrite",
+                              "contextRatio",
+                              "activeTools",
                               "fill"
                             ]
                           },
@@ -1482,6 +1591,12 @@
                                   "user",
                                   "host",
                                   "logo",
+                                  "modelName",
+                                  "routedModel",
+                                  "cacheRead",
+                                  "cacheWrite",
+                                  "contextRatio",
+                                  "activeTools",
                                   "fill"
                                 ]
                               },
@@ -1786,6 +1901,12 @@
                             "user",
                             "host",
                             "logo",
+                            "modelName",
+                            "routedModel",
+                            "cacheRead",
+                            "cacheWrite",
+                            "contextRatio",
+                            "activeTools",
                             "fill"
                           ]
                         },
@@ -1864,6 +1985,12 @@
                                 "user",
                                 "host",
                                 "logo",
+                                "modelName",
+                                "routedModel",
+                                "cacheRead",
+                                "cacheWrite",
+                                "contextRatio",
+                                "activeTools",
                                 "fill"
                               ]
                             },

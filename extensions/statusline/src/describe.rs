@@ -44,6 +44,12 @@ pub const SEGMENT_NAMES: &[&str] = &[
     "user",
     "host",
     "logo",
+    "modelName",
+    "routedModel",
+    "cacheRead",
+    "cacheWrite",
+    "contextRatio",
+    "activeTools",
     "fill",
 ];
 
@@ -94,6 +100,8 @@ pub const CHIPS: &[&str] = &[
     "slanted",
     "brackets",
     "dot",
+    "rail",
+    "underline",
     "pills",
 ];
 
@@ -224,6 +232,21 @@ pub fn schema() -> Schema {
             ])
             .title("Alignment")
             .default("spread"),
+        )
+        .prop(
+            "contextBarStyle",
+            Schema::choice(crate::segments::METER_STYLES)
+                .title("Context meter")
+                .default("braille"),
+        )
+        .prop(
+            "rightPadding",
+            Schema::integer()
+                .min(0)
+                .max(40)
+                .title("Right padding")
+                .describe("Reserved columns after builtin rows.")
+                .default(0),
         )
         .prop(
             "fastModeDisplay",

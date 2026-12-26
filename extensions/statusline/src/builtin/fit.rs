@@ -59,7 +59,7 @@ impl<'a> Row<'a> {
     fn width(&self, compact: bool) -> usize {
         let (frame, gap) = match self.layout.chip {
             Chip::Powerline | Chip::Slanted => (3, 0),
-            Chip::Plain => (0, visible_width(&self.layout.separator)),
+            Chip::Plain | Chip::Underline => (0, visible_width(&self.layout.separator)),
             _ => (2, visible_width(&self.layout.separator)),
         };
         let mut total = 0;
@@ -122,6 +122,9 @@ impl<'a> Row<'a> {
             Version,
             Logo,
             Cache,
+            CacheWrite,
+            CacheRead,
+            RoutedModel,
             Provider,
             Tokens,
             Cost,
@@ -131,6 +134,8 @@ impl<'a> Row<'a> {
             Project,
             Dir,
             RunState,
+            ActiveTools,
+            ContextRatio,
             Context,
             ContextRemaining,
             ContextUsed,
@@ -151,7 +156,7 @@ impl<'a> Row<'a> {
             && let Some(segment) = self.badges[0].segment
             && !matches!(
                 segment,
-                Model | ModelWithReasoning | Thinking | FastMode | ContextBar
+                Model | ModelName | ModelWithReasoning | Thinking | FastMode | ContextBar
             )
         {
             self.shorten(segment, 3, width);

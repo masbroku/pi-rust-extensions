@@ -4,8 +4,9 @@ use super::{SettingItem, SettingsList, VISIBLE, value_label};
 use crate::colors::{RESET, ThemeColor, foreground};
 use crate::themes::{Palette, Role, parse_badge_hex};
 
-fn color_sample(id: &str, value: &str) -> Option<String> {
+fn choice_sample(id: &str, value: &str) -> Option<String> {
     match id {
+        "contextBarStyle" => Some(crate::segments::meter(45.0, value)),
         "theme" => {
             let palette = Palette::named(value)?;
             let mut sample = String::new();
@@ -118,7 +119,7 @@ impl SettingsList {
                     } else {
                         label.to_string()
                     };
-                    if let Some(sample) = color_sample(&item.id, value) {
+                    if let Some(sample) = choice_sample(&item.id, value) {
                         let column = 17.min(width.saturating_sub(visible_width(&sample) + 2));
                         if visible_width(&text) < column {
                             text = format!("{}{sample}", style::fit(&text, column));

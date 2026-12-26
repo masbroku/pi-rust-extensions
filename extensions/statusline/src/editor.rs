@@ -25,6 +25,7 @@ pub fn is_context(segment: Segment) -> bool {
             | Segment::ContextRemaining
             | Segment::ContextWindow
             | Segment::ContextBar
+            | Segment::ContextRatio
             | Segment::ContextTokens
             | Segment::ContextHeadroom
     )
@@ -47,7 +48,9 @@ pub fn edit_value(current: &Value, id: &str, selected: &str, home: &Path) -> Res
         "segments" => {
             value[id] = serde_json::from_str(selected).map_err(|error| error.to_string())?
         }
-        "padding" => value[id] = json!(selected.parse::<u8>().map_err(|error| error.to_string())?),
+        "padding" | "rightPadding" => {
+            value[id] = json!(selected.parse::<u8>().map_err(|error| error.to_string())?)
+        }
         "context" => {
             let mut lines = badge_lines(&value);
             let mut replaced = false;

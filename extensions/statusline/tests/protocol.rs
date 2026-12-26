@@ -276,6 +276,8 @@ async fn rpc_mode_subscribes_to_no_render_events() {
 mod activity;
 #[path = "protocol/live.rs"]
 mod live;
+#[path = "protocol/tools.rs"]
+mod tools;
 
 /// Only a layout that shows `contextBar` asks pi for the context breakdown.
 #[tokio::test]

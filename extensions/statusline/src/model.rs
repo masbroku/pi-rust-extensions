@@ -100,6 +100,7 @@ pub struct StatusSnapshot {
     pub auth_provider: Option<String>,
     pub subscription: bool,
     pub run_state: RunState,
+    pub active_tools: Vec<String>,
     pub activity: BTreeMap<String, String>,
     pub version: String,
     /// Estimated tokens of each part of the context, from `ctx.getContextBreakdown`; empty when
@@ -110,6 +111,7 @@ pub struct StatusSnapshot {
 /// What the extension tracks beside the ctx snapshot.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Extras {
+    pub active_tools: BTreeMap<String, String>,
     pub activity: BTreeMap<String, String>,
     pub home: Option<PathBuf>,
     pub project: Option<String>,
@@ -162,7 +164,11 @@ impl StatusSnapshot {
         let model = ctx.model.as_ref().map(|model| StatusModel {
             provider: model.provider.clone(),
             id: model.id.clone(),
-            name: model.name.clone().unwrap_or_else(|| model.id.clone()),
+            name: model
+                .name
+                .clone()
+                .filter(|name| !name.trim().is_empty())
+                .unwrap_or_else(|| model.id.clone()),
             reasoning: model.reasoning.unwrap_or(false),
         });
         let usage = ctx.context_usage.as_ref().unwrap_or(&Value::Null);
@@ -227,6 +233,7 @@ impl StatusSnapshot {
             version: extras.version.clone(),
             context_parts: extras.context_parts.clone(),
             activity: extras.activity.clone(),
+            active_tools: extras.active_tools.values().cloned().collect(),
         }
     }
 

@@ -54,6 +54,14 @@ pub fn value_label(value: &str) -> &str {
 }
 
 fn choice_help(id: &str, value: &str) -> Option<&'static str> {
+    if id == "preset" {
+        return match value {
+            "focus" => Some("One row with model and context"),
+            "monitor" => Some("Live tools and a context meter"),
+            "ledger" => Some("Routing, cache and cost totals"),
+            _ => None,
+        };
+    }
     if id == "activityDisplay" {
         return match value {
             "auto" => Some("Add a row for unplaced activity"),
@@ -66,6 +74,12 @@ fn choice_help(id: &str, value: &str) -> Option<&'static str> {
         return None;
     }
     match value {
+        "modelName" => Some("Model display name"),
+        "routedModel" => Some("Routed model and thinking level"),
+        "cacheRead" => Some("Tokens read from cache"),
+        "cacheWrite" => Some("Tokens written to cache"),
+        "contextRatio" => Some("Context tokens / window size"),
+        "activeTools" => Some("Running tool and parallel count"),
         "subagents" => Some("Activity: running and queued agents"),
         "backgroundTasks" => Some("Activity: background task counts"),
         "daemon" => Some("Activity: daemon session status"),

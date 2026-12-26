@@ -29,6 +29,8 @@ pub struct BuiltinStatusLine {
     pub separator: String,
     pub colors: BTreeMap<String, String>,
     pub padding: usize,
+    pub right_padding: usize,
+    pub context_bar_style: String,
     pub layout: String,
     pub fast_mode_display: String,
     pub activity_display: String,
@@ -71,6 +73,11 @@ impl BuiltinStatusLine {
             }),
             colors: settings.colors.clone().unwrap_or_default(),
             padding,
+            right_padding: usize::from(settings.right_padding.unwrap_or(0).min(40)),
+            context_bar_style: settings
+                .context_bar_style
+                .clone()
+                .unwrap_or_else(|| "braille".into()),
             layout: settings.layout.clone().unwrap_or_else(|| "spread".into()),
             activity_display: settings
                 .activity_display
@@ -106,6 +113,8 @@ impl BuiltinStatusLine {
             separator: codex.separator.to_string(),
             colors: BTreeMap::new(),
             padding,
+            right_padding: 0,
+            context_bar_style: "braille".into(),
             layout: "compact".into(),
             fast_mode_display: "active".into(),
             activity_display: "manual".into(),
@@ -131,7 +140,11 @@ impl BuiltinStatusLine {
         let active = fast && snapshot.fast_mode.is_some_and(|mode| mode.active);
         let (text, role, name, icon) = match &item.kind {
             ItemKind::Segment(segment) => (
-                segment_text(*segment, snapshot)?,
+                if *segment == Segment::ContextBar {
+                    crate::segments::context_bar(snapshot, &self.context_bar_style)?
+                } else {
+                    segment_text(*segment, snapshot)?
+                },
                 segment.role(snapshot),
                 Some(segment.name()),
                 self.icons.icon(*segment),

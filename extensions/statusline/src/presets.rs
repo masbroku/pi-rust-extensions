@@ -17,6 +17,36 @@ const CHIPS: &[Segment] = &[Dir, Branch, Fill, Model, Thinking, ContextBar, Cost
 
 pub const PRESETS: &[Preset] = &[
     Preset {
+        name: "focus",
+        chip: Chip::Underline,
+        theme: "orchid",
+        icons: Icons::None,
+        lines: &[&[ModelName, Thinking, Fill, Dir, ContextRemaining]],
+        separator: "  ",
+    },
+    Preset {
+        name: "monitor",
+        chip: Chip::Rail,
+        theme: "aurora",
+        icons: Icons::None,
+        lines: &[
+            &[Dir, Branch, Fill, ModelWithReasoning],
+            &[RunState, ActiveTools, Fill, ContextBar],
+        ],
+        separator: "  ",
+    },
+    Preset {
+        name: "ledger",
+        chip: Chip::Block,
+        theme: "graphite",
+        icons: Icons::None,
+        lines: &[
+            &[ModelName, Thinking, RoutedModel, Fill, ContextRatio],
+            &[Tokens, CacheRead, CacheWrite, Fill, Cost],
+        ],
+        separator: " ",
+    },
+    Preset {
         name: "compact",
         chip: Chip::Plain,
         theme: "terminal",

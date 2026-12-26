@@ -103,10 +103,18 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
                 "contextRemaining",
                 "contextWindow",
                 "contextBar",
+                "contextRatio",
                 "contextTokens",
                 "contextHeadroom",
                 "hidden",
             ],
+        ),
+        choice(
+            "contextBarStyle",
+            "Context meter",
+            "Style of the contextBar module.",
+            field("contextBarStyle", "braille"),
+            crate::segments::METER_STYLES,
         ),
         SettingItem {
             id: "segments".into(),
@@ -145,6 +153,8 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
                 "slanted",
                 "brackets",
                 "dot",
+                "rail",
+                "underline",
             ],
         ),
         choice(
@@ -175,9 +185,21 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
             &settings.padding.unwrap_or(0.0).to_string(),
             &["0", "1", "2", "3"],
         ),
+        choice(
+            "rightPadding",
+            "Right padding",
+            "Reserve space at the right edge.",
+            &settings.right_padding.unwrap_or_default().to_string(),
+            &["0", "1", "2", "3"],
+        ),
     ];
     if source != "builtin" {
-        items.retain(|item| item.id != "activityDisplay");
+        items.retain(|item| {
+            !matches!(
+                item.id.as_str(),
+                "activityDisplay" | "rightPadding" | "contextBarStyle"
+            )
+        });
     }
     if !matches!(source, "builtin" | "from-codex") {
         items.retain(|item| item.id != "fastModeDisplay");
