@@ -207,7 +207,7 @@
       "name": "deferred",
       "displayName": "Deferred",
       "description": "Deferred loading, name-only listing, and disabling of tools, MCP tools, skills, context files, and prompt sections, with a deferred_search tool that loads them on demand.",
-      "version": "0.5.45",
+      "version": "0.5.46",
       "args": [
         "deferred"
       ],
