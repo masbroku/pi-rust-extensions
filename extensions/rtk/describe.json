@@ -1,0 +1,204 @@
+{
+  "usages": [
+    [
+      "rtk",
+      {
+        "subcommands": [
+          {
+            "name": "show",
+            "description": "Show active settings"
+          },
+          {
+            "name": "path",
+            "description": "Show settings paths"
+          },
+          {
+            "name": "verify",
+            "description": "Check the RTK executable"
+          },
+          {
+            "name": "preview",
+            "description": "Preview a rewrite without running the command",
+            "args": [
+              {
+                "name": "command",
+                "type": "text",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "stats",
+            "description": "Show session savings"
+          },
+          {
+            "name": "clear-stats",
+            "description": "Clear session counts"
+          },
+          {
+            "name": "reload",
+            "description": "Reload settings"
+          },
+          {
+            "name": "reset",
+            "description": "Reset saved settings",
+            "changes": true
+          },
+          {
+            "name": "help",
+            "description": "List RTK commands"
+          }
+        ],
+        "panel": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "RTK",
+      "location": {
+        "kind": "file",
+        "path": "ext/rtk.json"
+      },
+      "scopes": [
+        "global"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "rewrite",
+              "suggest"
+            ],
+            "default": "rewrite"
+          },
+          "guardWhenRtkMissing": {
+            "type": "boolean",
+            "title": "Missing RTK guard",
+            "default": true
+          },
+          "showRewriteNotifications": {
+            "type": "boolean",
+            "title": "Rewrite notices",
+            "default": true
+          },
+          "outputCompaction": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "title": "Compact results",
+                "default": true
+              },
+              "stripAnsi": {
+                "type": "boolean",
+                "title": "Strip ANSI",
+                "default": true
+              },
+              "aggregateTestOutput": {
+                "type": "boolean",
+                "title": "Summarize tests",
+                "default": true
+              },
+              "filterBuildOutput": {
+                "type": "boolean",
+                "title": "Filter builds",
+                "default": true
+              },
+              "compactGitOutput": {
+                "type": "boolean",
+                "title": "Compact git status",
+                "default": true
+              },
+              "aggregateLinterOutput": {
+                "type": "boolean",
+                "title": "Group lint output",
+                "default": true
+              },
+              "groupSearchOutput": {
+                "type": "boolean",
+                "title": "Group search results",
+                "default": true
+              },
+              "trackSavings": {
+                "type": "boolean",
+                "title": "Track savings",
+                "default": true
+              },
+              "truncate": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "title": "Limit characters",
+                    "default": true
+                  },
+                  "maxChars": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 200000,
+                    "default": 12000
+                  }
+                }
+              },
+              "readCompaction": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "title": "Compact reads",
+                    "default": false
+                  }
+                }
+              },
+              "preserveExactSkillReads": {
+                "type": "boolean",
+                "title": "Keep skills exact",
+                "default": true
+              },
+              "sourceCodeFilteringEnabled": {
+                "type": "boolean",
+                "title": "Filter source",
+                "default": false
+              },
+              "sourceCodeFiltering": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "minimal",
+                  "aggressive"
+                ],
+                "default": "none"
+              },
+              "smartTruncate": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "title": "Limit read lines",
+                    "default": false
+                  },
+                  "maxLines": {
+                    "type": "integer",
+                    "minimum": 40,
+                    "maximum": 4000,
+                    "default": 220
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "reload": "/rtk reload"
+    }
+  ]
+}
