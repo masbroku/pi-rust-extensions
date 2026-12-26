@@ -210,8 +210,21 @@ impl Session {
         self.lock().live.as_ref().map_or(0, |live| live.output_seq)
     }
 
+    /// Waits until a pi that is being stopped exited. [`super::Daemon::stop`] kills it after 8
+    /// seconds.
+    pub async fn stopped(&self) {
+        // Registered before the check, so an exit between the two still wakes this.
+        let ended = self.ended.notified();
+        tokio::pin!(ended);
+        ended.as_mut().enable();
+        if self.lock().stopping.is_some() {
+            let _ = tokio::time::timeout(Duration::from_secs(12), ended).await;
+        }
+    }
+
     /// Adds an attached client. Its queue starts with the terminal modes and a cleared screen;
-    /// the caller then asks pi to redraw with [`Session::redraw`].
+    /// the caller then asks pi to redraw with [`Session::redraw`]. `None` when pi is not running
+    /// or is being stopped.
     pub fn add_client(
         &self,
         hello: &ClientHello,
@@ -224,6 +237,9 @@ impl Session {
         let lagged = Arc::new(AtomicBool::new(false));
         let kick = Arc::new(Notify::new());
         let mut inner = self.lock();
+        if inner.stopping.is_some() {
+            return None;
+        }
         let live = inner.live.as_mut()?;
         if live.pty {
             let _ = tx.try_send(Out::Data(Arc::from(live.modes.replay())));

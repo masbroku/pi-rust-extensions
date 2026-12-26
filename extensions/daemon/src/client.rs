@@ -24,7 +24,7 @@ use crate::paths::Paths;
 use crate::peer::{self, Peer, RpcError};
 use crate::proto::{
     AttachRequest, BridgeHello, ClientHello, ConnMode, CreateRequest, DaemonInfo, Event, Hello,
-    HelloReply, PROTOCOL_VERSION, SessionInfo, TranscriptItem, methods,
+    HelloReply, PROTOCOL_VERSION, SessionInfo, TranscriptItem, codes, methods,
 };
 
 pub use crate::peer::RpcError as Error;
@@ -76,7 +76,10 @@ pub async fn handshake(
             "the daemon closed the connection",
         ));
     };
-    let result = peer::into_result(answer).map_err(io_err)?;
+    let result = peer::into_result(answer).map_err(|err| match err.code {
+        codes::BAD_STATE => io::Error::new(io::ErrorKind::NotConnected, err.message),
+        _ => io_err(err),
+    })?;
     let reply: HelloReply = serde_json::from_value(result)
         .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
     if reply.protocol != PROTOCOL_VERSION {
@@ -309,6 +312,7 @@ pub struct AttachStream {
     pub writer: Writer,
 }
 
+/// Fails with `NotConnected` when the session does not run.
 pub async fn attach(paths: &Paths, request: AttachRequest, name: &str) -> io::Result<AttachStream> {
     let mut hello = new_hello(paths, ConnMode::Attach, name);
     hello.attach = Some(request);
