@@ -44,22 +44,27 @@ pub async fn run(paths: &Paths, mut args: Args) -> Outcome {
     let new = |name| create(&client, name, kind, pi_args.clone(), program.clone());
     let mut tries = 0;
     let (info, stream) = loop {
-        let info = match &name {
-            Some(name) => match reconnect(&client, name, kind).await? {
-                Some(info) => info,
-                None => new(Some(name.clone())).await?,
-            },
-            None => match same_conversation(&client, kind, &pi_args).await? {
-                Some(info) => info,
-                None => new(None).await?,
-            },
+        let found = match &name {
+            Some(name) => named(&client, name, kind).await?,
+            None => same_conversation(&client, kind, &pi_args).await?,
+        };
+        let was_live = found.as_ref().is_some_and(|s| s.state.is_live());
+        let info = match found {
+            Some(info) if was_live => info,
+            Some(ended) => {
+                let revived = client.revive(&ended.id, &session_env()).await;
+                revived.map_err(|err| err.message)?
+            }
+            None => new(name.clone()).await?,
         };
         tries += 1;
         match connect(paths, &info).await {
             Ok(stream) => break (info, stream),
             // That pi was being stopped, as when Paseo closes a session and resumes it at once.
-            // It exited by now, so the next try starts the conversation again.
-            Err(err) if err.kind() == ErrorKind::NotConnected && tries < ATTACH_TRIES => {}
+            // It exited by now, so the next try starts the conversation again. A pi that this
+            // process started and that ended at once is not started again.
+            Err(err)
+                if was_live && err.kind() == ErrorKind::NotConnected && tries < ATTACH_TRIES => {}
             Err(err) => return Err(format!("cannot connect to {}: {err}", info.label())),
         }
     };
@@ -96,8 +101,8 @@ fn take_mode(args: &mut Vec<String>) -> Result<Kind, String> {
     kind.ok_or_else(needs)
 }
 
-/// The session of this name, started again when it ended; `None` when there is none.
-async fn reconnect(client: &Client, name: &str, kind: Kind) -> Result<Option<SessionInfo>, String> {
+/// The session of this name, live or ended.
+async fn named(client: &Client, name: &str, kind: Kind) -> Result<Option<SessionInfo>, String> {
     let sessions = client.list().await.map_err(|err| err.to_string())?;
     let Some(found) = sessions.into_iter().find(|s| s.name == name) else {
         return Ok(None);
@@ -109,11 +114,7 @@ async fn reconnect(client: &Client, name: &str, kind: Kind) -> Result<Option<Ses
             mode_name(kind)
         ));
     }
-    if found.state.is_live() {
-        return Ok(Some(found));
-    }
-    let revived = client.revive(&found.id, &session_env()).await;
-    revived.map(Some).map_err(|err| err.message)
+    Ok(Some(found))
 }
 
 /// A live session of `kind` that runs the conversation that `--session` or `--session-id` in

@@ -308,14 +308,19 @@ async fn serve_attach(
         session.add_client(&hello.client, request.cols, request.rows, request.read_only)
     else {
         let info = session.info();
-        let err = RpcError::new(
-            codes::BAD_STATE,
-            format!(
-                "{} is {}; revive it to attach",
-                info.label(),
-                info.state.label()
-            ),
-        );
+        let err = if session.lock().stopping.is_some() {
+            // Not BAD_STATE: another try would only wait again.
+            RpcError::internal(format!("{} is still stopping", info.label()))
+        } else {
+            RpcError::new(
+                codes::BAD_STATE,
+                format!(
+                    "{} is {}; revive it to attach",
+                    info.label(),
+                    info.state.label()
+                ),
+            )
+        };
         let _ = peer::write_message(&mut writer, &fail(err)).await;
         return;
     };

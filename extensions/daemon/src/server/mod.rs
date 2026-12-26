@@ -372,14 +372,20 @@ impl Daemon {
                 let limit = config.idle_stop_minutes * 60_000;
                 for session in self.sessions() {
                     let idle = {
-                        let inner = session.lock();
-                        inner
-                            .live
-                            .as_ref()
-                            .is_some_and(|live| live.clients.is_empty())
+                        let mut inner = session.lock();
+                        let idle = inner.stopping.is_none()
+                            && inner
+                                .live
+                                .as_ref()
+                                .is_some_and(|live| live.clients.is_empty())
                             && inner.info.state == State::Idle
                             && !inner.info.pinned
-                            && now.saturating_sub(inner.info.last_activity_at) > limit
+                            && now.saturating_sub(inner.info.last_activity_at) > limit;
+                        if idle {
+                            // Marked under the lock, as in `stop_if_left`.
+                            inner.stopping = Some(StopKind::Idle);
+                        }
+                        idle
                     };
                     if idle {
                         dlog!("stopping idle session {}", session.id);

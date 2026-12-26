@@ -222,10 +222,10 @@ fn an_unnamed_proxy_reconnects_to_the_pi_of_its_conversation() {
 fn a_proxy_that_reconnects_to_a_stopping_pi_starts_its_conversation_again() {
     use std::os::unix::fs::PermissionsExt;
     let daemon = Daemon::new(json!({}));
-    // A pi that takes a second to exit, as the real one does while its extensions shut down.
+    // A pi that takes three seconds to exit, as the real one does while its extensions shut down.
     let slow = daemon.path("slow-pi");
     let script = format!(
-        "#!/bin/sh\ntrap 'touch {0}/stopping; sleep 1; exit 143' TERM\necho \"$*\" >> {0}/args\n\
+        "#!/bin/sh\ntrap 'touch {0}/stopping; sleep 3; exit 143' TERM\necho \"$*\" >> {0}/args\n\
          while :; do if IFS= read -r line; then echo \"$$:$line\"; else sleep 0.1; fi; done\n",
         daemon.root.path().display()
     );
@@ -256,9 +256,31 @@ fn a_proxy_that_reconnects_to_a_stopping_pi_starts_its_conversation_again() {
         "a new pi"
     );
     assert_eq!(lines(&daemon.path("args")).len(), 2);
-    std::thread::sleep(std::time::Duration::from_millis(1500));
+    std::thread::sleep(std::time::Duration::from_millis(500));
     second.send("three");
     assert!(second.line().ends_with(":three"));
+}
+
+#[test]
+fn a_pi_that_ends_at_once_is_started_once() {
+    use std::os::unix::fs::PermissionsExt;
+    let daemon = Daemon::new(json!({}));
+    let broken = daemon.path("broken-pi");
+    let script = format!(
+        "#!/bin/sh\necho \"$*\" >> {}/args\nexit 3\n",
+        daemon.root.path().display()
+    );
+    std::fs::write(&broken, script).unwrap();
+    std::fs::set_permissions(&broken, std::fs::Permissions::from_mode(0o755)).unwrap();
+    daemon.ok(&["config", "set", "piBin", &broken.display().to_string()]);
+    for args in [
+        &["--daemon", "--mode", "rpc"][..],
+        &["--daemon=named", "--mode", "rpc"],
+    ] {
+        let before = lines(&daemon.path("args")).len();
+        assert_ne!(daemon.spawn_proxy(args).wait().0, Some(0));
+        assert_eq!(lines(&daemon.path("args")).len(), before + 1, "{args:?}");
+    }
 }
 
 #[test]
