@@ -49,90 +49,77 @@ pub async fn agents(paths: Paths, start: Start) -> ExitCode {
             .unwrap_or_default()
     });
     let mut stdin = StdinReader::start();
-    let mut view: Option<AgentsView> = None;
+    let mut state = agents::Agents::new(cwd);
+    if let Some(find) = &start.find {
+        state.find(find);
+    }
+    if let Some(warning) = warning {
+        state.tell(Tone::Bad, warning);
+    }
+    let mut first = true;
     let from_shell = start.open.is_some() && !start.view_after;
     let mut target = start.open;
-    // The session that Esc returns to, after its pi asked for the view.
-    let mut back: Option<String> = None;
     loop {
+        let mut back = None;
+        let mut returned = None;
+        state.back = None;
         if let Some(id) = target.take() {
-            let ended = attach::run(&paths, &config, &id, start.read_only, &mut stdin).await;
-            let (info, end) = match ended {
-                Ok(ended) => ended,
-                Err(err) if from_shell && view.is_none() => return fail(err),
-                Err(err) => {
-                    let shown = open_view(&mut view, &paths, &cwd, &config).await;
-                    back = None;
-                    shown.state.back = None;
-                    shown.state.tell(Tone::Bad, err.to_string());
-                    continue;
+            match attach::run(&paths, &config, &id, start.read_only, &mut stdin).await {
+                Err(err) if from_shell && first => return fail(err),
+                Err(err) => state.tell(Tone::Bad, err.to_string()),
+                Ok((info, end)) => {
+                    let name = info.label().to_owned();
+                    let text = match end {
+                        End::Switch(to) => {
+                            target = Some(to);
+                            continue;
+                        }
+                        End::Agents => None,
+                        End::Detached => Some(format!("left {name} running")),
+                        End::Exited(reason) => Some(format!("{name}: {reason}")),
+                        End::Kicked(reason) => Some(format!("left {name}: {reason}")),
+                        End::Lost => Some("lost the connection to the daemon".to_owned()),
+                    };
+                    if let Some(text) = &text
+                        && from_shell
+                    {
+                        let paint = Paint::stdout();
+                        println!("{}", paint.dim(text));
+                        let back = cli::agents_hint(&format!("attach {name}"));
+                        println!("{}", paint.dim(&format!("back: {back}")));
+                        return ExitCode::SUCCESS;
+                    }
+                    if let Some(text) = text {
+                        state.tell(Tone::Info, text);
+                    } else {
+                        back = Some(info.id.clone());
+                        state.back = Some(name);
+                    }
+                    returned = Some(info.id);
                 }
-            };
-            let name = info.label().to_owned();
-            let text = match end {
-                End::Switch(to) => {
-                    target = Some(to);
-                    continue;
-                }
-                End::Agents => None,
-                End::Detached => Some(format!("left {name} running")),
-                End::Exited(reason) => Some(format!("{name}: {reason}")),
-                End::Kicked(reason) => Some(format!("left {name}: {reason}")),
-                End::Lost => Some("lost the connection to the daemon".to_owned()),
-            };
-            if let Some(text) = &text
-                && from_shell
-            {
-                let paint = Paint::stdout();
-                println!("{}", paint.dim(text));
-                let back = cli::agents_hint(&format!("attach {name}"));
-                println!("{}", paint.dim(&format!("back: {back}")));
-                return ExitCode::SUCCESS;
-            }
-            let shown = open_view(&mut view, &paths, &cwd, &config).await;
-            shown.state.selected = Some(info.id.clone());
-            back = text.is_none().then(|| info.id.clone());
-            shown.state.back = back.is_some().then(|| name.clone());
-            if let Some(text) = text {
-                shown.state.tell(Tone::Info, text);
-            }
-            continue;
-        }
-        let first = view.is_none();
-        let shown = open_view(&mut view, &paths, &cwd, &config).await;
-        if first {
-            if let Some(find) = &start.find {
-                shown.state.find(find);
-            }
-            if let Some(warning) = &warning {
-                shown.state.tell(Tone::Bad, warning.clone());
             }
         }
-        match show(shown, &mut stdin).await {
+        first = false;
+        let mut shown = AgentsView::open(paths.clone(), state, &config).await;
+        if let Some(id) = returned {
+            shown.state.select(id);
+        }
+        match show(&mut shown, &mut stdin).await {
             Err(err) => return fail(err),
             Ok(None | Some(agents::End::Shell | agents::End::Quit { back: false })) => {
                 return ExitCode::SUCCESS;
             }
-            Ok(Some(agents::End::Quit { back: true })) => match back.take() {
+            Ok(Some(agents::End::Quit { back: true })) => match back {
                 Some(id) => target = Some(id),
                 None => return ExitCode::SUCCESS,
             },
             Ok(Some(agents::End::Open(id))) => target = Some(id),
         }
+        // Drop the subscription while attached instead of replaying a backlog on return.
+        state = shown.state;
+        state.peek = false;
+        state.transcript = None;
     }
-}
-
-async fn open_view<'a>(
-    view: &'a mut Option<AgentsView>,
-    paths: &Paths,
-    cwd: &str,
-    config: &Config,
-) -> &'a mut AgentsView {
-    let shown = match view.take() {
-        Some(shown) => shown,
-        None => AgentsView::open(paths.clone(), cwd.to_owned(), config).await,
-    };
-    view.insert(shown)
 }
 
 /// `pi daemon`: the settings page.

@@ -6,7 +6,7 @@ use pi_ext_sdk::{Host, PanelEvent};
 use serde_json::Value;
 
 use super::View;
-use super::agents::{AgentsView, End};
+use super::agents::{Agents, AgentsView, End};
 use super::paint::{AnsiPaint, Paint, ThemePaint, Tone};
 use super::settings::SettingsView;
 use crate::config::Config;
@@ -19,7 +19,7 @@ pub async fn agents(host: &Host) -> pi_ext_sdk::Result<Option<String>> {
     let paths = crate::bridge::paths(host);
     let (config, warning) = Config::load(&paths.config);
     let cwd = host.cwd().to_string_lossy().into_owned();
-    let mut view = AgentsView::open(paths, cwd, &config).await;
+    let mut view = AgentsView::open(paths, Agents::new(cwd), &config).await;
     view.state.back = Some("this conversation".into());
     if let Some(warning) = warning {
         view.state.tell(Tone::Bad, warning);

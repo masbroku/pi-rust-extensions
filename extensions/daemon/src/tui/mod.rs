@@ -11,19 +11,19 @@ pub mod terminal;
 
 use pi_ext_sdk::Key;
 
-use crate::proto::Event;
 use paint::Paint;
 
 /// What the terminal and the panel need from a page.
 pub(crate) trait View {
     type End;
+    type Update;
 
     fn lines(&self, paint: &dyn Paint, width: usize, height: usize) -> Vec<String>;
     /// Handles a key; `Some` ends the page.
     async fn key(&mut self, key: Key) -> Option<Self::End>;
-    /// The next event of the daemon. Cancel safe.
-    async fn next_event(&mut self) -> Option<Event>;
-    async fn on_event(&mut self, event: Option<Event>);
+    /// Waits for the next update without consuming it on cancellation.
+    async fn next_event(&mut self) -> Self::Update;
+    async fn on_event(&mut self, event: Self::Update);
     /// Called while the page animates, and once a second otherwise.
     async fn tick(&mut self);
     fn animating(&self) -> bool;

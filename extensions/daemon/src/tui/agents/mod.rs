@@ -4,8 +4,10 @@
 
 mod input;
 mod keys;
+mod preview;
 mod render;
 mod run;
+mod sessions;
 
 use std::time::Instant;
 
@@ -214,44 +216,6 @@ impl Agents {
         self.sessions.iter().find(|s| s.id == id)
     }
 
-    /// Replaces the sessions. The selection stays on its session.
-    pub fn set_sessions(&mut self, mut sessions: Vec<SessionInfo>) {
-        view::sort(&mut sessions);
-        let before = self.ids();
-        self.sessions = sessions;
-        self.keep_selection(&before);
-    }
-
-    pub fn upsert(&mut self, info: SessionInfo) {
-        let mut sessions = std::mem::take(&mut self.sessions);
-        match sessions.iter_mut().find(|s| s.id == info.id) {
-            Some(slot) => *slot = info,
-            None => sessions.push(info),
-        }
-        self.set_sessions(sessions);
-    }
-
-    pub fn remove(&mut self, id: &str) {
-        let before = self.ids();
-        self.sessions.retain(|s| s.id != id);
-        self.keep_selection(&before);
-    }
-
-    /// Selects the row that took the place of a selected one that is gone.
-    fn keep_selection(&mut self, before: &[String]) {
-        let ids = self.ids();
-        if self.selected.as_ref().is_some_and(|id| ids.contains(id)) {
-            return;
-        }
-        let place = self
-            .selected
-            .as_ref()
-            .and_then(|id| before.iter().position(|b| b == id))
-            .unwrap_or(0);
-        self.selected = ids.get(place.min(ids.len().saturating_sub(1))).cloned();
-        self.peek &= self.current().is_some();
-    }
-
     /// Shows only the sessions that match `query`.
     pub fn find(&mut self, query: &str) {
         self.query = Field::with(query);
@@ -269,7 +233,11 @@ impl Agents {
             .and_then(|id| ids.iter().position(|i| i == id))
             .unwrap_or(0) as isize;
         let next = (at + delta).clamp(0, ids.len() as isize - 1) as usize;
+        if next == at as usize {
+            return Action::None;
+        }
         self.selected = Some(ids[next].clone());
+        self.peek &= self.current().is_some();
         match self.current() {
             Some(info) if self.peek => Action::Peek(info.id.clone()),
             _ => Action::None,
@@ -309,3 +277,6 @@ mod tests;
 
 #[cfg(test)]
 mod render_tests;
+
+#[cfg(all(test, unix))]
+mod preview_tests;

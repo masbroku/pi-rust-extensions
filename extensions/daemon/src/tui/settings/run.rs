@@ -118,6 +118,7 @@ impl SettingsView {
 
 impl View for SettingsView {
     type End = ();
+    type Update = Option<Event>;
 
     fn lines(&self, paint: &dyn Paint, width: usize, height: usize) -> Vec<String> {
         render::render(&self.state, paint, width, height)

@@ -83,6 +83,7 @@ impl Agents {
                     GroupBy::State => GroupBy::Directory,
                     GroupBy::Directory => GroupBy::State,
                 };
+                self.keep_selection(&[]);
             }
             Key::Ctrl('t') => {
                 if let Some(info) = self.current() {
