@@ -2,6 +2,30 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.45] - 2026-12-26
+
+### Added
+
+- **marketplace:** publish verified npm parity ([9250ea5](https://github.com/yannelli/pi-rust-extensions/commit/9250ea50fd742a19d6308c3b7403605c122a509d))
+- **statusline:** Show live extension activity ([c856cc5](https://github.com/yannelli/pi-rust-extensions/commit/c856cc57db412042e0ede91c63fdd92828820bd2))
+- **sdk:** Publish extension activity summaries ([ba2fbf5](https://github.com/yannelli/pi-rust-extensions/commit/ba2fbf53828e4cee92d29e484abfbbca5799514d))
+
+### Fixed
+
+- **daemon:** Group closed connections ([901dbdf](https://github.com/yannelli/pi-rust-extensions/commit/901dbdfdb9f9676ac04a68242c3252fbe86c6684))
+- **daemon:** Improve agents screen layout ([5db37eb](https://github.com/yannelli/pi-rust-extensions/commit/5db37eb234439d08cdc74bc84301a79d2a3d7c17))
+- **daemon:** Stabilize live agent navigation ([697417e](https://github.com/yannelli/pi-rust-extensions/commit/697417ea5852a1a59d35be220af7e7c7001454e0))
+- **daemon:** Release closed panel connections ([98c0188](https://github.com/yannelli/pi-rust-extensions/commit/98c018889f7b8566848b9cd4b785c841ccfec944))
+- **daemon:** Restore agents shell exit ([4eea3fd](https://github.com/yannelli/pi-rust-extensions/commit/4eea3fd252cd0cdddbe5b63754a88d6bec3732a5))
+- **statusline:** Fit crowded preset badges ([770cd4a](https://github.com/yannelli/pi-rust-extensions/commit/770cd4a1199519c71ca5532e40f2ea892177cfd2))
+- **statusline:** Preserve editor drafts and selection ([142b1bb](https://github.com/yannelli/pi-rust-extensions/commit/142b1bbc980b4266c84a48da19f2f7055d15f1bd))
+- **statusline:** Preserve narrow activity counts ([b3b9ffc](https://github.com/yannelli/pi-rust-extensions/commit/b3b9ffc544379167a67b1970046c9626548cd302))
+- **daemon:** keep every agent that just ended in the list ([aadbc5e](https://github.com/yannelli/pi-rust-extensions/commit/aadbc5e99784a27f187cd80499c801823818cdca))
+- **daemon:** do not restart unnamed agents after a crash ([69debbe](https://github.com/yannelli/pi-rust-extensions/commit/69debbece592c2c297c50c7d7508a92cbf2fdd4e))
+- **daemon:** do not retry a pi that ends at once ([5e1ac8f](https://github.com/yannelli/pi-rust-extensions/commit/5e1ac8f538fbb3ea120eea2aae77e82d2abd4f67))
+- **daemon:** drop ended unnamed agents from the list first ([7506a4d](https://github.com/yannelli/pi-rust-extensions/commit/7506a4ded5ef92100bea8d3f78ba2713397ed4b3))
+- **daemon:** restart a conversation whose pi is stopping ([20d7d1a](https://github.com/yannelli/pi-rust-extensions/commit/20d7d1a15da94b9f37edea002749c84e7b47308d))
+
 ## [0.5.44] - 2026-12-26
 
 ### Fixed
