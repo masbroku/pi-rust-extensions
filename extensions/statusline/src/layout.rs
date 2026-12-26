@@ -19,6 +19,9 @@ pub fn layout_values(builtin: &BuiltinStatusLine) -> Vec<Vec<Value>> {
                         ItemKind::Segment(segment) => json!({"segment": segment.name()}),
                         ItemKind::Text(text) => json!({"text": text}),
                     };
+                    if item.min_width > 0 {
+                        value["minWidth"] = json!(item.min_width);
+                    }
                     if let Some(color) = &item.color {
                         value["color"] = json!(color);
                     }
@@ -48,12 +51,27 @@ pub fn layout_items(lines: &[Vec<Value>]) -> Vec<SettingItem> {
                 .or_else(|| item["segment"].as_str())
                 .or_else(|| item["text"].as_str())
                 .unwrap_or("?");
+            let threshold = item["minWidth"].as_u64().filter(|width| *width > 0);
+            let current = threshold.map_or_else(|| "edit".to_owned(), |n| format!("width ≥ {n}"));
             items.push(choice(
                 &format!("{row}:{index}"),
                 &format!("{}.{} {name}", row + 1, index + 1),
-                "←→ move · Del remove · Ctrl+S save",
-                "edit",
-                &["earlier", "later", "previous row", "next row", "remove"],
+                "←→ move · Enter options · Del remove · Ctrl+S save",
+                &current,
+                &[
+                    "earlier",
+                    "later",
+                    "previous row",
+                    "next row",
+                    "remove",
+                    "always show",
+                    "width ≥ 40",
+                    "width ≥ 60",
+                    "width ≥ 80",
+                    "width ≥ 100",
+                    "width ≥ 120",
+                    "width ≥ 160",
+                ],
             ));
         }
         items.push(choice(
@@ -114,7 +132,20 @@ pub fn change_layout(lines: &mut Vec<Vec<Value>>, id: &str, selected: &str) -> O
     }
     let (row, index) = (row.parse::<usize>().ok()?, index.parse::<usize>().ok()?);
     let line = lines.get_mut(row).filter(|line| index < line.len())?;
+    if let Some(width) = selected.strip_prefix("width ≥ ") {
+        let width = width.parse::<usize>().ok()?;
+        let item = &mut line[index];
+        if let Some(segment) = item.as_str() {
+            *item = json!({"segment":segment});
+        }
+        item.as_object_mut()?
+            .insert("minWidth".into(), json!(width));
+        return None;
+    }
     match selected {
+        "always show" => {
+            line[index].as_object_mut()?.remove("minWidth");
+        }
         "remove" => {
             line.remove(index);
         }

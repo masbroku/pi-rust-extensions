@@ -54,6 +54,16 @@ pub fn value_label(value: &str) -> &str {
 }
 
 fn choice_help(id: &str, value: &str) -> Option<&'static str> {
+    if id == "layout" {
+        return match value {
+            "spread" => Some("Move modules after fill to the right"),
+            "compact" => Some("Group modules on the left"),
+            "center" => Some("Center each row between margins"),
+            "right" => Some("Group modules on the right"),
+            "stacked" => Some("Start a new row at fill"),
+            _ => None,
+        };
+    }
     if id == "preset" {
         return match value {
             "focus" => Some("One row with model and context"),
@@ -69,6 +79,12 @@ fn choice_help(id: &str, value: &str) -> Option<&'static str> {
             "hidden" => Some("Hide all activity modules"),
             _ => None,
         };
+    }
+    if value.starts_with("width ≥ ") {
+        return Some("Hide below this terminal width");
+    }
+    if value == "always show" {
+        return Some("Remove the minimum width");
     }
     if !id.starts_with("add:") {
         return None;

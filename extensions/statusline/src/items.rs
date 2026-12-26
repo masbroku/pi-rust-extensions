@@ -13,6 +13,8 @@ pub struct Item {
     pub icon: Option<String>,
     pub foreground: Option<String>,
     pub background: Option<String>,
+    /// Hide the item below this terminal width, before measuring the row.
+    pub min_width: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -29,6 +31,7 @@ impl Item {
             icon: None,
             foreground: None,
             background: None,
+            min_width: 0,
         }
     }
 
@@ -51,6 +54,11 @@ impl Item {
             icon: field("icon"),
             foreground: field("foreground"),
             background: field("background"),
+            min_width: object
+                .get("minWidth")
+                .and_then(Value::as_u64)
+                .and_then(|n| usize::try_from(n).ok())
+                .unwrap_or(0),
         })
     }
 

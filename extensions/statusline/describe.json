@@ -293,11 +293,15 @@
             "enum": [
               "spread",
               "compact",
+              "center",
+              "right",
               "stacked"
             ],
             "x-enumDescriptions": [
               "fill pushes the rest to the right",
               "No flexible gaps",
+              "Center each row without flexible gaps",
+              "Align each row to the right",
               "fill starts a new line"
             ],
             "title": "Alignment",
@@ -564,6 +568,12 @@
                               "◆"
                             ]
                           },
+                          "minWidth": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "title": "Minimum width",
+                            "description": "Hide this module in narrower terminals. Width includes the margins."
+                          },
                           "foreground": {
                             "anyOf": [
                               {
@@ -678,6 +688,12 @@
                             "examples": [
                               "◆"
                             ]
+                          },
+                          "minWidth": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "title": "Minimum width",
+                            "description": "Hide this module in narrower terminals. Width includes the margins."
                           },
                           "foreground": {
                             "anyOf": [
@@ -958,6 +974,12 @@
                             "◆"
                           ]
                         },
+                        "minWidth": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "title": "Minimum width",
+                          "description": "Hide this module in narrower terminals. Width includes the margins."
+                        },
                         "foreground": {
                           "anyOf": [
                             {
@@ -1072,6 +1094,12 @@
                           "examples": [
                             "◆"
                           ]
+                        },
+                        "minWidth": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "title": "Minimum width",
+                          "description": "Hide this module in narrower terminals. Width includes the margins."
                         },
                         "foreground": {
                           "anyOf": [
@@ -1398,11 +1426,15 @@
             "enum": [
               "spread",
               "compact",
+              "center",
+              "right",
               "stacked"
             ],
             "x-enumDescriptions": [
               "fill pushes the rest to the right",
               "No flexible gaps",
+              "Center each row without flexible gaps",
+              "Align each row to the right",
               "fill starts a new line"
             ],
             "title": "Alignment",
@@ -1669,6 +1701,12 @@
                               "◆"
                             ]
                           },
+                          "minWidth": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "title": "Minimum width",
+                            "description": "Hide this module in narrower terminals. Width includes the margins."
+                          },
                           "foreground": {
                             "anyOf": [
                               {
@@ -1783,6 +1821,12 @@
                             "examples": [
                               "◆"
                             ]
+                          },
+                          "minWidth": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "title": "Minimum width",
+                            "description": "Hide this module in narrower terminals. Width includes the margins."
                           },
                           "foreground": {
                             "anyOf": [
@@ -2063,6 +2107,12 @@
                             "◆"
                           ]
                         },
+                        "minWidth": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "title": "Minimum width",
+                          "description": "Hide this module in narrower terminals. Width includes the margins."
+                        },
                         "foreground": {
                           "anyOf": [
                             {
@@ -2177,6 +2227,12 @@
                           "examples": [
                             "◆"
                           ]
+                        },
+                        "minWidth": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "title": "Minimum width",
+                          "description": "Hide this module in narrower terminals. Width includes the margins."
                         },
                         "foreground": {
                           "anyOf": [

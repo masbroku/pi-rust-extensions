@@ -32,7 +32,8 @@ impl Chip {
         match self {
             Chip::Plain => " • ",
             Chip::Dot | Chip::Rail | Chip::Underline => "  ",
-            _ => " ",
+            Chip::Brackets => " ",
+            Chip::Block | Chip::Rounded | Chip::Powerline | Chip::Slanted => "",
         }
     }
 
@@ -128,21 +129,31 @@ pub fn join(chip: Chip, pieces: &[Piece], separator: &str, right: bool) -> Strin
         let base = piece.ink.unwrap_or(piece.fg);
         paint(base, &wrap(body(piece, Some(base))))
     };
-    // Rounded caps already occupy a column on both sides.
-    let pad = if chip == Chip::Rounded { "" } else { " " };
-    let block = |piece: &Piece| match piece.ink {
-        Some(ink) => format!(
-            "{}{}",
-            bg(piece.bg),
-            paint(ink, &format!("{pad}{}{pad}", body(piece, Some(ink))))
-        ),
-        None => {
-            let ink = ink_for(piece.bg);
-            let text = body(piece, Some(Fg::Rgb(ink)));
-            format!("{}{}{pad}{text}{pad}", bg(piece.bg), fg(ink))
+    let block = |piece: &Piece, left: &str, right: &str| {
+        let ink = piece.ink.unwrap_or_else(|| Fg::Rgb(ink_for(piece.bg)));
+        let text = body(piece, Some(ink));
+        let label = format!("{left}{text}{right}");
+        match ink {
+            Fg::Rgb(rgb) => format!("{}{}{label}", bg(piece.bg), fg(rgb)),
+            Fg::Token(token) => format!("{}{}", bg(piece.bg), token.paint(&label)),
         }
     };
-    let joined = |parts: Vec<String>| parts.join(&ThemeColor::Dim.paint(separator));
+    let joined = |parts: Vec<String>| {
+        if separator.is_empty() {
+            parts.concat()
+        } else {
+            parts.join(&ThemeColor::Dim.paint(separator))
+        }
+    };
+    // An explicit separator breaks the strip into individually capped badges.
+    if !separator.is_empty() && matches!(chip, Chip::Rounded | Chip::Powerline | Chip::Slanted) {
+        return joined(
+            pieces
+                .chunks(1)
+                .map(|one| join(chip, one, "", right))
+                .collect(),
+        );
+    }
     match chip {
         Chip::Plain => joined(
             pieces
@@ -178,48 +189,62 @@ pub fn join(chip: Chip, pieces: &[Piece], separator: &str, right: bool) -> Strin
         Chip::Block => joined(
             pieces
                 .iter()
-                .map(|piece| format!("{}{RESET}", block(piece)))
+                .map(|piece| format!("{}{RESET}", block(piece, " ", " ")))
                 .collect(),
         ),
-        Chip::Rounded => joined(
-            pieces
-                .iter()
-                .map(|piece| {
-                    format!(
-                        "{}\u{e0b6}{}{RESET}{}\u{e0b4}{RESET}",
-                        fg(piece.bg),
-                        block(piece),
-                        fg(piece.bg)
-                    )
-                })
-                .collect(),
-        ),
+        Chip::Rounded => {
+            let mut out = String::new();
+            for (index, piece) in pieces.iter().enumerate() {
+                let first = index == 0;
+                let last = index + 1 == pieces.len();
+                if first {
+                    out.push_str(&format!("{}\u{e0b6}", fg(piece.bg)));
+                }
+                // The caps replace the outer padding, not the inner seams.
+                out.push_str(&block(
+                    piece,
+                    if first { "" } else { " " },
+                    if last { "" } else { " " },
+                ));
+                if last {
+                    out.push_str(&format!("{RESET}{}\u{e0b4}{RESET}", fg(piece.bg)));
+                }
+            }
+            out
+        }
         Chip::Powerline | Chip::Slanted => {
-            let (left_cap, right_cap) = if chip == Chip::Powerline {
-                ('\u{e0b0}', '\u{e0b2}')
+            let (left_cap, right_cap, thin) = if chip == Chip::Powerline {
+                (
+                    '\u{e0b0}',
+                    '\u{e0b2}',
+                    if right { '\u{e0b3}' } else { '\u{e0b1}' },
+                )
             } else {
-                ('\u{e0bc}', '\u{e0ba}')
+                (
+                    '\u{e0bc}',
+                    '\u{e0ba}',
+                    if right { '\u{e0bb}' } else { '\u{e0bd}' },
+                )
             };
+            let padded = |piece| block(piece, " ", " ");
             let mut out = String::new();
             for (index, piece) in pieces.iter().enumerate() {
                 let previous = index.checked_sub(1).map(|index| pieces[index].bg);
-                if previous == Some(piece.bg) {
-                    // A cap between identical fills would look like a triple space.
-                    out.push_str(RESET);
-                    out.push(' ');
-                    out.push_str(&block(piece));
+                if previous.is_some_and(|color| crate::colors::same_fill(color, piece.bg)) {
+                    out.push_str(&format!("{}{}{thin}", fg(ink_for(piece.bg)), bg(piece.bg)));
+                    out.push_str(&padded(piece));
                 } else if right {
                     let behind = previous.map_or_else(|| "\x1b[49m".to_string(), bg);
                     out.push_str(&format!(
                         "{}{behind}{right_cap}{}",
                         fg(piece.bg),
-                        block(piece)
+                        padded(piece)
                     ));
                 } else {
                     if let Some(previous) = previous {
                         out.push_str(&format!("{}{}{left_cap}", fg(previous), bg(piece.bg)));
                     }
-                    out.push_str(&block(piece));
+                    out.push_str(&padded(piece));
                 }
             }
             match pieces.last() {

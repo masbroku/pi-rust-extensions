@@ -44,7 +44,7 @@ pub const PRESETS: &[Preset] = &[
             &[ModelName, Thinking, RoutedModel, Fill, ContextRatio],
             &[Tokens, CacheRead, CacheWrite, Fill, Cost],
         ],
-        separator: " ",
+        separator: "",
     },
     Preset {
         name: "compact",
@@ -70,7 +70,7 @@ pub const PRESETS: &[Preset] = &[
             &[Dir, Branch, Session],
             &[Model, Thinking, ContextRemaining, ContextHeadroom, Cost],
         ],
-        separator: " ",
+        separator: "",
     },
     Preset {
         name: "minimal",
@@ -86,7 +86,7 @@ pub const PRESETS: &[Preset] = &[
         theme: "pi-rust",
         icons: Icons::Unicode,
         lines: &[&[Logo, Dir, Branch, Fill, Model, Thinking, ContextBar, Cost]],
-        separator: " ",
+        separator: "",
     },
     Preset {
         name: "pi",
@@ -94,7 +94,7 @@ pub const PRESETS: &[Preset] = &[
         theme: "pi",
         icons: Icons::Unicode,
         lines: &[&[Logo, Dir, Branch, Fill, Model, Thinking, ContextBar, Cost]],
-        separator: " ",
+        separator: "",
     },
     Preset {
         name: "pills",
@@ -102,7 +102,7 @@ pub const PRESETS: &[Preset] = &[
         theme: "pi-rust",
         icons: Icons::Unicode,
         lines: &[CHIPS],
-        separator: " ",
+        separator: "",
     },
     Preset {
         name: "powerline",
@@ -110,7 +110,7 @@ pub const PRESETS: &[Preset] = &[
         theme: "pi-rust",
         icons: Icons::Unicode,
         lines: &[CHIPS],
-        separator: " ",
+        separator: "",
     },
     Preset {
         name: "claude",
@@ -118,7 +118,7 @@ pub const PRESETS: &[Preset] = &[
         theme: "claude",
         icons: Icons::Unicode,
         lines: &[&[Model, Thinking, Dir, Branch, Fill, ContextBar, Cost]],
-        separator: " ",
+        separator: "",
     },
     Preset {
         name: "codex",
@@ -142,7 +142,7 @@ pub const PRESETS: &[Preset] = &[
         theme: "catppuccin",
         icons: Icons::Nerd,
         lines: &[CHIPS],
-        separator: " ",
+        separator: "",
     },
     Preset {
         name: "slanted",
@@ -150,7 +150,7 @@ pub const PRESETS: &[Preset] = &[
         theme: "tokyo-night",
         icons: Icons::Nerd,
         lines: &[CHIPS],
-        separator: " ",
+        separator: "",
     },
     Preset {
         name: "retro",
@@ -174,7 +174,7 @@ pub const PRESETS: &[Preset] = &[
         theme: "catppuccin",
         icons: Icons::Emoji,
         lines: &[&[Dir, Branch, Fill, Model, Thinking, ContextBar, Cost, Time]],
-        separator: " ",
+        separator: "",
     },
     Preset {
         name: "mono",
@@ -182,7 +182,7 @@ pub const PRESETS: &[Preset] = &[
         theme: "mono",
         icons: Icons::Unicode,
         lines: &[CHIPS],
-        separator: " ",
+        separator: "",
     },
     Preset {
         name: "full",
@@ -202,7 +202,7 @@ pub const PRESETS: &[Preset] = &[
                 ContextBar,
             ],
         ],
-        separator: " ",
+        separator: "",
     },
 ];
 

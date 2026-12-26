@@ -165,7 +165,7 @@ fn values_the_parser_rejects_are_invalid() {
         json!({ "icons": "ascii" }),
         json!({ "preset": "fancy" }),
         json!({ "theme": "solarised" }),
-        json!({ "layout": "center" }),
+        json!({ "layout": "sideways" }),
     ] {
         assert!(
             !validate(&schema, &ignored).is_empty(),

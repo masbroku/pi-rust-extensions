@@ -261,6 +261,11 @@ pub fn foreground(rgb: [u8; 3]) -> String {
     sgr(38, rgb)
 }
 
+// A solid joint disappears if the terminal maps both fills to the same color.
+pub(crate) fn same_fill(a: [u8; 3], b: [u8; 3]) -> bool {
+    a == b || (mode() == ColorMode::Ansi256 && ansi256(a) == ansi256(b))
+}
+
 pub fn background(rgb: [u8; 3]) -> String {
     sgr(48, rgb)
 }

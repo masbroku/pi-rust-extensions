@@ -151,7 +151,7 @@ fn a_long_right_side_is_cut_and_the_chip_picks_the_separator() {
         json!({"chip": "block", "icons": "none", "segments": ["dir", "model"]}),
         60,
     ));
-    assert!(block.starts_with(" node-cli   gpt-6.1-sol "), "{block:?}");
+    assert!(block.starts_with(" node-cli  gpt-6.1-sol "), "{block:?}");
 }
 
 #[test]

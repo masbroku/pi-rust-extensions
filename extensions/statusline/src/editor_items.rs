@@ -167,9 +167,9 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
         choice(
             "layout",
             "Alignment",
-            "Spread honors fill; compact removes flexible gaps; stacked breaks at fill.",
+            "How to position each row.",
             field("layout", "spread"),
-            &["spread", "compact", "stacked"],
+            &["spread", "compact", "center", "right", "stacked"],
         ),
         choice(
             "separator",

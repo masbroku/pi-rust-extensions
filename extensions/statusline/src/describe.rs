@@ -151,6 +151,13 @@ fn badge(kind: Schema) -> Schema {
             .describe("Replaces the segment icon; empty hides it.")
             .examples([json!("◆")]),
     )
+    .prop(
+        "minWidth",
+        Schema::integer()
+            .min(0)
+            .title("Minimum width")
+            .describe("Hide this module in narrower terminals. Width includes the margins."),
+    )
     .prop("foreground", color(true).title("Text color"))
     .prop("background", color(true).title("Fill color"))
 }
@@ -228,6 +235,8 @@ pub fn schema() -> Schema {
             Schema::choice_described(&[
                 ("spread", "fill pushes the rest to the right"),
                 ("compact", "No flexible gaps"),
+                ("center", "Center each row without flexible gaps"),
+                ("right", "Align each row to the right"),
                 ("stacked", "fill starts a new line"),
             ])
             .title("Alignment")
