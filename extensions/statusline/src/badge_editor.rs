@@ -122,7 +122,7 @@ impl BadgeEditor {
         items.push(choice(
             "apply",
             "Apply colors",
-            "Saves badge colors. Esc discards unsaved changes.",
+            "Ctrl+S saves · Esc discards",
             "",
             &[],
         ));
@@ -214,6 +214,9 @@ impl BadgeEditor {
             self.menu = Some((badge, menu));
             return BadgeOutput::None;
         }
+        if *key == Key::Ctrl('s') {
+            return BadgeOutput::Apply(self.lines.clone());
+        }
         match self.list.handle_key(key) {
             ListOutput::Cancel => BadgeOutput::Cancel,
             ListOutput::Change(id, _) if id == "apply" => BadgeOutput::Apply(self.lines.clone()),
@@ -252,6 +255,10 @@ impl BadgeEditor {
     }
 
     pub fn render(&self, width: usize) -> Vec<String> {
+        self.render_in(width, usize::MAX)
+    }
+
+    pub(crate) fn render_in(&self, width: usize, height: usize) -> Vec<String> {
         let mut lines = vec![style::bold("Badge colors")];
         if let Some(custom) = &self.custom {
             lines.push(format!(
@@ -276,10 +283,10 @@ impl BadgeEditor {
             ));
         } else if let Some((badge, menu)) = &self.menu {
             lines.push(self.name(*badge));
-            lines.extend(menu.render(width));
+            lines.extend(menu.render_in(width, height.saturating_sub(2)));
         } else {
-            lines.push(style::dim("Text (fg) / background (bg)"));
-            lines.extend(self.list.render(width));
+            lines.push(style::dim("Text (fg) / background (bg) · Ctrl+S save"));
+            lines.extend(self.list.render_in(width, height.saturating_sub(2)));
         }
         lines
             .into_iter()

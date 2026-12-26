@@ -28,6 +28,13 @@ async fn next_footer(host: &mut TestHost, theme: &Value) -> String {
         let id = message["id"].clone();
         match message["method"].as_str() {
             Some("ui.getTheme") => host.answer(&id, theme.clone()).await,
+            Some("events.subscribe") | Some("events.emit") => {
+                assert!(matches!(
+                    message["params"]["channel"].as_str(),
+                    Some("statusline:activity" | "statusline:activity:sync")
+                ));
+                host.answer(&id, Value::Null).await;
+            }
             Some("settings.get") | Some("ui.notify") => host.answer(&id, Value::Null).await,
             Some("exec") => {
                 host.answer(&id, json!({ "stdout": "", "stderr": "", "code": 128 }))

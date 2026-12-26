@@ -44,12 +44,13 @@ fn rows(
     cursor: usize,
     count: usize,
     width: usize,
+    visible: usize,
     text: impl Fn(usize) -> String,
 ) {
     let start = cursor
-        .saturating_sub(VISIBLE / 2)
-        .min(count.saturating_sub(VISIBLE));
-    let end = (start + VISIBLE).min(count);
+        .saturating_sub(visible / 2)
+        .min(count.saturating_sub(visible));
+    let end = (start + visible).min(count);
     for index in start..end {
         let label = text(index);
         lines.push(if index == cursor {
@@ -58,7 +59,7 @@ fn rows(
             format!("  {label}")
         });
     }
-    if count > VISIBLE {
+    if count > visible {
         let mut position = format!("{}/{count}", cursor + 1);
         if start > 0 {
             position.push_str(&format!(" ↑{start}"));
@@ -87,31 +88,50 @@ fn setting(item: &SettingItem, label_width: usize, width: usize) -> String {
 
 impl SettingsList {
     pub fn render(&self, width: usize) -> Vec<String> {
+        self.render_in(width, usize::MAX)
+    }
+
+    pub(crate) fn render_in(&self, width: usize, height: usize) -> Vec<String> {
         let mut lines = Vec::new();
         let hints = if let Some(submenu) = &self.submenu {
             let item = &self.items[submenu.item];
             lines.push(style::bold(&item.label));
-            lines.push(style::dim(&item.description));
-            lines.push(format!("Search: {}", submenu.filter));
             let values = self.filtered(submenu);
-            rows(&mut lines, submenu.cursor, values.len(), width, |index| {
-                let value = &values[index];
-                let label = value_label(value);
-                let mut text = if *value == item.current {
-                    format!("{} ✓", truncate(label, width.saturating_sub(4)))
-                } else {
-                    label.to_string()
-                };
-                if let Some(sample) = color_sample(&item.id, value) {
-                    let column = 17.min(width.saturating_sub(visible_width(&sample) + 2));
-                    if visible_width(&text) < column {
-                        text = format!("{}{sample}", style::fit(&text, column));
+            let help = values
+                .get(submenu.cursor)
+                .and_then(|value| super::choice_help(&item.id, value))
+                .unwrap_or(&item.description);
+            lines.push(style::dim(help));
+            lines.push(format!("Search: {}", submenu.filter));
+            let visible = height.saturating_sub(5).clamp(1, VISIBLE);
+            rows(
+                &mut lines,
+                submenu.cursor,
+                values.len(),
+                width,
+                visible,
+                |index| {
+                    let value = &values[index];
+                    let label = value_label(value);
+                    let mut text = if *value == item.current {
+                        format!("{} ✓", truncate(label, width.saturating_sub(4)))
+                    } else {
+                        label.to_string()
+                    };
+                    if let Some(sample) = color_sample(&item.id, value) {
+                        let column = 17.min(width.saturating_sub(visible_width(&sample) + 2));
+                        if visible_width(&text) < column {
+                            text = format!("{}{sample}", style::fit(&text, column));
+                        }
                     }
-                }
-                text
-            });
+                    text
+                },
+            );
             if values.is_empty() {
-                lines.push(style::dim("  No match"));
+                lines.push(style::dim(fitting_hint(
+                    width,
+                    &["  No match · Ctrl+U clear", "  No match", "No match"],
+                )));
             }
             [
                 "Type to search · Enter select · Esc back",
@@ -132,6 +152,7 @@ impl SettingsList {
                 self.selected,
                 self.items.len(),
                 width,
+                height.saturating_sub(3).clamp(1, VISIBLE),
                 |index| setting(&self.items[index], label_width, width),
             );
             if let Some(item) = self.items.get(self.selected) {

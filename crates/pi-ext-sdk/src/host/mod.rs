@@ -31,6 +31,7 @@ pub(crate) struct Inner {
     pub(crate) snapshot: RwLock<Option<Arc<Snapshot>>>,
     pub(crate) surfaces: Surfaces,
     pub(crate) subscriptions: Subscriptions,
+    pub(crate) activity: tokio::sync::Mutex<crate::activity::Published>,
     next_surface: AtomicU64,
 }
 
@@ -49,6 +50,7 @@ impl Host {
             snapshot: RwLock::new(None),
             surfaces: Surfaces::new(),
             subscriptions: Subscriptions::default(),
+            activity: Default::default(),
             next_surface: AtomicU64::new(1),
         };
         Self {

@@ -97,6 +97,9 @@ pub fn extension(home: PathBuf) -> Extension {
                     // pi emits the startup events after the session_start handlers return.
                     if footer::runs_in_tui(ev.host()) {
                         ev.host().subscribe_events(RENDER_EVENTS).await?;
+                        if let Err(error) = footer.sync_activity(ev.host()).await {
+                            pi_ext_sdk::warn!("statusline: activity sync failed: {error}");
+                        }
                     }
                     colors::load_theme(ev.host()).await;
                     footer.reload(ev.host()).await;

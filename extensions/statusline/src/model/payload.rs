@@ -29,6 +29,7 @@ pub fn status_payload(snapshot: &StatusSnapshot) -> Value {
         "workspace": { "current_dir": cwd, "project_dir": cwd },
         "git": { "branch": snapshot.branch, "project": snapshot.project },
         "run_state": snapshot.run_state.as_str(),
+        "activity": snapshot.activity,
         "model": model,
         "routed_model": routed,
         "fast_mode": snapshot.fast_mode,

@@ -53,6 +53,28 @@ pub fn value_label(value: &str) -> &str {
     }
 }
 
+fn choice_help(id: &str, value: &str) -> Option<&'static str> {
+    if id == "activityDisplay" {
+        return match value {
+            "auto" => Some("Add a row for unplaced activity"),
+            "manual" => Some("Only show modules you place"),
+            "hidden" => Some("Hide all activity modules"),
+            _ => None,
+        };
+    }
+    if !id.starts_with("add:") {
+        return None;
+    }
+    match value {
+        "subagents" => Some("Activity: running and queued agents"),
+        "backgroundTasks" => Some("Activity: background task counts"),
+        "daemon" => Some("Activity: daemon session status"),
+        "extensions" => Some("Activity: other extensions"),
+        "fill" => Some("Separate left and right groups"),
+        _ => None,
+    }
+}
+
 fn move_cursor(cursor: usize, count: usize, key: &Key) -> usize {
     let last = count.saturating_sub(1);
     match key {
@@ -107,13 +129,15 @@ impl SettingsList {
 
     fn filtered(&self, submenu: &Submenu) -> Vec<String> {
         let filter = submenu.filter.to_lowercase();
-        self.items[submenu.item]
-            .values
+        let item = &self.items[submenu.item];
+        item.values
             .iter()
             .filter(|value| {
                 filter.is_empty()
                     || value.to_lowercase().contains(&filter)
                     || value_label(value).to_lowercase().contains(&filter)
+                    || choice_help(&item.id, value)
+                        .is_some_and(|text| text.to_lowercase().contains(&filter))
             })
             .cloned()
             .collect()
@@ -125,12 +149,16 @@ impl SettingsList {
             match key {
                 Key::Escape | Key::Ctrl('c') => return ListOutput::None,
                 Key::Enter => {
-                    return match values.get(submenu.cursor) {
-                        Some(value) => {
-                            ListOutput::Change(self.items[submenu.item].id.clone(), value.clone())
-                        }
-                        None => ListOutput::None,
-                    };
+                    if let Some(value) = values.get(submenu.cursor) {
+                        return ListOutput::Change(
+                            self.items[submenu.item].id.clone(),
+                            value.clone(),
+                        );
+                    }
+                }
+                Key::Ctrl('u') => {
+                    submenu.filter.clear();
+                    submenu.cursor = 0;
                 }
                 Key::Backspace => {
                     submenu.filter.pop();

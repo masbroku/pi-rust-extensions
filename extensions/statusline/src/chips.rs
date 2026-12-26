@@ -123,16 +123,18 @@ pub fn join(chip: Chip, pieces: &[Piece], separator: &str, right: bool) -> Strin
         let base = piece.ink.unwrap_or(piece.fg);
         paint(base, &wrap(body(piece, Some(base))))
     };
+    // Rounded caps already occupy a column on both sides.
+    let pad = if chip == Chip::Rounded { "" } else { " " };
     let block = |piece: &Piece| match piece.ink {
         Some(ink) => format!(
             "{}{}",
             bg(piece.bg),
-            paint(ink, &format!(" {} ", body(piece, Some(ink))))
+            paint(ink, &format!("{pad}{}{pad}", body(piece, Some(ink))))
         ),
         None => {
             let ink = ink_for(piece.bg);
             let text = body(piece, Some(Fg::Rgb(ink)));
-            format!("{}{} {text} ", bg(piece.bg), fg(ink))
+            format!("{}{}{pad}{text}{pad}", bg(piece.bg), fg(ink))
         }
     };
     let joined = |parts: Vec<String>| parts.join(&ThemeColor::Dim.paint(separator));
@@ -189,7 +191,12 @@ pub fn join(chip: Chip, pieces: &[Piece], separator: &str, right: bool) -> Strin
             let mut out = String::new();
             for (index, piece) in pieces.iter().enumerate() {
                 let previous = index.checked_sub(1).map(|index| pieces[index].bg);
-                if right {
+                if previous == Some(piece.bg) {
+                    // A cap between identical fills would look like a triple space.
+                    out.push_str(RESET);
+                    out.push(' ');
+                    out.push_str(&block(piece));
+                } else if right {
                     let behind = previous.map_or_else(|| "\x1b[49m".to_string(), bg);
                     out.push_str(&format!(
                         "{}{behind}{right_cap}{}",

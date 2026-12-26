@@ -155,7 +155,7 @@ fn every_shape_draws_an_explicit_foreground() {
         ("brackets", format!("[{MODEL}]")),
         ("dot", MODEL.to_string()),
         ("block", format!(" {MODEL} ")),
-        ("rounded", format!(" {MODEL} ")),
+        ("rounded", MODEL.to_string()),
         ("powerline", format!(" {MODEL} ")),
         ("slanted", format!(" {MODEL} ")),
     ] {
@@ -180,8 +180,13 @@ fn every_shape_draws_an_explicit_foreground() {
     assert!(line("plain", accent_badge.clone()).contains(&accent(MODEL)));
     for chip in ["block", "rounded", "powerline", "slanted"] {
         let drawn = line(chip, accent_badge.clone());
+        let text = if chip == "rounded" {
+            MODEL.to_owned()
+        } else {
+            format!(" {MODEL} ")
+        };
         assert!(
-            drawn.contains(&accent(&format!(" {MODEL} "))),
+            drawn.contains(&accent(&text)),
             "{chip} uses the same token: {drawn:?}"
         );
     }

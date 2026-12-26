@@ -36,6 +36,10 @@ pub const SEGMENT_NAMES: &[&str] = &[
     "usageReset",
     "version",
     "runState",
+    "subagents",
+    "backgroundTasks",
+    "daemon",
+    "extensions",
     "time",
     "user",
     "host",
@@ -230,6 +234,16 @@ pub fn schema() -> Schema {
             ])
             .title("Fast Mode badge")
             .default("active"),
+        )
+        .prop(
+            "activityDisplay",
+            Schema::choice_described(&[
+                ("auto", "Add a row for activity not placed in the layout"),
+                ("manual", "Only show activity modules in the layout"),
+                ("hidden", "Hide all activity modules"),
+            ])
+            .title("Extension activity")
+            .default("auto"),
         )
         .prop(
             "segments",

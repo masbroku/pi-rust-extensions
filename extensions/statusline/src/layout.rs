@@ -51,7 +51,7 @@ pub fn layout_items(lines: &[Vec<Value>]) -> Vec<SettingItem> {
             items.push(choice(
                 &format!("{row}:{index}"),
                 &format!("{}.{} {name}", row + 1, index + 1),
-                "←→ move · Del remove · Ctrl+S apply",
+                "←→ move · Del remove · Ctrl+S save",
                 "edit",
                 &["earlier", "later", "previous row", "next row", "remove"],
             ));
@@ -59,7 +59,7 @@ pub fn layout_items(lines: &[Vec<Value>]) -> Vec<SettingItem> {
         items.push(choice(
             &format!("add:{row}"),
             &format!("Add to row {}", row + 1),
-            "Fill separates left and right groups in spread alignment.",
+            "Search activity for live modules.",
             "choose",
             &modules,
         ));
@@ -77,41 +77,32 @@ pub fn layout_items(lines: &[Vec<Value>]) -> Vec<SettingItem> {
     items
 }
 
-pub(crate) fn layout_key(
-    list: &mut SettingsList,
-    lines: &mut [Vec<Value>],
-    key: &Key,
-) -> ListOutput {
+pub(crate) fn layout_key(list: &mut SettingsList, key: &Key) -> ListOutput {
     let Some(id) = list.selected_id() else {
         return list.handle_key(key);
     };
     if *key == Key::Ctrl('s') {
         return ListOutput::Change("apply".into(), String::new());
     }
-    if let Some((row, index)) = id.split_once(':')
-        && let (Ok(row), Ok(index)) = (row.parse::<usize>(), index.parse::<usize>())
-    {
-        let target = match key {
-            Key::Left if index > 0 => index - 1,
-            Key::Right if index + 1 < lines[row].len() => index + 1,
-            Key::Delete => return ListOutput::Change(id.into(), "remove".into()),
+    if id.starts_with(|c: char| c.is_ascii_digit()) {
+        let action = match key {
+            Key::Left => "earlier",
+            Key::Right => "later",
+            Key::Delete => "remove",
             _ => return list.handle_key(key),
         };
-        lines[row].swap(index, target);
-        list.replace(layout_items(lines), &format!("{row}:{target}"));
-        return ListOutput::None;
+        return ListOutput::Change(id.into(), action.into());
     }
     list.handle_key(key)
 }
 
-pub fn change_layout(lines: &mut Vec<Vec<Value>>, id: &str, selected: &str) {
+/// Return the new selection when the module moves.
+pub fn change_layout(lines: &mut Vec<Vec<Value>>, id: &str, selected: &str) -> Option<String> {
     if id == "row" {
         lines.push(Vec::new());
-        return;
+        return Some(format!("add:{}", lines.len() - 1));
     }
-    let Some((row, index)) = id.split_once(':') else {
-        return;
-    };
+    let (row, index) = id.split_once(':')?;
     if row == "add" {
         if let Ok(row) = index.parse::<usize>()
             && let Some(line) = lines.get_mut(row)
@@ -119,33 +110,39 @@ pub fn change_layout(lines: &mut Vec<Vec<Value>>, id: &str, selected: &str) {
         {
             line.push(json!(selected));
         }
-        return;
+        return None;
     }
-    let (Ok(row), Ok(index)) = (row.parse::<usize>(), index.parse::<usize>()) else {
-        return;
-    };
-    let Some(line) = lines.get_mut(row).filter(|line| index < line.len()) else {
-        return;
-    };
+    let (row, index) = (row.parse::<usize>().ok()?, index.parse::<usize>().ok()?);
+    let line = lines.get_mut(row).filter(|line| index < line.len())?;
     match selected {
         "remove" => {
             line.remove(index);
         }
-        "earlier" if index > 0 => line.swap(index, index - 1),
-        "later" if index + 1 < line.len() => line.swap(index, index + 1),
-        "previous row" if row > 0 => {
-            let item = line.remove(index);
-            lines[row - 1].push(item);
+        "earlier" if index > 0 => {
+            line.swap(index, index - 1);
+            return Some(format!("{row}:{}", index - 1));
         }
-        "next row" => {
+        "later" if index + 1 < line.len() => {
+            line.swap(index, index + 1);
+            return Some(format!("{row}:{}", index + 1));
+        }
+        "previous row" | "next row" => {
+            let target = if selected == "previous row" {
+                row.checked_sub(1)?
+            } else {
+                row + 1
+            };
             let item = line.remove(index);
-            if row + 1 == lines.len() {
+            if target == lines.len() {
                 lines.push(Vec::new());
             }
-            lines[row + 1].push(item);
+            let index = lines[target].len();
+            lines[target].push(item);
+            return Some(format!("{target}:{index}"));
         }
         _ => {}
     }
+    None
 }
 
 #[cfg(test)]

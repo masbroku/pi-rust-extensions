@@ -26,6 +26,17 @@ pub struct Options {
     pub text: bool,
 }
 
+/// Counts only: prompts and tool arguments must stay off the footer bus.
+pub fn summary(runs: &[Run]) -> Option<String> {
+    let count = |status| runs.iter().filter(|run| run.status == status).count();
+    match (count(Status::Running), count(Status::Queued)) {
+        (0, 0) => None,
+        (running, 0) => Some(format!("agents: {running} running")),
+        (0, queued) => Some(format!("agents: {queued} queued")),
+        (running, queued) => Some(format!("agents: {running} running, {queued} queued")),
+    }
+}
+
 /// The theme token of a status.
 pub fn status_token(status: Status) -> &'static str {
     match status {
@@ -230,6 +241,21 @@ mod tests {
         run.status = status;
         run.model = Some("anthropic/claude-sonnet-4-5".into());
         run
+    }
+
+    #[test]
+    fn summary_counts_active_runs_without_task_details() {
+        let runs = [
+            run("1", Status::Completed, true),
+            run("2", Status::Queued, true),
+            run("3", Status::Running, false),
+        ];
+        assert_eq!(
+            summary(&runs).as_deref(),
+            Some("agents: 1 running, 1 queued")
+        );
+        assert_eq!(summary(&runs[..2]).as_deref(), Some("agents: 1 queued"));
+        assert_eq!(summary(&runs[..1]), None);
     }
 
     #[test]

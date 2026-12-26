@@ -86,6 +86,13 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
             &["active", "available", "hidden"],
         ),
         choice(
+            "activityDisplay",
+            "Extension activity",
+            "Show live summaries from extensions.",
+            field("activityDisplay", "auto"),
+            &["auto", "manual", "hidden"],
+        ),
+        choice(
             "context",
             "Context display",
             "Replaces all context modules.",
@@ -169,6 +176,9 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
             &["0", "1", "2", "3"],
         ),
     ];
+    if source != "builtin" {
+        items.retain(|item| item.id != "activityDisplay");
+    }
     if !matches!(source, "builtin" | "from-codex") {
         items.retain(|item| item.id != "fastModeDisplay");
     }

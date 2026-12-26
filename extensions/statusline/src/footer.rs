@@ -1,5 +1,7 @@
 //! Renders the active status line into the footer surface and runs `command` status lines.
 
+mod activity;
+
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -34,6 +36,7 @@ struct State {
 pub struct Footer {
     home: PathBuf,
     state: Mutex<State>,
+    activity_listener: tokio::sync::OnceCell<()>,
 }
 
 impl Footer {
@@ -45,6 +48,7 @@ impl Footer {
         Arc::new(Self {
             home,
             state: Mutex::new(state),
+            activity_listener: Default::default(),
         })
     }
 
@@ -134,6 +138,13 @@ impl Footer {
     /// Records an event's ctx and what it says about compaction and the cache.
     pub fn observe(&self, ev: &EventCtx) {
         let mut state = self.lock();
+        if state
+            .ctx
+            .as_ref()
+            .is_some_and(|ctx| ctx.session_id != ev.snapshot().session_id)
+        {
+            state.extras.activity.clear();
+        }
         state.ctx = Some((*ev.snapshot()).clone());
         match ev.name() {
             "session_start" => {

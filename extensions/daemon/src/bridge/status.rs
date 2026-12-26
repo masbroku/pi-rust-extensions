@@ -24,6 +24,12 @@ pub async fn show_session(host: &Host, name: &str) {
     }
     let text = format!("⧉ {name}{}", hint(host, &config));
     let _ = host.set_status(KEY, Some(&text)).await;
+    // The session name belongs in the local footer, not on the shared event bus.
+    host.publish_activity(
+        KEY,
+        Some(&format!("⧉ daemon session{}", hint(host, &config))),
+    )
+    .await;
 }
 
 /// ` · ← agents` while the key works.
@@ -62,9 +68,9 @@ pub async fn watch(host: Host) {
             text.push_str(hint);
         }
         if text != shown {
-            let _ = host
-                .set_status(KEY, (!text.is_empty()).then_some(text.as_str()))
-                .await;
+            let status = (!text.is_empty()).then_some(text.as_str());
+            let _ = host.set_status(KEY, status).await;
+            host.publish_activity(KEY, status).await;
             shown = text;
         }
         let Some(event) = events.recv().await else {
@@ -84,6 +90,7 @@ pub async fn watch(host: Host) {
         }
     }
     let _ = host.set_status(KEY, None).await;
+    host.publish_activity(KEY, None).await;
 }
 
 /// `⧉ 1 needs input · 2 working`, or nothing while no agent runs.
@@ -99,5 +106,43 @@ fn summary<'a>(sessions: impl Iterator<Item = &'a SessionInfo>) -> String {
         (_, 0) => String::new(),
         (true, count) => format!("⧉ {count} idle"),
         (false, _) => format!("⧉ {}", busy.join(" · ")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pi_ext_sdk::prelude::*;
+    use pi_ext_sdk::test_util::TestHost;
+
+    #[tokio::test]
+    async fn session_name_stays_in_the_local_footer() {
+        let ext = Extension::new("daemon").on("input", |ev: EventCtx| async move {
+            super::show_session(ev.host(), "private name").await;
+            Ok(EventReply::none())
+        });
+        let mut host = TestHost::start(ext);
+        host.initialize().await;
+        let event =
+            json!({"name":"input","event":{},"ctx":{"mode":"tui","sessionId":"one","hasUI":true}});
+        let mut messages = Vec::new();
+        let response = host
+            .drive(1, "event", event, |method, params| {
+                match method {
+                    "ui.setStatus" => assert_eq!(params["text"], "⧉ private name"),
+                    "events.subscribe" => assert_eq!(params["channel"], "statusline:activity:sync"),
+                    "events.emit" => messages.push(params.clone()),
+                    _ => panic!("unexpected request {method}"),
+                }
+                Value::Null
+            })
+            .await;
+        assert!(response.get("error").is_none(), "{response}");
+        assert_eq!(
+            messages,
+            [json!({"channel":"statusline:activity","data":{
+                "id":"daemon","sessionId":"one","text":"⧉ daemon session"
+            }})]
+        );
+        host.finish().await.unwrap();
     }
 }
