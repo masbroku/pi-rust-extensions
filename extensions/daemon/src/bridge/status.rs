@@ -24,6 +24,12 @@ pub async fn show_session(host: &Host, name: &str) {
     }
     let text = format!("⧉ {name}{}", hint(host, &config));
     let _ = host.set_status(KEY, Some(&text)).await;
+    // The session name belongs in the local footer, not on the shared event bus.
+    host.publish_activity(
+        KEY,
+        Some(&format!("⧉ daemon session{}", hint(host, &config))),
+    )
+    .await;
 }
 
 /// ` · ← agents` while the key works.
@@ -62,9 +68,9 @@ pub async fn watch(host: Host) {
             text.push_str(hint);
         }
         if text != shown {
-            let _ = host
-                .set_status(KEY, (!text.is_empty()).then_some(text.as_str()))
-                .await;
+            let status = (!text.is_empty()).then_some(text.as_str());
+            let _ = host.set_status(KEY, status).await;
+            host.publish_activity(KEY, status).await;
             shown = text;
         }
         let Some(event) = events.recv().await else {
@@ -84,6 +90,7 @@ pub async fn watch(host: Host) {
         }
     }
     let _ = host.set_status(KEY, None).await;
+    host.publish_activity(KEY, None).await;
 }
 
 /// `⧉ 1 needs input · 2 working`, or nothing while no agent runs.

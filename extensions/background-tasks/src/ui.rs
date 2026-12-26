@@ -196,8 +196,9 @@ pub async fn refresh(host: &Host, registry: &Registry) -> Result<()> {
         return Ok(());
     }
     let tasks = registry.tasks();
-    host.set_status(WIDGET, status_text(&tasks).as_deref())
-        .await?;
+    let status = status_text(&tasks);
+    host.set_status(WIDGET, status.as_deref()).await?;
+    host.publish_activity(WIDGET, status.as_deref()).await;
     let width = host.surface_width(&format!("widget:{WIDGET}"));
     let lines = widget_lines(&tasks, task::now_ms(), width, registry.widget_mode());
     if lines.is_empty() {

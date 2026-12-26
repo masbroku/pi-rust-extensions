@@ -316,6 +316,10 @@ impl App {
         };
         let frame = self.frame.fetch_add(1, Ordering::Relaxed);
         let runs = self.runs.all();
+        if tui {
+            host.publish_activity("subagents", crate::ui::status::summary(&runs).as_deref())
+                .await;
+        }
         let width = host
             .surface_width(&format!("widget:{WIDGET}"))
             .unwrap_or(100);
