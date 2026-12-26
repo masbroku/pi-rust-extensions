@@ -27,6 +27,9 @@ use crate::util::now_ms;
 
 pub use session::{Session, StopKind};
 
+/// How long an ended transient session stays in the list at least.
+const RECENT_MS: u64 = 10_000;
+
 /// Writes a timestamped line to the daemon log (stderr).
 macro_rules! dlog {
     ($($arg:tt)*) => {
@@ -241,10 +244,20 @@ impl Daemon {
     /// Drops the oldest ended sessions beyond `keepEnded`.
     fn trim_ended(&self) {
         let keep = self.config().keep_ended;
+        let now = now_ms();
         let mut sessions = self.sessions.lock().unwrap();
         let mut ended: Vec<(bool, u64, String)> = sessions
             .iter()
-            .filter(|s| !s.is_live() && !s.lock().info.pinned)
+            .filter(|s| {
+                let inner = s.lock();
+                let info = &inner.info;
+                // A client may still reconnect to a transient session that ended just now.
+                let recent = info.transient
+                    && info
+                        .ended_at
+                        .is_none_or(|at| now.saturating_sub(at) < RECENT_MS);
+                inner.live.is_none() && !info.pinned && !recent
+            })
             .map(|s| {
                 let info = s.lock();
                 // Transient sessions go first: Paseo starts some only to list the models, and they
@@ -524,7 +537,12 @@ impl Daemon {
             );
         }
         self.trim_ended();
-        if stopping.is_none() && !exit.success() && self.config().restart == Restart::OnFailure {
+        // The client of a transient session went with it, and starts its own pi when it comes back.
+        if stopping.is_none()
+            && !exit.success()
+            && !info.transient
+            && self.config().restart == Restart::OnFailure
+        {
             self.schedule_restart(session.clone());
         }
     }
@@ -550,7 +568,8 @@ impl Daemon {
         let daemon = self.clone();
         tokio::spawn(async move {
             tokio::time::sleep(delay).await;
-            if session.is_live() || daemon.shutdown.is_cancelled() {
+            let removed = !daemon.sessions().iter().any(|s| s.id == session.id);
+            if session.is_live() || removed || daemon.shutdown.is_cancelled() {
                 return;
             }
             match daemon.revive(&session, None, None) {
