@@ -1,33 +1,19 @@
 //! Short picker samples use the same badges and joins as the live footer.
 
 use crate::builtin::BuiltinStatusLine;
+use crate::chips::{Chip, Fg, Piece, join};
 use crate::colors::{RESET, ThemeColor, foreground};
 use crate::config::StatusLineSettings;
 use crate::model::{ContextUsage, StatusModel, StatusSnapshot};
 use crate::segments::{Item, Segment};
 use crate::themes::{Palette, Role, parse_badge_hex};
 
-pub(super) fn choice_sample(id: &str, value: &str) -> Option<String> {
+pub(super) fn choice_sample(id: &str, value: &str, width: usize) -> Option<String> {
     match id {
         "preset" => badge_sample(value, None),
         "chip" if value != "preset" => badge_sample("pills", Some(value)),
         "contextBarStyle" => Some(crate::segments::meter(45.0, value)),
-        "theme" => {
-            let palette = Palette::named(value)?;
-            let mut sample = String::new();
-            for role in [
-                Role::Model,
-                Role::Thinking,
-                Role::Path,
-                Role::ContextOk,
-                Role::ContextWarn,
-            ] {
-                sample.push_str(&foreground(palette.rgb(role)));
-                sample.push('■');
-            }
-            sample.push_str(RESET);
-            Some(sample)
-        }
+        "theme" => Some(palette_sample(&Palette::named(value)?, width)),
         "foreground" | "background" => {
             let rgb = parse_badge_hex(value)
                 .or_else(|| ThemeColor::from_name(value).map(ThemeColor::rgb))?;
@@ -35,6 +21,44 @@ pub(super) fn choice_sample(id: &str, value: &str) -> Option<String> {
         }
         _ => None,
     }
+}
+
+fn palette_sample(palette: &Palette, width: usize) -> String {
+    let labels = [
+        (Role::Path, "app"),
+        (Role::Git, "main"),
+        (Role::Model, "Pro"),
+        (Role::Thinking, "high"),
+        (Role::ContextOk, "45%"),
+        (Role::Cost, "$0.01"),
+    ];
+    // Reserve room for the longest name, selection mark and cursor.
+    if width < 40 {
+        let mut swatches = String::new();
+        for (role, _) in labels {
+            swatches.push_str(&foreground(palette.rgb(role)));
+            swatches.push('■');
+        }
+        swatches.push_str(RESET);
+        return swatches;
+    }
+    let pieces: Vec<_> = labels
+        .into_iter()
+        .filter(|(role, _)| {
+            width >= 56 || matches!(role, Role::Path | Role::Model | Role::ContextOk)
+        })
+        .map(|(role, label)| {
+            let rgb = palette.rgb(role);
+            Piece {
+                text: label.into(),
+                bg: rgb,
+                fg: Fg::Rgb(rgb),
+                ink: None,
+                bar: None,
+            }
+        })
+        .collect();
+    join(Chip::Block, &pieces, "", false)
 }
 
 fn badge_sample(preset: &str, chip: Option<&str>) -> Option<String> {

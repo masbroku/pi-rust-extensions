@@ -190,6 +190,7 @@ impl BuiltinStatusLine {
             (None, Some(_)) => Fg::Rgb(crate::themes::text_color(
                 bg,
                 crate::colors::light_background(),
+                crate::colors::mode(),
             )),
             (None, None) => Fg::Token(token_for(role, segment)),
         };

@@ -22,6 +22,8 @@ pub enum Role {
 
 const ROLES: usize = 14;
 
+mod descriptions;
+pub(crate) use descriptions::description;
 mod palettes;
 use palettes::THEMES;
 
@@ -75,6 +77,7 @@ pub(crate) use contrast::text_color;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::colors::ColorMode;
 
     fn contrast(a: [u8; 3], b: [u8; 3]) -> f64 {
         let (x, y) = (contrast::luminance(a), contrast::luminance(b));
@@ -86,13 +89,15 @@ mod tests {
         for name in theme_names() {
             for rgb in Palette::named(name).unwrap().colors {
                 for (light, background) in [(false, [27; 3]), (true, [245; 3])] {
-                    let adjusted = text_color(rgb, light);
-                    assert!(
-                        contrast(adjusted, background) >= 4.5,
-                        "{name}: {adjusted:?}"
-                    );
-                    if contrast(rgb, background) >= 4.5 {
-                        assert_eq!(adjusted, rgb);
+                    for mode in [ColorMode::Truecolor, ColorMode::Ansi256] {
+                        let adjusted = text_color(rgb, light, mode);
+                        assert!(
+                            contrast(mode.displayed(adjusted), background) >= 4.5,
+                            "{name} {mode:?}: {adjusted:?}"
+                        );
+                        if contrast(mode.displayed(rgb), background) >= 4.5 {
+                            assert_eq!(adjusted, rgb);
+                        }
                     }
                 }
             }
@@ -113,6 +118,30 @@ mod tests {
     }
 
     #[test]
+    fn neighboring_badges_have_distinct_fills() {
+        for name in theme_names() {
+            let palette = Palette::named(name).unwrap();
+            for (a, b) in [
+                (Role::Path, Role::Git),
+                (Role::Model, Role::Thinking),
+                (Role::ContextOk, Role::Cost),
+                (Role::ContextWarn, Role::Cost),
+                (Role::ContextHigh, Role::Cost),
+                (Role::Tokens, Role::Cache),
+                (Role::Cost, Role::Time),
+            ] {
+                for mode in [ColorMode::Truecolor, ColorMode::Ansi256] {
+                    assert_ne!(
+                        mode.displayed(palette.rgb(a)),
+                        mode.displayed(palette.rgb(b)),
+                        "{name} {mode:?}: {a:?} and {b:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn badge_hex_accepts_short_and_long_forms_only() {
         assert_eq!(parse_badge_hex("#f80"), Some([0xFF, 0x88, 0x00]));
         assert_eq!(parse_badge_hex("#FF8800"), Some([0xFF, 0x88, 0x00]));
@@ -127,8 +156,13 @@ mod tests {
         for name in theme_names() {
             let palette = Palette::named(name).expect("built-in palette");
             for (role, rgb) in palette.colors.into_iter().enumerate() {
-                let ratio = contrast(ink_for(rgb), rgb);
-                assert!(ratio >= 4.5, "{name} role {role}: {ratio}");
+                for mode in [ColorMode::Truecolor, ColorMode::Ansi256] {
+                    let ratio = contrast(
+                        mode.displayed(contrast::ink_in(rgb, mode)),
+                        mode.displayed(rgb),
+                    );
+                    assert!(ratio >= 4.5, "{name} role {role} {mode:?}: {ratio}");
+                }
             }
         }
     }

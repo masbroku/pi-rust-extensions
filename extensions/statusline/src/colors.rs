@@ -185,18 +185,8 @@ impl ThemeColor {
     }
 }
 
-fn ansi256([r, g, b]: [u8; 3]) -> u8 {
-    let cube = |c: u8| {
-        if c < 48 {
-            0
-        } else if c < 115 {
-            1
-        } else {
-            (c - 35) / 40
-        }
-    };
-    16 + 36 * cube(r) + 6 * cube(g) + cube(b)
-}
+mod indexed;
+use indexed::ansi256;
 
 fn sgr(base: u8, rgb: [u8; 3]) -> String {
     let [r, g, b] = rgb;

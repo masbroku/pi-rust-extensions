@@ -55,6 +55,9 @@ pub fn value_label(value: &str) -> &str {
 }
 
 fn choice_help(id: &str, value: &str) -> Option<&'static str> {
+    if id == "theme" {
+        return crate::themes::description(value);
+    }
     if id == "layout" {
         return match value {
             "spread" => Some("Move modules after fill to the right"),

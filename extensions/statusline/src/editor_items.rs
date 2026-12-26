@@ -135,7 +135,7 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
         choice(
             "theme",
             "Palette",
-            "Terminal follows your Pi theme.",
+            "Search by name, color or style.",
             field("theme", "preset"),
             &themes,
         ),

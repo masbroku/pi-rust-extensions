@@ -124,6 +124,36 @@ fn palette_and_color_choices_show_swatches_without_changing_values() {
 }
 
 #[test]
+fn palette_search_matches_colors_and_resizes_samples() {
+    let themes: Vec<_> = crate::themes::theme_names().collect();
+    for name in &themes {
+        assert!(choice_help("theme", name).is_some(), "{name}");
+    }
+    let mut dark = SettingsList::new(vec![item("theme", &["paper", "midnight"])]);
+    dark.handle_key(&Key::Enter);
+    dark.handle_key(&Key::Text("dark".into()));
+    assert_eq!(
+        dark.highlighted(),
+        Some(("theme".into(), "midnight".into()))
+    );
+    assert!(!screen(&dark, 35).contains("paper"));
+    let mut list = SettingsList::new(vec![item("theme", &themes)]);
+    list.handle_key(&Key::Enter);
+    list.handle_key(&Key::Text("lime".into()));
+    assert_eq!(list.highlighted(), Some(("theme".into(), "carbon".into())));
+    assert!(screen(&list, 32).contains("■■■■■■"));
+    assert!(screen(&list, 44).contains(" app  Pro  45% "));
+    assert!(screen(&list, 64).contains(" app  main  Pro  high  45%  $0.01 "));
+    for width in 10..80 {
+        screen(&list, width);
+    }
+    assert_eq!(
+        list.handle_key(&Key::Enter),
+        ListOutput::Change("theme".into(), "carbon".into())
+    );
+}
+
+#[test]
 fn submenu_filters_and_picks() {
     let mut list = SettingsList::new(vec![item("a", &["one", "two", "three"]), item("go", &[])]);
     assert_eq!(list.handle_key(&Key::Enter), ListOutput::None);

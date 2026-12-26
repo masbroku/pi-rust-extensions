@@ -91,8 +91,10 @@ impl SettingsList {
                     } else {
                         label.to_string()
                     };
-                    if let Some(sample) = choice_sample(&item.id, value) {
-                        let column = 17.min(width.saturating_sub(visible_width(&sample) + 2));
+                    if let Some(sample) = choice_sample(&item.id, value, width) {
+                        let preferred = if item.id == "theme" { 20 } else { 17 };
+                        let column =
+                            preferred.min(width.saturating_sub(visible_width(&sample) + 2));
                         if visible_width(&text) < column {
                             text = format!("{}{sample}", style::fit(&text, column));
                         }
