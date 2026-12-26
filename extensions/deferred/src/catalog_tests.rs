@@ -73,6 +73,20 @@ fn no_rules_keep_everything_and_drop_the_search_tool() {
 }
 
 #[test]
+fn only_explicit_on_rules_activate_inactive_tools() {
+    let config =
+        json!({ "tools": { "mcp__gh__*": "on", "mcp__gh__pr": "names", "web_fetch": "eager" } });
+    let plan = run(config, &["read"], json!({}), None);
+    assert_eq!(
+        names(&plan.active),
+        ["read", "mcp__gh__issue", "web_fetch", TOOL]
+    );
+    assert!(plan.restored.is_empty());
+    assert_eq!(plan.items.len(), 1);
+    assert_eq!(plan.items[0].name, "mcp__gh__pr");
+}
+
+#[test]
 fn rules_defer_disable_and_add_the_search_tool() {
     let config = json!({ "tools": { "mcp__*": "names", "web_fetch": "off", "read": "deferred" } });
     let active = ["read", "bash", "mcp__gh__issue", "web_fetch", TOOL];

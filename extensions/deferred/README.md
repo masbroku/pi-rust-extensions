@@ -10,7 +10,7 @@ Run it as `pi-rust-ext deferred`.
 
 | Mode | Aliases | Effect |
 | --- | --- | --- |
-| `on` | `load`, `eager` | pi loads the item as usual. This is the default. |
+| `on` | `load`, `eager` | An explicit rule activates a registered tool even if it starts inactive. Without a rule, pi keeps its usual selection. |
 | `names` | `name`, `name-only` | The item leaves the prompt. The `<deferred>` section lists its name, and `deferred_search` loads it. |
 | `deferred` | `defer`, `search` | The item leaves the prompt and is not listed. `deferred_search` can still find and load it. |
 | `user` | `manual`, `user-only` | Skills only. The skill leaves the prompt and `deferred_search` cannot find it, but the user can still run `/skill:name`. |
@@ -122,7 +122,7 @@ For hosts such as Paseo, the extension writes `<agentDir>/ext/deferred/sessions/
 
 - At each `before_agent_start`, the extension takes `names`, `deferred`, and `off` tools out of the active loadout.
   - When a tool that the extension took out is active again, the extension counts it as loaded. That can happen through pi's built-in `tool_search` or another extension, and the extension does not remove the tool again.
-  - When a tool's rule changes back to `on`, the extension puts the tool back.
+  - An explicit `on` rule, such as `"tool_search": "on"`, activates a tool on the first prompt too. It cannot add a hidden tool, an excluded tool, or a tool from a disabled package.
   - `off` is applied again at every prompt, and the `tool_call` handler blocks calls to `off` tools.
 - pi already keeps MCP tools with `codemode` or `deferred` exposure out of the tool declarations. This extension leaves those tools alone unless a rule matches them, and never touches `hidden` tools.
 - The tool search built into pi is a separate tool, `tool_search`, and it keeps working. The two tools load into the same loadout.
