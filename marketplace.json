@@ -365,6 +365,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "RTK",
       "description": "Rewrite or suggest bash commands with RTK, compact noisy results, and check session savings with /rtk.",
+      "version": "0.5.44",
       "args": [
         "rtk"
       ],
