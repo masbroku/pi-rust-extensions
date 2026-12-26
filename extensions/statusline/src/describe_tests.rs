@@ -199,6 +199,17 @@ fn values_the_parser_rejects_are_invalid() {
 }
 
 #[test]
+fn project_preset_resets_are_valid_settings() {
+    let mut project = json!({"preset":"powerline"});
+    for key in crate::config::PRESET_OVERRIDES {
+        project[key] = Value::Null;
+    }
+    let errors = validate(&schema().into_value(), &project);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(builtin(&project), builtin(&json!({"preset":"powerline"})));
+}
+
+#[test]
 fn aliases_and_edge_values_the_parser_accepts_are_valid() {
     let schema = schema().into_value();
     for good in [

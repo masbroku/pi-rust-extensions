@@ -206,114 +206,162 @@
             "default": "minimal"
           },
           "chip": {
-            "type": "string",
-            "enum": [
-              "plain",
-              "block",
-              "rounded",
-              "powerline",
-              "slanted",
-              "brackets",
-              "dot",
-              "rail",
-              "underline",
-              "pills"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "block",
+                  "rounded",
+                  "powerline",
+                  "slanted",
+                  "brackets",
+                  "dot",
+                  "rail",
+                  "underline",
+                  "pills"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Pill shape",
             "description": "Rounded, slanted, and powerline need a Nerd Font; the preset's without it."
           },
           "style": {
-            "type": "string",
-            "enum": [
-              "plain",
-              "block",
-              "rounded",
-              "powerline",
-              "slanted",
-              "brackets",
-              "dot",
-              "rail",
-              "underline",
-              "pills"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "block",
+                  "rounded",
+                  "powerline",
+                  "slanted",
+                  "brackets",
+                  "dot",
+                  "rail",
+                  "underline",
+                  "pills"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Pill shape",
             "description": "Old name of chip, read when chip is absent.",
             "deprecated": true
           },
           "theme": {
-            "type": "string",
-            "enum": [
-              "terminal",
-              "pi-rust",
-              "pi",
-              "claude",
-              "codex",
-              "cursor",
-              "dracula",
-              "ghostty",
-              "darcula-islands",
-              "nord",
-              "catppuccin",
-              "gruvbox",
-              "tokyo-night",
-              "solarized",
-              "rose-pine",
-              "monokai",
-              "one-dark",
-              "mono",
-              "ocean",
-              "forest",
-              "sunset",
-              "pastel",
-              "high-contrast",
-              "paper",
-              "aurora",
-              "graphite",
-              "citrus",
-              "orchid",
-              "tidepool",
-              "ember"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "terminal",
+                  "pi-rust",
+                  "pi",
+                  "claude",
+                  "codex",
+                  "cursor",
+                  "dracula",
+                  "ghostty",
+                  "darcula-islands",
+                  "nord",
+                  "catppuccin",
+                  "gruvbox",
+                  "tokyo-night",
+                  "solarized",
+                  "rose-pine",
+                  "monokai",
+                  "one-dark",
+                  "mono",
+                  "ocean",
+                  "forest",
+                  "sunset",
+                  "pastel",
+                  "high-contrast",
+                  "paper",
+                  "aurora",
+                  "graphite",
+                  "citrus",
+                  "orchid",
+                  "tidepool",
+                  "ember"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Palette",
             "description": "terminal follows the pi theme; the preset's without it."
           },
           "icons": {
-            "type": "string",
-            "enum": [
-              "unicode",
-              "nerd",
-              "emoji",
-              "none"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unicode",
+                  "nerd",
+                  "emoji",
+                  "none"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Icons",
             "description": "nerd needs a Nerd Font; the preset's without it."
           },
           "layout": {
-            "type": "string",
-            "enum": [
-              "spread",
-              "compact",
-              "center",
-              "right",
-              "stacked"
-            ],
-            "x-enumDescriptions": [
-              "fill pushes the rest to the right",
-              "No flexible gaps",
-              "Center each row without flexible gaps",
-              "Align each row to the right",
-              "fill starts a new line"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "spread",
+                  "compact",
+                  "center",
+                  "right",
+                  "stacked"
+                ],
+                "x-enumDescriptions": [
+                  "fill pushes the rest to the right",
+                  "No flexible gaps",
+                  "Center each row without flexible gaps",
+                  "Align each row to the right",
+                  "fill starts a new line"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Alignment",
             "default": "spread"
           },
           "contextBarStyle": {
-            "type": "string",
-            "enum": [
-              "braille",
-              "blocks",
-              "dots",
-              "ascii"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "braille",
+                  "blocks",
+                  "dots",
+                  "ascii"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Context meter",
             "default": "braille"
@@ -1170,6 +1218,10 @@
                   ]
                 },
                 "title": "One row"
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
               }
             ],
             "title": "Modules",
@@ -1198,7 +1250,15 @@
             ]
           },
           "separator": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
+            ],
             "title": "Separator",
             "description": "Text between segments; the preset's or the shape's without it.",
             "examples": [
@@ -1339,114 +1399,162 @@
             "default": "minimal"
           },
           "chip": {
-            "type": "string",
-            "enum": [
-              "plain",
-              "block",
-              "rounded",
-              "powerline",
-              "slanted",
-              "brackets",
-              "dot",
-              "rail",
-              "underline",
-              "pills"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "block",
+                  "rounded",
+                  "powerline",
+                  "slanted",
+                  "brackets",
+                  "dot",
+                  "rail",
+                  "underline",
+                  "pills"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Pill shape",
             "description": "Rounded, slanted, and powerline need a Nerd Font; the preset's without it."
           },
           "style": {
-            "type": "string",
-            "enum": [
-              "plain",
-              "block",
-              "rounded",
-              "powerline",
-              "slanted",
-              "brackets",
-              "dot",
-              "rail",
-              "underline",
-              "pills"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "block",
+                  "rounded",
+                  "powerline",
+                  "slanted",
+                  "brackets",
+                  "dot",
+                  "rail",
+                  "underline",
+                  "pills"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Pill shape",
             "description": "Old name of chip, read when chip is absent.",
             "deprecated": true
           },
           "theme": {
-            "type": "string",
-            "enum": [
-              "terminal",
-              "pi-rust",
-              "pi",
-              "claude",
-              "codex",
-              "cursor",
-              "dracula",
-              "ghostty",
-              "darcula-islands",
-              "nord",
-              "catppuccin",
-              "gruvbox",
-              "tokyo-night",
-              "solarized",
-              "rose-pine",
-              "monokai",
-              "one-dark",
-              "mono",
-              "ocean",
-              "forest",
-              "sunset",
-              "pastel",
-              "high-contrast",
-              "paper",
-              "aurora",
-              "graphite",
-              "citrus",
-              "orchid",
-              "tidepool",
-              "ember"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "terminal",
+                  "pi-rust",
+                  "pi",
+                  "claude",
+                  "codex",
+                  "cursor",
+                  "dracula",
+                  "ghostty",
+                  "darcula-islands",
+                  "nord",
+                  "catppuccin",
+                  "gruvbox",
+                  "tokyo-night",
+                  "solarized",
+                  "rose-pine",
+                  "monokai",
+                  "one-dark",
+                  "mono",
+                  "ocean",
+                  "forest",
+                  "sunset",
+                  "pastel",
+                  "high-contrast",
+                  "paper",
+                  "aurora",
+                  "graphite",
+                  "citrus",
+                  "orchid",
+                  "tidepool",
+                  "ember"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Palette",
             "description": "terminal follows the pi theme; the preset's without it."
           },
           "icons": {
-            "type": "string",
-            "enum": [
-              "unicode",
-              "nerd",
-              "emoji",
-              "none"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unicode",
+                  "nerd",
+                  "emoji",
+                  "none"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Icons",
             "description": "nerd needs a Nerd Font; the preset's without it."
           },
           "layout": {
-            "type": "string",
-            "enum": [
-              "spread",
-              "compact",
-              "center",
-              "right",
-              "stacked"
-            ],
-            "x-enumDescriptions": [
-              "fill pushes the rest to the right",
-              "No flexible gaps",
-              "Center each row without flexible gaps",
-              "Align each row to the right",
-              "fill starts a new line"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "spread",
+                  "compact",
+                  "center",
+                  "right",
+                  "stacked"
+                ],
+                "x-enumDescriptions": [
+                  "fill pushes the rest to the right",
+                  "No flexible gaps",
+                  "Center each row without flexible gaps",
+                  "Align each row to the right",
+                  "fill starts a new line"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Alignment",
             "default": "spread"
           },
           "contextBarStyle": {
-            "type": "string",
-            "enum": [
-              "braille",
-              "blocks",
-              "dots",
-              "ascii"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "braille",
+                  "blocks",
+                  "dots",
+                  "ascii"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Context meter",
             "default": "braille"
@@ -2303,6 +2411,10 @@
                   ]
                 },
                 "title": "One row"
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
               }
             ],
             "title": "Modules",
@@ -2331,7 +2443,15 @@
             ]
           },
           "separator": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
+            ],
             "title": "Separator",
             "description": "Text between segments; the preset's or the shape's without it.",
             "examples": [

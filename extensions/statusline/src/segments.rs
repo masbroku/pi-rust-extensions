@@ -22,6 +22,9 @@ macro_rules! segments {
 
         impl Segment {
             pub const ALL: &[Segment] = &[$(Segment::$variant),*];
+            pub const NAMES: &[&str] = &[$($name),*];
+            #[cfg(test)]
+            pub const ALIASES: &[&str] = &[$($($alias,)*)*];
 
             /// The name used in `statusLine.segments` and `statusLine.colors`.
             pub fn name(self) -> &'static str {

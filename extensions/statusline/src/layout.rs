@@ -43,7 +43,6 @@ pub fn layout_values(builtin: &BuiltinStatusLine) -> Vec<Vec<Value>> {
 
 pub fn layout_items(lines: &[Vec<Value>]) -> Vec<SettingItem> {
     let mut items = Vec::new();
-    let modules: Vec<&str> = Segment::ALL.iter().map(|segment| segment.name()).collect();
     for (row, line) in lines.iter().enumerate() {
         for (index, item) in line.iter().enumerate() {
             let name = item
@@ -79,7 +78,7 @@ pub fn layout_items(lines: &[Vec<Value>]) -> Vec<SettingItem> {
             &format!("Add to row {}", row + 1),
             "Search activity for live modules.",
             "choose",
-            &modules,
+            Segment::NAMES,
         ));
     }
     for (id, label, description) in [
