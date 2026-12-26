@@ -15,7 +15,8 @@ const CATALOG_KEYS: [&str; 4] = [
     "minPiVersion",
     "extensions",
 ];
-const EXTENSION_KEYS: [&str; 8] = [
+const EXTENSION_KEYS: [&str; 9] = [
+    "npmParity",
     "binary",
     "name",
     "displayName",
@@ -92,12 +93,24 @@ pub fn build_index(
         .and_then(Value::as_array)
         .ok_or("marketplace.json: extensions must be an array")?;
     let mut names = BTreeSet::new();
+    let mut npm_ports = BTreeSet::new();
     let mut extensions = Vec::with_capacity(entries.len());
     for entry in entries {
-        let extension = build_extension(entry, version)?;
+        let mut extension = build_extension(entry, version)?;
         let name = extension["name"].as_str().unwrap_or_default().to_string();
         if !names.insert(name.clone()) {
             return Err(format!("marketplace.json: duplicate extension {name:?}"));
+        }
+        if let Some(specs) = entry.get("npmParity") {
+            let specs = string_list(specs, &name, "npmParity")?;
+            for spec in &specs {
+                if !exact_npm_spec(spec) || !npm_ports.insert(spec.clone()) {
+                    return Err(format!(
+                        "{name}: invalid or duplicate npmParity entry {spec:?}"
+                    ));
+                }
+            }
+            extension["npmParity"] = json!(specs);
         }
         extensions.push(extension);
     }
@@ -111,6 +124,29 @@ pub fn build_index(
         "binaries": binaries,
         "extensions": extensions,
     }))
+}
+
+fn exact_npm_spec(spec: &str) -> bool {
+    let Some((name, version)) = spec.rsplit_once('@') else {
+        return false;
+    };
+    let valid = |part: &str| {
+        !part.is_empty()
+            && !part.starts_with(['.', '_'])
+            && part.bytes().all(|b| {
+                b.is_ascii_lowercase()
+                    || b.is_ascii_digit()
+                    || matches!(b, b'-' | b'.' | b'_' | b'~')
+            })
+    };
+    name.len() <= 214
+        && is_version(version)
+        && match name.strip_prefix('@') {
+            Some(scoped) => scoped
+                .split_once('/')
+                .is_some_and(|(scope, package)| valid(scope) && valid(package)),
+            None => valid(name),
+        }
 }
 
 /// The exact bytes that the release signs and uploads.
