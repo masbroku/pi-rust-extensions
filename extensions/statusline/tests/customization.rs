@@ -32,7 +32,7 @@ fn meter_styles_keep_half_cells_and_context_part_colors() {
     for (style, meter) in [
         ("braille", "⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀"),
         ("blocks", "████▌░░░░░"),
-        ("dots", "●●●●◐○○○○○"),
+        ("dots", "••••◦·····"),
         ("ascii", "####+-----"),
     ] {
         let layout = builtin(json!({"segments":["contextBar"],"contextBarStyle":style}));

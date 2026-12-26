@@ -37,7 +37,8 @@ pub(crate) fn context_bar(snapshot: &crate::model::StatusSnapshot, style: &str) 
 pub(crate) fn meter(percent: f64, style: &str) -> String {
     let (filled, partial, empty) = match style {
         "blocks" => ("█", "▌", "░"),
-        "dots" => ("●", "◐", "○"),
+        // Full-cell circles touch in common terminal fonts.
+        "dots" => ("•", "◦", "·"),
         "ascii" => ("#", "+", "-"),
         _ => ("⣿", "⡇", "\u{2800}"),
     };
