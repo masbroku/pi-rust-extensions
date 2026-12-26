@@ -27,6 +27,9 @@ use crate::util::now_ms;
 
 pub use session::{Session, StopKind};
 
+/// How long an ended session stays in the list at least; longer than the longest restart delay.
+const RECENT_MS: u64 = 20_000;
+
 /// Writes a timestamped line to the daemon log (stderr).
 macro_rules! dlog {
     ($($arg:tt)*) => {
@@ -241,13 +244,25 @@ impl Daemon {
     /// Drops the oldest ended sessions beyond `keepEnded`.
     fn trim_ended(&self) {
         let keep = self.config().keep_ended;
+        let now = now_ms();
         let mut sessions = self.sessions.lock().unwrap();
-        let mut ended: Vec<(u64, String)> = sessions
+        let mut ended: Vec<(bool, u64, String)> = sessions
             .iter()
-            .filter(|s| !s.is_live() && !s.lock().info.pinned)
+            .filter(|s| {
+                let inner = s.lock();
+                let info = &inner.info;
+                // A client may still reconnect to it, or `restart` start it again.
+                let recent = info
+                    .ended_at
+                    .is_none_or(|at| now.saturating_sub(at) < RECENT_MS);
+                inner.live.is_none() && !info.pinned && !recent
+            })
             .map(|s| {
                 let info = s.lock();
+                // Transient sessions go first: Paseo starts some only to list the models, and they
+                // must not push out agents that a user can respawn.
                 (
+                    !info.info.transient,
                     info.info.ended_at.unwrap_or(info.info.created_at),
                     s.id.clone(),
                 )
@@ -259,7 +274,7 @@ impl Daemon {
         ended.sort();
         let drop_ids: Vec<String> = ended[..ended.len() - keep]
             .iter()
-            .map(|(_, id)| id.clone())
+            .map(|(_, _, id)| id.clone())
             .collect();
         sessions.retain(|s| !drop_ids.contains(&s.id));
     }
@@ -532,7 +547,12 @@ impl Daemon {
             );
         }
         self.trim_ended();
-        if stopping.is_none() && !exit.success() && self.config().restart == Restart::OnFailure {
+        // The client of a transient session went with it, and starts its own pi when it comes back.
+        if stopping.is_none()
+            && !exit.success()
+            && !info.transient
+            && self.config().restart == Restart::OnFailure
+        {
             self.schedule_restart(session.clone());
         }
     }
@@ -558,7 +578,8 @@ impl Daemon {
         let daemon = self.clone();
         tokio::spawn(async move {
             tokio::time::sleep(delay).await;
-            if session.is_live() || daemon.shutdown.is_cancelled() {
+            let removed = !daemon.sessions().iter().any(|s| s.id == session.id);
+            if session.is_live() || removed || daemon.shutdown.is_cancelled() {
                 return;
             }
             match daemon.revive(&session, None, None) {

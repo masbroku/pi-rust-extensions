@@ -167,6 +167,63 @@ fn a_proxy_pipes_stdio_and_its_unnamed_agent_stops_when_the_client_left() {
 }
 
 #[test]
+fn ended_unnamed_proxies_leave_the_list_before_other_agents() {
+    let daemon = Daemon::new(json!({"keepEnded": 1}));
+    daemon.agents(&["new", "-d", "-n", "mine"]);
+    daemon.wait_for("mine", "running", live);
+    daemon.agents(&["stop", "mine"]);
+    for _ in 0..3 {
+        let mut pipe = daemon.spawn_proxy(&["--daemon", "--mode", "rpc"]);
+        pipe.send("x");
+        pipe.line();
+        pipe.finish();
+        eventually("the unnamed agent ended", || {
+            daemon.sessions().iter().all(|s| !live(s)).then_some(())
+        })
+        .unwrap();
+        // It stays for some seconds, so that a client can still find it.
+        assert!(daemon.sessions().len() >= 2);
+    }
+    assert_eq!(daemon.session("mine").unwrap()["state"], "stopped");
+    // Then they make room.
+    std::thread::sleep(std::time::Duration::from_secs(21));
+    daemon.agents(&["new", "-d", "-n", "next"]);
+    let mut names: Vec<_> = daemon
+        .sessions()
+        .iter()
+        .map(|s| s["name"].clone())
+        .collect();
+    names.sort_by_key(ToString::to_string);
+    assert_eq!(names, ["mine", "next"]);
+}
+
+#[test]
+fn a_crash_restarts_a_named_agent_and_no_unnamed_one() {
+    use std::os::unix::fs::PermissionsExt;
+    let daemon = Daemon::new(json!({"restart": "on-failure"}));
+    let broken = daemon.path("broken-pi");
+    let script = format!(
+        "#!/bin/sh\necho \"$*\" >> {}/args\nread -r line\nexit 3\n",
+        daemon.root.path().display()
+    );
+    std::fs::write(&broken, script).unwrap();
+    std::fs::set_permissions(&broken, std::fs::Permissions::from_mode(0o755)).unwrap();
+    daemon.ok(&["config", "set", "piBin", &broken.display().to_string()]);
+
+    let mut unnamed = daemon.spawn_proxy(&["--daemon", "--mode", "rpc"]);
+    unnamed.send("x");
+    assert_eq!(unnamed.wait().0, Some(3));
+    let mut named = daemon.spawn_proxy(&["--daemon=named", "--mode", "rpc"]);
+    named.send("x");
+    assert_eq!(named.wait().0, Some(3));
+    // The restart of the unnamed agent would come first.
+    daemon.wait_for("named", "restarted", |s| s["restarts"] == 1);
+    let sessions = daemon.sessions();
+    let other = sessions.iter().find(|s| s["name"] != "named").unwrap();
+    assert_eq!(other["restarts"], 0);
+}
+
+#[test]
 fn a_named_proxy_reconnects_and_the_newest_connection_takes_over() {
     let daemon = Daemon::new(json!({}));
     let mut first = daemon.spawn_proxy(&["--daemon=editor", "--mode", "acp"]);

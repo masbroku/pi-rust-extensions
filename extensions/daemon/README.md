@@ -146,7 +146,7 @@ All other arguments go to pi. `PI_DAEMON_NAME` sets the name for clients that ca
 | `launcher` | `auto` | How a client starts the daemon: `auto`, `systemd`, or `detach` ([Launcher](#launcher)) |
 | `idleExitMinutes` | `10` | The daemon exits after this many minutes without running agents and clients; `0` never. A daemon started by the login service stays |
 | `idleStopMinutes` | `0` | Stops agents idle and not open for this long; `0` never |
-| `restart` | `never` | `on-failure` restarts pi after a crash, up to 5 times in 10 minutes |
+| `restart` | `never` | `on-failure` restarts pi after a crash, up to 5 times in 10 minutes. Unnamed `--daemon` agents are not restarted |
 | `detachKey` | `ctrl+\` | Also leaves an open agent running, besides `ctrl+z`: `ctrl+\`, `ctrl+]`, `ctrl+^`, `ctrl+_`, or `ctrl+<letter>` |
 | `leftArrow` | `true` | `←` on an empty prompt shows the agents view |
 | `sizePolicy` | `latest` | `latest` or `smallest` |
@@ -154,7 +154,7 @@ All other arguments go to pi. `PI_DAEMON_NAME` sets the name for clients that ca
 | `notify.terminal` | `auto` | `auto` (OSC 9 in terminals known to show it), `osc`, `bell`, or `off` |
 | `notify.desktop` | `false` | Desktop notifications |
 | `statusLine` | `true` | The status line in pi |
-| `keepEnded` | `50` | Ended agents kept in the list |
+| `keepEnded` | `50` | Ended agents kept in the list; unnamed `--daemon` agents are dropped first, and none in its first 20 seconds |
 | `piBin` | | The pi program of new agents; default `PI_BIN`, else the pi that started the command, else `pi` on `PATH` |
 | `defaultArgs` | `[]` | pi arguments before each agent's own |
 | `worktreeDir` | | Where `--worktree` creates worktrees |
