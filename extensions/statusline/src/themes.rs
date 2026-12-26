@@ -230,48 +230,35 @@ pub fn parse_badge_hex(value: &str) -> Option<[u8; 3]> {
     Some([channel(0)?, channel(1)?, channel(2)?])
 }
 
-/// Dark ink on light backgrounds and light ink on dark ones (WCAG relative luminance).
-pub fn ink_for([r, g, b]: [u8; 3]) -> [u8; 3] {
-    let linear = |channel: u8| {
-        let value = f64::from(channel) / 255.0;
-        if value <= 0.04045 {
-            value / 12.92
-        } else {
-            ((value + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-    let dark_contrast = (luminance + 0.05) / (linear(27) + 0.05);
-    let light_contrast = (linear(245) + 0.05) / (luminance + 0.05);
-    if dark_contrast.max(light_contrast) >= 4.5 {
-        if dark_contrast >= light_contrast {
-            [27, 27, 27]
-        } else {
-            [245, 245, 245]
-        }
-    } else if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) {
-        [0, 0, 0]
-    } else {
-        [255, 255, 255]
-    }
-}
+mod contrast;
+pub use contrast::ink_for;
+pub(crate) use contrast::text_color;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn contrast(a: [u8; 3], b: [u8; 3]) -> f64 {
-        let linear = |channel: u8| {
-            let value = f64::from(channel) / 255.0;
-            if value <= 0.04045 {
-                value / 12.92
-            } else {
-                ((value + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        let lum = |[r, g, b]: [u8; 3]| 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-        let (x, y) = (lum(a), lum(b));
+        let (x, y) = (contrast::luminance(a), contrast::luminance(b));
         (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    #[test]
+    fn palette_text_contrasts_with_both_appearances() {
+        for name in theme_names() {
+            for rgb in Palette::named(name).unwrap().colors {
+                for (light, background) in [(false, [27; 3]), (true, [245; 3])] {
+                    let adjusted = text_color(rgb, light);
+                    assert!(
+                        contrast(adjusted, background) >= 4.5,
+                        "{name}: {adjusted:?}"
+                    );
+                    if contrast(rgb, background) >= 4.5 {
+                        assert_eq!(adjusted, rgb);
+                    }
+                }
+            }
+        }
     }
 
     #[test]

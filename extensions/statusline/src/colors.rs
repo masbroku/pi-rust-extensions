@@ -39,6 +39,7 @@ struct HostColors {
     open: [Option<String>; TOKENS.len()],
     rgb: [Option<[u8; 3]>; TOKENS.len()],
     mode: ColorMode,
+    light: bool,
 }
 
 static HOST: RwLock<Option<HostColors>> = RwLock::new(None);
@@ -50,9 +51,14 @@ fn host_colors<T>(read: impl FnOnce(&HostColors) -> T) -> Option<T> {
         .map(read)
 }
 
+pub(crate) fn light_background() -> bool {
+    host_colors(|colors| colors.light).unwrap_or(false)
+}
+
 /// Paints tokens with the colors of `theme` from now on.
 pub fn set_theme(theme: &Theme) {
     let colors = HostColors {
+        light: theme.is_light(),
         open: TOKENS.map(|token| theme.fg_open(token.name())),
         rgb: TOKENS.map(|token| theme.rgb(token.name())),
         mode: if theme.mode == "256color" {

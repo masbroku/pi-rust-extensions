@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 mod activity;
+mod fit;
 mod render;
 
 use pi_ext_sdk::style::bold;
@@ -173,7 +174,10 @@ impl BuiltinStatusLine {
             .unwrap_or_else(|| palette.rgb(role));
         let fg = match (custom, &self.palette) {
             (Some(spec), _) => spec_fg(spec).unwrap_or(Fg::Rgb(bg)),
-            (None, Some(palette)) => Fg::Rgb(palette.rgb(role)),
+            (None, Some(_)) => Fg::Rgb(crate::themes::text_color(
+                bg,
+                crate::colors::light_background(),
+            )),
             (None, None) => Fg::Token(token_for(role, segment)),
         };
         // Badge colors that do not parse are ignored, so the legacy colors above apply.

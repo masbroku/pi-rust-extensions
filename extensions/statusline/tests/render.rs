@@ -128,7 +128,7 @@ fn chips_have_their_shapes() {
     );
     assert!(shape("dot").starts_with("● node-cli") && shape("dot").ends_with("● gpt-6.1-sol"));
     assert!(shape("block").starts_with(" node-cli ") && shape("block").ends_with(" gpt-6.1-sol "));
-    assert!(shape("rounded").starts_with("\u{e0b6} node-cli \u{e0b4}"));
+    assert!(shape("rounded").starts_with("\u{e0b6}node-cli\u{e0b4}"));
     assert!(
         shape("powerline").starts_with(" node-cli \u{e0b0}")
             && shape("powerline").contains("\u{e0b2} gpt")

@@ -80,6 +80,12 @@ Without either file, the old `statusLine` setting applies (through `settings.get
 
 In a project that is not trusted, `command` and the `command`, `claude`, and `cursor` types come from the global layer only; the extension says so once.
 
+## Builtin spacing
+
+Crowded rows shorten paths and session names inside the badge before drawing its edges. Context bars can collapse to a percentage. Secondary modules yield space to the model, thinking level, and Fast Mode. Rounded caps supply their own padding. Adjacent Powerline or slanted badges with identical fills have a visible gap.
+
+Named palettes adjust low-contrast text for Pi's light or dark appearance. Chip fills, terminal tokens and explicit color overrides keep their configured colors.
+
 ## Badge colors
 
 Open `/statusline`, choose a scope, then choose **Badge colors**. Select a badge by its row and position to change its background or text color. Two copies of the same module can have different colors. Literal text badges can also have their own colors.

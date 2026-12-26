@@ -5,7 +5,7 @@ use crate::chips::{Chip, join};
 use crate::model::StatusSnapshot;
 use crate::segments::{Item, ItemKind, Segment, segment_text};
 
-const MIN_RIGHT: usize = 8;
+use super::fit::Row;
 
 fn model(item: &Item) -> bool {
     matches!(
@@ -79,54 +79,20 @@ impl BuiltinStatusLine {
             .iter()
             .position(|item| self.layout != "compact" && item.is_fill())
             .unwrap_or(line.len());
-        let first = &line[..split];
-        let second = line.get(split + 1..).unwrap_or_default();
-        let (left, left_controls) = self.group(first, snapshot, width, false);
-        let (right, right_controls) = self.group(second, snapshot, width, true);
-        let (lw, rw) = (visible_width(&left), visible_width(&right));
-        if lw == 0 && rw == 0 {
+        let mut row = Row::new(self, line, split, snapshot);
+        if row.is_empty() {
             return None;
         }
-        if left_controls && right_controls && lw + 1 + rw > width {
+        if let Some(text) = row.fit(width) {
+            return Some(text);
+        }
+        // Below the minimum chip widths keep the controls, even without decoration.
+        if line.iter().any(|item| {
+            thinking(item) || model(item) || item.kind == ItemKind::Segment(Segment::FastMode)
+        }) {
             return Some(self.compact_model(line, snapshot, width));
         }
-        // Keep the model controls visible when a long path competes for the same row.
-        if lw > 0 && rw > 0 && (right_controls || lw + 1 + rw <= width) {
-            let left = truncate(&left, width.saturating_sub(rw + 1));
-            let gap = width - rw - visible_width(&left);
-            return Some(format!("{left}{}{right}", " ".repeat(gap)));
-        }
-        if lw == 0 || rw == 0 {
-            return Some(truncate(if lw > 0 { &left } else { &right }, width));
-        }
-        if lw + 1 + MIN_RIGHT <= width {
-            let right = truncate(&right, width - lw - 1);
-            let gap = width - lw - visible_width(&right);
-            return Some(format!("{left}{}{right}", " ".repeat(gap)));
-        }
-        Some(truncate(&left, width))
-    }
-
-    fn group(
-        &self,
-        items: &[Item],
-        snapshot: &StatusSnapshot,
-        width: usize,
-        right: bool,
-    ) -> (String, bool) {
-        let mut pieces = Vec::new();
-        let mut priority = false;
-        for item in items {
-            if let Some(piece) = self.piece(item, snapshot) {
-                priority |= thinking(item) || item.kind == ItemKind::Segment(Segment::FastMode);
-                pieces.push(piece);
-            }
-        }
-        let mut text = join(self.chip, &pieces, &self.separator, right);
-        if priority && visible_width(&text) > width {
-            text = self.compact_model(items, snapshot, width);
-        }
-        (text, priority)
+        Some(row.plain(width))
     }
 
     fn compact_model(&self, items: &[Item], snapshot: &StatusSnapshot, width: usize) -> String {
