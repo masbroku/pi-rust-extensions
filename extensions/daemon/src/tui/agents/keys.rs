@@ -13,6 +13,9 @@ const ARMED_FOR: Duration = Duration::from_secs(2);
 
 impl Agents {
     pub fn key(&mut self, key: &Key) -> Action {
+        if key == &Key::Ctrl('d') {
+            return Action::Shell;
+        }
         self.note = None;
         let armed = self
             .armed
@@ -41,7 +44,6 @@ impl Agents {
             Key::Ctrl('c') => {
                 return self.arm(Armed::Quit, "ctrl+c again leaves; agents keep running");
             }
-            Key::Ctrl('d') if empty => return Action::Quit { back: false },
             Key::Escape if !empty => self.input = Field::default(),
             Key::Escape if self.peek => self.peek = false,
             Key::Escape if !self.query.is_empty() => {

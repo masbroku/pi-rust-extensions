@@ -68,6 +68,8 @@ pub enum Action {
     Quit {
         back: bool,
     },
+    /// Return to the shell, even when the view was opened from pi.
+    Shell,
     Open(String),
     /// Show this agent in the peek panel and mark it as seen.
     Peek(String),

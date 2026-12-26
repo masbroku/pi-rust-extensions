@@ -62,6 +62,7 @@ pub async fn agents(paths: Paths, start: Start) -> ExitCode {
                 Err(err) if from_shell && view.is_none() => return fail(err),
                 Err(err) => {
                     let shown = open_view(&mut view, &paths, &cwd, &config).await;
+                    back = None;
                     shown.state.back = None;
                     shown.state.tell(Tone::Bad, err.to_string());
                     continue;
@@ -109,7 +110,9 @@ pub async fn agents(paths: Paths, start: Start) -> ExitCode {
         }
         match show(shown, &mut stdin).await {
             Err(err) => return fail(err),
-            Ok(None | Some(agents::End::Quit { back: false })) => return ExitCode::SUCCESS,
+            Ok(None | Some(agents::End::Shell | agents::End::Quit { back: false })) => {
+                return ExitCode::SUCCESS;
+            }
             Ok(Some(agents::End::Quit { back: true })) => match back.take() {
                 Some(id) => target = Some(id),
                 None => return ExitCode::SUCCESS,

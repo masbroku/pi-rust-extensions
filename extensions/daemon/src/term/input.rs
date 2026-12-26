@@ -162,12 +162,14 @@ fn key_len(text: &str) -> usize {
     match bytes[1] {
         b'[' => {
             let mut i = 2;
-            while i < bytes.len() && !(0x40..=0x7e).contains(&bytes[i]) {
+            while i < bytes.len() && (0x20..=0x3f).contains(&bytes[i]) {
                 i += 1;
             }
-            (i + 1).min(bytes.len())
+            i + usize::from(bytes.get(i).is_some_and(|b| (0x40..=0x7e).contains(b)))
         }
-        b'O' => 3.min(bytes.len()),
+        b'O' if bytes.get(2).is_some_and(u8::is_ascii_graphic) => 3,
+        // Two fast Esc presses and Esc followed by Ctrl+D are separate commands.
+        b if b.is_ascii_control() && !matches!(b, b'\r' | b'\n') => 1,
         _ => 1 + text[1..].chars().next().map_or(0, char::len_utf8),
     }
 }

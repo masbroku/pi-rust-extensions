@@ -43,6 +43,8 @@ pub(crate) fn key_of(raw: &str) -> Key {
         "\n" | "\x1b\r" | "\x1b\n" | "\x1b[13;2u" | "\x1b[13;3u" | "\x1b[106;5u"
         | "\x1b[27;2;13~" => Key::Unknown(NEWLINE.into()),
         "\x1b[13;5u" | "\x1b[27;5;13~" => Key::Unknown(OPEN.into()),
+        "\x1b[27;5;99~" => Key::Ctrl('c'),
+        "\x1b[27;5;100~" => Key::Ctrl('d'),
         _ => Key::parse(raw),
     }
 }

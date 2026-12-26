@@ -35,6 +35,9 @@ fn input_splits_into_keys_and_pastes() {
     );
     assert_eq!(split_keys("\x1b[1;5"), ["\x1b[1;5"]);
     assert_eq!(split_keys("\x1b"), ["\x1b"]);
+    assert_eq!(split_keys("\x1b\x1b\x04"), ["\x1b", "\x1b", "\x04"]);
+    assert_eq!(split_keys("\x1b[1;\x04"), ["\x1b[1;", "\x04"]);
+    assert_eq!(split_keys("\x1b\r"), ["\x1b\r"]);
 }
 
 #[test]

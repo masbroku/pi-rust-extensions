@@ -23,6 +23,7 @@ pub enum End {
     Quit {
         back: bool,
     },
+    Shell,
     /// Attach to this session.
     Open(String),
 }
@@ -99,6 +100,7 @@ impl AgentsView {
         match action {
             Action::None => {}
             Action::Quit { back } => return Ok(Some(End::Quit { back })),
+            Action::Shell => return Ok(Some(End::Shell)),
             Action::Open(id) => return self.attach(id).await.map(Some),
             Action::Peek(id) => {
                 self.call(m::MARK_SEEN, json!({ "id": id })).await?;

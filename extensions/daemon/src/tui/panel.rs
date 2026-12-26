@@ -26,6 +26,14 @@ pub async fn agents(host: &Host) -> pi_ext_sdk::Result<Option<String>> {
     }
     Ok(match show(host, &mut view).await? {
         Some(End::Open(id)) => Some(id),
+        Some(End::Shell) => {
+            // This panel belongs to foreground pi, not a detachable daemon session.
+            let message = "Close this Pi session? Background agents will keep running.";
+            if host.confirm("Exit to shell?", message).await? {
+                host.pi_call("ctx", "shutdown", Vec::new()).await?;
+            }
+            None
+        }
         Some(End::Quit { .. }) | None => None,
     })
 }
@@ -65,7 +73,7 @@ async fn show<V: View>(host: &Host, view: &mut V) -> pi_ext_sdk::Result<Option<V
                 PanelEvent::Key(key) => {
                     let key = panel.last_input().map_or(key, |input| super::key_of(&input.data));
                     if let Some(end) = view.key(key).await {
-                        let _ = panel.close(Value::Null).await;
+                        panel.close(Value::Null).await?;
                         return Ok(Some(end));
                     }
                 }

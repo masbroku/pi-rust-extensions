@@ -140,6 +140,25 @@ fn ctrl_x_stops_and_a_second_press_removes() {
 }
 
 #[test]
+fn ctrl_d_returns_to_the_shell_from_every_mode() {
+    let mut a = agents();
+    a.back = Some("current agent".into());
+    a.peek = true;
+    typed(&mut a, "quick draft");
+    for mode in [
+        Mode::Normal,
+        Mode::Help,
+        Mode::Find,
+        Mode::Rename { id: "bbb".into() },
+    ] {
+        a.mode = mode;
+        for raw in ["\x04", "\x1b[100;5u", "\x1b[27;5;100~"] {
+            assert_eq!(a.key(&crate::tui::key_of(raw)), Action::Shell);
+        }
+    }
+}
+
+#[test]
 fn ctrl_c_clears_the_input_and_leaves_on_the_second_press() {
     let mut a = agents();
     typed(&mut a, "draft");
