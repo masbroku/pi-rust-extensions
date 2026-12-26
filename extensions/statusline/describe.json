@@ -313,6 +313,27 @@
             "title": "Palette",
             "description": "terminal follows the pi theme; the preset's without it."
           },
+          "colorStyle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "tonal",
+                  "vivid"
+                ],
+                "x-enumDescriptions": [
+                  "Highlight the model and alerts",
+                  "Use the palette color for every role"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
+            ],
+            "title": "Color style",
+            "default": "tonal"
+          },
           "icons": {
             "anyOf": [
               {
@@ -364,6 +385,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "line",
                   "braille",
                   "blocks",
                   "dots",
@@ -376,7 +398,7 @@
               }
             ],
             "title": "Context meter",
-            "default": "braille"
+            "description": "Presets with a meter use line. Other layouts use braille."
           },
           "rightPadding": {
             "type": "integer",
@@ -1518,6 +1540,27 @@
             "title": "Palette",
             "description": "terminal follows the pi theme; the preset's without it."
           },
+          "colorStyle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "tonal",
+                  "vivid"
+                ],
+                "x-enumDescriptions": [
+                  "Highlight the model and alerts",
+                  "Use the palette color for every role"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
+            ],
+            "title": "Color style",
+            "default": "tonal"
+          },
           "icons": {
             "anyOf": [
               {
@@ -1569,6 +1612,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "line",
                   "braille",
                   "blocks",
                   "dots",
@@ -1581,7 +1625,7 @@
               }
             ],
             "title": "Context meter",
-            "default": "braille"
+            "description": "Presets with a meter use line. Other layouts use braille."
           },
           "rightPadding": {
             "type": "integer",

@@ -154,6 +154,29 @@ fn palette_search_matches_colors_and_resizes_samples() {
 }
 
 #[test]
+fn the_highlighted_palette_uses_the_selected_color_style() {
+    let mut style = item("colorStyle", &["tonal", "vivid"]);
+    style.current = "vivid".into();
+    let mut list = SettingsList::new(vec![item("theme", &["carbon", "midnight"]), style]);
+    list.handle_key(&Key::Enter);
+    let cost = crate::themes::Palette::named("carbon")
+        .unwrap()
+        .rgb(crate::themes::Role::Cost);
+    let drawn = list.render(68).join("\n");
+    assert!(drawn.contains(&crate::colors::background(cost)));
+    let rendered = screen(&list, 68);
+    assert_eq!(rendered.matches("$0.01").count(), 1);
+    assert!(rendered.contains("■■■■■■  Dark navy and ice blue"));
+    list.handle_key(&Key::Down);
+    assert!(
+        !list
+            .render(68)
+            .join("\n")
+            .contains(&crate::colors::background(cost))
+    );
+}
+
+#[test]
 fn submenu_filters_and_picks() {
     let mut list = SettingsList::new(vec![item("a", &["one", "two", "three"]), item("go", &[])]);
     assert_eq!(list.handle_key(&Key::Enter), ListOutput::None);

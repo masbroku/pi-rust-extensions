@@ -165,6 +165,7 @@ fn values_the_parser_rejects_are_invalid() {
         json!({ "icons": "ascii" }),
         json!({ "preset": "fancy" }),
         json!({ "theme": "solarised" }),
+        json!({ "colorStyle": "rainbow" }),
         json!({ "layout": "sideways" }),
     ] {
         assert!(
@@ -214,6 +215,7 @@ fn aliases_and_edge_values_the_parser_accepts_are_valid() {
     let schema = schema().into_value();
     for good in [
         json!({ "chip": "pills" }),
+        json!({ "contextBarStyle": "line", "colorStyle": "vivid" }),
         json!({ "style": "dot" }),
         json!({ "segments": ["git-branch", "tokensRemaining"] }),
         json!({ "segments": [{ "segment": "model", "background": "#fff", "foreground": "borderMuted" }] }),

@@ -113,7 +113,7 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
             "contextBarStyle",
             "Context meter",
             "Style of the contextBar module.",
-            field("contextBarStyle", "braille"),
+            &builtin.context_bar_style,
             crate::segments::METER_STYLES,
         ),
         SettingItem {
@@ -138,6 +138,13 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
             "Search by name, color or style.",
             field("theme", "preset"),
             &themes,
+        ),
+        choice(
+            "colorStyle",
+            "Color style",
+            "Highlight the model or color every module.",
+            field("colorStyle", "tonal"),
+            &["tonal", "vivid"],
         ),
         choice(
             "chip",
@@ -197,7 +204,7 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
         items.retain(|item| {
             !matches!(
                 item.id.as_str(),
-                "activityDisplay" | "rightPadding" | "contextBarStyle"
+                "activityDisplay" | "rightPadding" | "contextBarStyle" | "colorStyle"
             )
         });
     }

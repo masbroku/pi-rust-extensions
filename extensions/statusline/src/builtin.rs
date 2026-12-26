@@ -24,6 +24,7 @@ pub struct BuiltinStatusLine {
     pub chip: Chip,
     /// `None` uses pi's theme tokens for text and the `pi-rust` colors for blocks.
     pub palette: Option<Palette>,
+    pub vivid: bool,
     pub icons: Icons,
     pub lines: Vec<Vec<Item>>,
     pub separator: String,
@@ -57,6 +58,7 @@ impl BuiltinStatusLine {
         Self {
             chip: chip.unwrap_or(preset.chip),
             palette: Palette::named(theme),
+            vivid: settings.color_style.as_deref() == Some("vivid"),
             icons: settings
                 .icons
                 .as_deref()
@@ -74,10 +76,17 @@ impl BuiltinStatusLine {
             colors: settings.colors.clone().unwrap_or_default(),
             padding,
             right_padding: usize::from(settings.right_padding.unwrap_or(0).min(40)),
-            context_bar_style: settings
-                .context_bar_style
-                .clone()
-                .unwrap_or_else(|| "braille".into()),
+            context_bar_style: settings.context_bar_style.clone().unwrap_or_else(|| {
+                if preset
+                    .lines
+                    .iter()
+                    .any(|row| row.contains(&Segment::ContextBar))
+                {
+                    "line".into()
+                } else {
+                    "braille".into()
+                }
+            }),
             layout: settings.layout.clone().unwrap_or_else(|| "spread".into()),
             activity_display: settings
                 .activity_display
@@ -104,6 +113,7 @@ impl BuiltinStatusLine {
         Self {
             chip: codex.chip,
             palette: Palette::named(codex.theme),
+            vivid: true,
             icons: codex.icons,
             lines: if line.is_empty() {
                 preset_lines(codex)
@@ -163,7 +173,9 @@ impl BuiltinStatusLine {
         let text = icon.map_or(text.clone(), |icon| format!("{icon} {text}"));
         let text = if active { bold(&text) } else { text };
         let bar = match &item.kind {
-            ItemKind::Segment(Segment::ContextBar) if !snapshot.context_parts.is_empty() => {
+            ItemKind::Segment(Segment::ContextBar)
+                if !snapshot.context_parts.is_empty() || self.context_bar_style == "line" =>
+            {
                 snapshot.context_percent().map(|percent| BarColors {
                     start,
                     cells: bar_cell_parts(percent, &snapshot.context_parts),
@@ -182,13 +194,20 @@ impl BuiltinStatusLine {
         };
         let fallback = Palette::named("pi-rust").expect("pi-rust theme");
         let palette = self.palette.as_ref().unwrap_or(&fallback);
+        let display_role = match segment {
+            Some(Segment::Logo | Segment::Provider | Segment::RoutedModel) if !self.vivid => {
+                Role::Meta
+            }
+            _ => role,
+        };
         let bg = custom
             .and_then(spec_rgb)
-            .unwrap_or_else(|| palette.rgb(role));
+            .unwrap_or_else(|| palette.fill(display_role, self.vivid));
         let fg = match (custom, &self.palette) {
             (Some(spec), _) => spec_fg(spec).unwrap_or(Fg::Rgb(bg)),
-            (None, Some(_)) => Fg::Rgb(crate::themes::text_color(
-                bg,
+            (None, Some(_)) => Fg::Rgb(palette.text(
+                display_role,
+                self.vivid,
                 crate::colors::light_background(),
                 crate::colors::mode(),
             )),

@@ -93,7 +93,7 @@ pub struct BarColors {
 
 /// The piece text for a piece painted in `base` (`None`: the default color). Bar cells get a
 /// shade of `base` each, and the text after them returns to `base`.
-fn body(piece: &Piece, base: Option<Fg>) -> String {
+fn body(piece: &Piece, base: Option<Fg>, fill: Option<[u8; 3]>) -> String {
     let Some(bar) = &piece.bar else {
         return piece.text.clone();
     };
@@ -105,9 +105,23 @@ fn body(piece: &Piece, base: Option<Fg>) -> String {
     };
     let mut chars = piece.text.chars();
     let mut out: String = chars.by_ref().take(bar.start).collect();
+    let mut on_track = false;
     for part in &bar.cells {
         let Some(glyph) = chars.next() else { break };
-        if let Some(part) = part {
+        if glyph == '─' && !on_track {
+            // Some terminals draw box characters at full intensity even under SGR 2.
+            let background = fill.unwrap_or_else(|| {
+                if crate::colors::light_background() {
+                    [245; 3]
+                } else {
+                    [27; 3]
+                }
+            });
+            out.push_str(&foreground(crate::colors::mix(background, rgb, 40)));
+            on_track = true;
+        } else if let Some(part) = part
+            && bar.parts > 0
+        {
             out.push_str(&foreground(shade(rgb, *part, bar.parts)));
         }
         out.push(glyph);
@@ -127,11 +141,11 @@ pub fn join(chip: Chip, pieces: &[Piece], separator: &str, right: bool) -> Strin
     };
     let colored = |piece: &Piece, wrap: &dyn Fn(String) -> String| {
         let base = piece.ink.unwrap_or(piece.fg);
-        paint(base, &wrap(body(piece, Some(base))))
+        paint(base, &wrap(body(piece, Some(base), None)))
     };
     let block = |piece: &Piece, left: &str, right: &str| {
         let ink = piece.ink.unwrap_or_else(|| Fg::Rgb(ink_for(piece.bg)));
-        let text = body(piece, Some(ink));
+        let text = body(piece, Some(ink), Some(piece.bg));
         let label = format!("{left}{text}{right}");
         match ink {
             Fg::Rgb(rgb) => format!("{}{}{label}", bg(piece.bg), fg(rgb)),
@@ -178,8 +192,8 @@ pub fn join(chip: Chip, pieces: &[Piece], separator: &str, right: bool) -> Strin
                 .iter()
                 .map(|piece| {
                     let text = piece.ink.map_or_else(
-                        || body(piece, None),
-                        |ink| paint(ink, &body(piece, Some(ink))),
+                        || body(piece, None, None),
+                        |ink| paint(ink, &body(piece, Some(ink), None)),
                     );
                     let mark = if chip == Chip::Rail { "▎" } else { "●" };
                     format!("{} {text}", paint(piece.fg, mark))

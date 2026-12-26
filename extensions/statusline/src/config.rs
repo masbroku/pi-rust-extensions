@@ -37,6 +37,8 @@ pub struct StatusLineSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icons: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<String>,
@@ -129,10 +131,11 @@ impl StatusLineConfig {
     }
 }
 
-pub(crate) const PRESET_OVERRIDES: [&str; 8] = [
+pub(crate) const PRESET_OVERRIDES: [&str; 9] = [
     "chip",
     "style",
     "theme",
+    "colorStyle",
     "icons",
     "segments",
     "separator",

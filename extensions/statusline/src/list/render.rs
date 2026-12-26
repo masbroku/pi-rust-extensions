@@ -1,6 +1,5 @@
 use pi_ext_sdk::style::{self, truncate, visible_width};
 
-use super::samples::choice_sample;
 use super::{SettingItem, SettingsList, VISIBLE, value_label};
 use crate::colors::ThemeColor;
 
@@ -91,7 +90,9 @@ impl SettingsList {
                     } else {
                         label.to_string()
                     };
-                    if let Some(sample) = choice_sample(&item.id, value, width) {
+                    if let Some(sample) =
+                        self.choice_sample(&item.id, value, width, index == submenu.cursor)
+                    {
                         let preferred = if item.id == "theme" { 20 } else { 17 };
                         let column =
                             preferred.min(width.saturating_sub(visible_width(&sample) + 2));

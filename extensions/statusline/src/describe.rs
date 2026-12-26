@@ -158,6 +158,15 @@ pub fn schema() -> Schema {
                 .describe("terminal follows the pi theme; the preset's without it."),
         )
         .prop(
+            "colorStyle",
+            resettable(Schema::choice_described(&[
+                ("tonal", "Highlight the model and alerts"),
+                ("vivid", "Use the palette color for every role"),
+            ]))
+            .title("Color style")
+            .default("tonal"),
+        )
+        .prop(
             "icons",
             resettable(Schema::choice(ICONS))
                 .title("Icons")
@@ -179,7 +188,7 @@ pub fn schema() -> Schema {
             "contextBarStyle",
             resettable(Schema::choice(crate::segments::METER_STYLES))
                 .title("Context meter")
-                .default("braille"),
+                .describe("Presets with a meter use line. Other layouts use braille."),
         )
         .prop(
             "rightPadding",

@@ -25,11 +25,52 @@ fn modules_report_their_own_values_and_omit_unavailable_data() {
 }
 
 #[test]
+fn vivid_restores_role_colors_without_changing_explicit_badges() {
+    let theme = Palette::named("catppuccin").unwrap();
+    let draw = |style: &str| {
+        first_line(
+            json!({
+                "chip":"block","theme":"catppuccin","colorStyle":style,
+                "segments":["model","cost",{"segment":"branch","background":"#123","foreground":"#fed"}]
+            }),
+            80,
+        )
+    };
+    let tonal = draw("tonal");
+    let vivid = draw("vivid");
+    let color = pi_ext_statusline::colors::background;
+    assert!(vivid.contains(&color(theme.rgb(Role::Cost))));
+    assert!(!tonal.contains(&color(theme.rgb(Role::Cost))));
+    for row in [tonal, vivid] {
+        assert!(row.contains(&color(theme.rgb(Role::Model))));
+        assert!(row.contains("\x1b[48;2;17;34;51m\x1b[38;2;255;238;221m"));
+    }
+}
+
+#[test]
+fn powerline_keeps_the_directory_on_a_narrow_terminal() {
+    let mut state = snapshot();
+    state.cwd = "/demo/sample".into();
+    state.model.as_mut().unwrap().id = "demo-pro".into();
+    let row = &builtin(json!({"preset":"powerline"})).render(&state, 38)[0];
+    let text = strip(row);
+    for label in ["sample", "demo-pro", "high", "3%"] {
+        assert!(text.contains(label), "{text}");
+    }
+    assert_eq!(visible_width(row), 38);
+    let nerd = first_line(json!({"preset":"powerline","icons":"nerd"}), 120);
+    assert!(nerd.contains('\u{f07b}'));
+    assert!(!nerd.contains('\u{f155}'));
+    assert!(nerd.contains("$0.013"));
+}
+
+#[test]
 fn meter_styles_keep_half_cells_and_context_part_colors() {
     let mut state = snapshot();
     state.context.as_mut().unwrap().percent = Some(45.0);
     state.context_parts = vec![2, 1, 2];
     for (style, meter) in [
+        ("line", "━━━━╾─────"),
         ("braille", "⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀"),
         ("blocks", "████▌░░░░░"),
         ("dots", "••••◦·····"),
@@ -40,6 +81,32 @@ fn meter_styles_keep_half_cells_and_context_part_colors() {
         assert_eq!(strip(row), format!("{meter} 45%"));
         assert_eq!(visible_width(row), 14);
         assert!(row.matches("\x1b[38;").count() >= 5, "{row:?}");
+    }
+}
+
+#[test]
+fn line_meter_dims_only_unused_cells() {
+    let layout = builtin(
+        json!({"preset":"pills","segments":[{"segment":"contextBar","background":"#000","foreground":"#fff"}]}),
+    );
+    let mut state = snapshot();
+    for (percent, track) in [(0.0, 10), (45.0, 5), (100.0, 0)] {
+        state.context.as_mut().unwrap().percent = Some(percent);
+        for parts in [vec![], vec![1, 2, 3]] {
+            state.context_parts = parts;
+            let row = &layout.render(&state, 80)[0];
+            if track == 0 {
+                assert!(!row.contains("\x1b[38;2;102;102;102m"), "{row:?}");
+            } else {
+                assert!(
+                    row.contains(&format!(
+                        "\x1b[38;2;102;102;102m{}\x1b[38;2;255;255;255m {percent:.0}%",
+                        "─".repeat(track)
+                    )),
+                    "{row:?}"
+                );
+            }
+        }
     }
 }
 
@@ -130,6 +197,7 @@ fn new_appearance_choices_preview_cancel_and_save() {
     for (key, choice, value) in [
         ("layout", "right", json!("right")),
         ("theme", "citrus", json!("citrus")),
+        ("colorStyle", "vivid", json!("vivid")),
         ("chip", "underline", json!("underline")),
         ("contextBarStyle", "blocks", json!("blocks")),
         ("rightPadding", "2", json!(2)),

@@ -1,5 +1,6 @@
-//! Status line color themes. Each theme gives one color per role; chip shapes use it as the
-//! background (with dark or light ink picked by contrast) and `plain` uses it as the text color.
+//! Named palettes supply tonal surfaces and per-role colors for badges and plain text.
+
+mod tonal;
 
 /// What a segment shows, which picks its color in a theme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,23 +30,29 @@ use palettes::THEMES;
 
 /// The theme names, for docs and error messages.
 pub fn theme_names() -> impl Iterator<Item = &'static str> {
-    THEMES.iter().map(|(name, _)| *name)
+    THEMES.iter().map(|(name, ..)| *name)
 }
 
 /// A theme's colors; `None` for an unknown name (the `terminal` theme uses pi's theme tokens).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Palette {
     colors: [[u8; 3]; ROLES],
+    base: [u8; 3],
+    raised: [u8; 3],
 }
 
 impl Palette {
     pub fn named(name: &str) -> Option<Self> {
-        let (_, hex) = THEMES.iter().find(|(theme, _)| *theme == name)?;
+        let (_, [base, raised], hex) = THEMES.iter().find(|(theme, ..)| *theme == name)?;
         let mut colors = [[0; 3]; ROLES];
         for (slot, value) in colors.iter_mut().zip(hex) {
             *slot = parse_hex(value)?;
         }
-        Some(Self { colors })
+        Some(Self {
+            colors,
+            base: parse_hex(base)?,
+            raised: parse_hex(raised)?,
+        })
     }
 
     pub fn rgb(&self, role: Role) -> [u8; 3] {
@@ -114,6 +121,38 @@ mod tests {
                 states[0] != states[1] && states[1] != states[2] && states[0] != states[2],
                 "{name}"
             );
+        }
+    }
+
+    #[test]
+    fn tonal_surfaces_keep_the_accent_and_alerts_distinct() {
+        use super::contrast::ink_in;
+        use Role::*;
+        for name in theme_names() {
+            let palette = Palette::named(name).unwrap();
+            for mode in [ColorMode::Truecolor, ColorMode::Ansi256] {
+                let fill = |role| mode.displayed(palette.fill(role, false));
+                for role in [Path, Git, Thinking, ContextOk, Cost, Tokens, Cache] {
+                    let bg = fill(role);
+                    let ink = mode.displayed(ink_in(bg, mode));
+                    assert!(contrast(bg, ink) >= 4.5, "{name} {mode:?} {role:?}");
+                    assert_ne!(bg, fill(Model), "{name} {mode:?} {role:?}");
+                    for light in [true, false] {
+                        let fg = mode.displayed(palette.text(role, false, light, mode));
+                        let surface = if light { [245; 3] } else { [27; 3] };
+                        assert!(contrast(fg, surface) >= 4.5, "{name} {mode:?} {role:?}");
+                    }
+                }
+                for (a, b) in [
+                    (Path, Git),
+                    (ContextOk, Cost),
+                    (ContextOk, ContextWarn),
+                    (ContextOk, ContextHigh),
+                    (Tokens, Cache),
+                ] {
+                    assert_ne!(fill(a), fill(b), "{name} {mode:?}: {a:?} {b:?}");
+                }
+            }
         }
     }
 

@@ -196,6 +196,12 @@ fn sgr(base: u8, rgb: [u8; 3]) -> String {
     }
 }
 
+pub(crate) fn mix(base: [u8; 3], accent: [u8; 3], percent: u16) -> [u8; 3] {
+    std::array::from_fn(|i| {
+        ((u16::from(base[i]) * (100 - percent) + u16::from(accent[i]) * percent) / 100) as u8
+    })
+}
+
 /// A mild variation of `base` for part `index` of `count`: the hue turns 12 degrees and the
 /// lightness moves 3% per part from the middle part, which keeps `base`.
 pub fn shade(base: [u8; 3], index: usize, count: usize) -> [u8; 3] {

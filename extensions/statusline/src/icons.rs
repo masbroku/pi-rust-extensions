@@ -35,11 +35,12 @@ impl Icons {
             (Icons::Nerd, Branch) => Some("\u{e0a0}"),
             (Icons::Nerd, Model | ModelName | ModelWithReasoning) => Some("\u{f06a9}"),
             (Icons::Nerd, Thinking) => Some("\u{f0335}"),
-            (Icons::Nerd, Cost) => Some("\u{f155}"),
+            // Cost already contains its currency; the bar is its own icon.
+            (Icons::Nerd, Cost | ContextBar) => None,
             (
                 Icons::Nerd,
                 Context | ContextRatio | ContextUsed | ContextRemaining | ContextWindow
-                | ContextBar | ContextTokens | ContextHeadroom,
+                | ContextTokens | ContextHeadroom,
             ) => Some("\u{f080}"),
             (Icons::Nerd, Tokens | TokensIn | TokensOut | TokensUsed) => Some("\u{f0e7}"),
             (Icons::Nerd, Usage | UsageReset) => Some("\u{f0e4}"),

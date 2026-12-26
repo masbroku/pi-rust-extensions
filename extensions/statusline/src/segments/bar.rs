@@ -23,7 +23,7 @@ pub fn bar_cell_parts(percent: f64, parts: &[u64]) -> Vec<Option<usize>> {
         .collect()
 }
 
-pub(crate) const STYLES: &[&str] = &["braille", "blocks", "dots", "ascii"];
+pub(crate) const STYLES: &[&str] = &["line", "braille", "blocks", "dots", "ascii"];
 
 pub(crate) fn context_bar(snapshot: &crate::model::StatusSnapshot, style: &str) -> Option<String> {
     snapshot.context_window?;
@@ -36,6 +36,7 @@ pub(crate) fn context_bar(snapshot: &crate::model::StatusSnapshot, style: &str) 
 
 pub(crate) fn meter(percent: f64, style: &str) -> String {
     let (filled, partial, empty) = match style {
+        "line" => ("━", "╾", "─"),
         "blocks" => ("█", "▌", "░"),
         // Full-cell circles touch in common terminal fonts.
         "dots" => ("•", "◦", "·"),
