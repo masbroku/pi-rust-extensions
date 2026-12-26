@@ -1,6 +1,6 @@
 # statusline
 
-Created 2026-10-30. Last updated 2026-12-25.
+Created 2026-10-30. Last updated 2026-12-26.
 
 A footer status line for pi-rust. It replaces the built-in `statusLine` setting and renders with `ui.setFooter` from the ctx snapshot, the footer data (`sessionStats`, `runState`, `gitBranch`), and events. It renders again when the footer width changes.
 
@@ -15,7 +15,37 @@ A footer status line for pi-rust. It replaces the built-in `statusLine` setting 
 - `/statusline`: choose global or project scope, then edit the source, appearance, or layout. Project scope requires a trusted project. Appearance choices save at once; **Modules / order** and **Badge colors** save when you apply them. While the editor is open, pi's footer shows the edited status line and the value under the cursor of an open list. Esc on a list shows the saved value again, and closing the editor shows the saved status line.
 - `/statusline <preset | command | from-claude | from-cursor | from-codex | off>`: switches directly.
 
-Use Home and End to jump to the first and last items, or Page Up and Page Down to move ten items. Type to filter a list of choices. In **Modules / order**, use ← and → to move a module, Delete to remove it, or Enter to move it between rows. Ctrl+S applies the layout. Esc discards the draft.
+Use Home and End to jump to the first and last items, or Page Up and Page Down to move ten items. Type to filter a list of choices. In **Modules / order**, use ← and → to move a module, Delete to remove it, or Enter to move it between rows. Ctrl+S applies the layout or badge list. Esc discards the draft. Ctrl+U clears a search. If saving fails, the draft stays open for another attempt.
+
+## Extension activity
+
+The builtin footer adds a row when an extension reports activity. The row disappears when every summary clears. On narrow terminals it drops chip decoration and shortens state labels: ● running, ◌ queued, ✓ completed, ✗ failed, ■ killed, ◷ timed out.
+
+In **Modules / order**, choose **Add to row** and search for `activity` to place any of these modules:
+
+| Module | Shows |
+| --- | --- |
+| `subagents` | Running and queued agent counts |
+| `backgroundTasks` | Background task counts by state, including failures |
+| `daemon` | Daemon session status or agent counts when the daemon's status line is enabled |
+| `extensions` | Other publishers in ID order |
+
+**Extension activity** (`activityDisplay`) defaults to `auto`: the extra row only includes modules you haven't already placed. Choose `manual` to show just the modules in the layout, or `hidden` to hide all activity. For example:
+
+```json
+{
+  "activityDisplay": "manual",
+  "segments": [["dir", "fill", "modelWithReasoning"], ["subagents", "backgroundTasks", "daemon"]]
+}
+```
+
+Command scripts receive an `activity` object keyed by publisher ID (`subagents`, `background-tasks`, `daemon`, etc.). Imported Codex layouts do not add a row. Update the publishing extensions along with statusline: older versions only write to pi's own UI.
+
+### Publish a summary
+
+Native extensions can call `host.publish_activity("build", Some("build: running")).await` and clear with `host.publish_activity("build", None).await`. This opt-in API is separate from `ui.setStatus`. Only send short public text: the extension bus and command scripts can read it. Do not send paths, prompts, command output, or credentials.
+
+Other publishers can emit `{"sessionId":"demo","id":"build","text":"build: running"}` on `statusline:activity`. Use the current session ID (null if absent), a unique ID of 1–64 ASCII letters, digits, dots, hyphens or underscores, and plain text. Send null for `text` to clear. Reply to `statusline:activity:sync` for your session with the current summary. The SDK handles replay and deduplication. The footer accepts up to 32 publishers and 160 characters per summary.
 
 ## Model and speed
 
@@ -42,7 +72,7 @@ Pi v0.13.8 and earlier do not report Fast Mode to extensions. On these hosts the
 
 ## Config
 
-`~/.pi/agent/ext/statusline.json` (global) and `<cwd>/.pi/ext/statusline.json` (project, wins per key). The keys are: `type`, `preset`, `chip` (`style`), `theme`, `icons`, `layout`, `fastModeDisplay`, `segments`, `separator`, `colors`, `padding`, `command`, `refreshInterval`. In a git worktree without this file, the main checkout's copy applies.
+`~/.pi/agent/ext/statusline.json` (global) and `<cwd>/.pi/ext/statusline.json` (project, wins per key). The keys are: `type`, `preset`, `chip` (`style`), `theme`, `icons`, `layout`, `fastModeDisplay`, `activityDisplay`, `segments`, `separator`, `colors`, `padding`, `command`, `refreshInterval`. In a git worktree without this file, the main checkout's copy applies.
 
 The project editor previews inherited values. Choosing a project preset resets inherited layout and style overrides for that project.
 
