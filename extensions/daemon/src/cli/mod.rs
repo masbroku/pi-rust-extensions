@@ -18,7 +18,8 @@ use std::collections::{BTreeMap, VecDeque};
 use std::process::ExitCode;
 
 pub use program::{
-    agents_hint, daemon_hint, host_runs_commands, pi_file, pi_program, service_pi, started_by_pi,
+    agents_hint, daemon_hint, host_runs_commands, pi_file, pi_pid, pi_program, service_pi,
+    started_by_pi,
 };
 
 use crate::paths::Paths;

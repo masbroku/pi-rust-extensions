@@ -78,9 +78,21 @@ pub fn fill_random(out: &mut [u8]) -> io::Result<()> {
     }
 }
 
-/// The id of the process that started this one, from a process snapshot.
+/// The id of the process that started this one.
 pub fn parent_pid() -> u32 {
-    let me = std::process::id();
+    parent_of(std::process::id())
+}
+
+/// The parent and the executable of a process. `None` when it is gone or hides them.
+pub fn process(pid: u32) -> Option<super::Process> {
+    Some(super::Process {
+        parent: parent_of(pid),
+        exe: process_path(pid)?,
+    })
+}
+
+/// The id of the process that started `pid`, from a process snapshot; 0 when it is not in there.
+fn parent_of(pid: u32) -> u32 {
     // SAFETY: a snapshot of all processes; the handle is closed below.
     let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
     if snapshot == INVALID_HANDLE_VALUE {
@@ -93,7 +105,7 @@ pub fn parent_pid() -> u32 {
     // SAFETY: `snapshot` is valid and `entry` is initialized with its size.
     let mut more = unsafe { Process32FirstW(snapshot, &mut entry) } != 0;
     while more {
-        if entry.th32ProcessID == me {
+        if entry.th32ProcessID == pid {
             parent = entry.th32ParentProcessID;
             break;
         }
@@ -123,8 +135,7 @@ pub fn memory_bytes() -> Option<u64> {
     None
 }
 
-/// The executable of a process, as for finding the pi that started this extension.
-pub fn process_path(pid: u32) -> Option<std::path::PathBuf> {
+fn process_path(pid: u32) -> Option<std::path::PathBuf> {
     // SAFETY: query-only access; the handle is closed below.
     let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
     if handle.is_null() {

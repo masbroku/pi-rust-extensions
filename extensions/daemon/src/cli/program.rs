@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use crate::config::Config;
+use crate::sys::{self, Process};
 
 /// Set by pi for the programs of its extension commands.
 const PI_CLI_PROGRAM: &str = "PI_CLI_PROGRAM";
@@ -44,14 +45,42 @@ pub fn daemon_hint(command: &str) -> String {
     format!("{program} daemon {command}").trim_end().to_owned()
 }
 
-/// The pi that started this program: from its environment, else the parent process. The parent of
-/// an extension is pi under any file name.
+/// The process that started this one, or the one that started its Node.
+fn pi_process() -> Option<&'static (u32, Process)> {
+    static PI: OnceLock<Option<(u32, Process)>> = OnceLock::new();
+    PI.get_or_init(|| past_node(sys::parent_pid(), sys::process))
+        .as_ref()
+}
+
+/// The first process from `pid` up that is not Node. pi with JavaScript extensions can run all
+/// extensions in a Node process, which is then the parent of this one.
+fn past_node(mut pid: u32, process: impl Fn(u32) -> Option<Process>) -> Option<(u32, Process)> {
+    // A Node from a version manager can have a second one as its launcher.
+    const MAX_NODES: usize = 3;
+    for _ in 0..=MAX_NODES {
+        let found = process(pid)?;
+        let name = found.exe.file_stem()?.to_str()?.to_ascii_lowercase();
+        if name != "node" && name != "nodejs" {
+            return Some((pid, found));
+        }
+        pid = found.parent;
+    }
+    None
+}
+
+/// The process id of the pi that runs this extension.
+pub fn pi_pid() -> u32 {
+    pi_process().map_or_else(sys::parent_pid, |(pid, _)| *pid)
+}
+
+/// The pi that started this program: from its environment, else from its process. The pi of an
+/// extension can have any file name.
 pub fn pi_file() -> Option<PathBuf> {
     from_env(PI_CLI_PROGRAM).or_else(|| {
-        let exe = parent_exe()?;
+        let (_, Process { exe, .. }) = pi_process()?;
         let name = exe.file_stem()?.to_str()?.to_ascii_lowercase();
         let is_pi = name == "pi" || HOST_RUNS_COMMANDS.get().is_some();
-        (is_pi && exe.is_file()).then_some(exe)
+        (is_pi && exe.is_absolute() && exe.is_file()).then(|| exe.clone())
     })
 }
 
@@ -78,24 +107,36 @@ pub fn pi_program(config: &Config) -> Option<String> {
     Some(pi.to_string_lossy().into_owned())
 }
 
-#[cfg(unix)]
-fn parent_exe() -> Option<PathBuf> {
-    let pid = crate::sys::parent_pid();
-    if let Ok(path) = std::fs::read_link(format!("/proc/{pid}/exe")) {
-        return Some(path);
-    }
-    if std::path::Path::new("/proc/self/exe").exists() {
-        return None;
-    }
-    let output = std::process::Command::new("ps")
-        .args(["-o", "comm=", "-p", &pid.to_string()])
-        .output()
-        .ok()?;
-    let path = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
-    path.is_absolute().then_some(path)
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-#[cfg(windows)]
-fn parent_exe() -> Option<PathBuf> {
-    crate::sys::windows::process_path(crate::sys::parent_pid())
+    /// The pid that [`past_node`] finds from process 1, each started by the next one.
+    fn found(exes: &[&str]) -> Option<u32> {
+        let process = |pid: u32| {
+            Some(Process {
+                parent: pid + 1,
+                exe: PathBuf::from(exes.get(pid as usize - 1)?),
+            })
+        };
+        past_node(1, process).map(|(pid, _)| pid)
+    }
+
+    #[test]
+    fn pi_is_the_first_process_above_node() {
+        assert_eq!(found(&["/bin/pi", "/bin/zsh"]), Some(1));
+        assert_eq!(found(&["/nvm/bin/node", "/bin/pi", "/bin/zsh"]), Some(2));
+        assert_eq!(found(&["/bin/node", "/shims/node", "/opt/pi-dev"]), Some(3));
+        assert_eq!(found(&["/usr/bin/node"]), None);
+    }
+
+    #[test]
+    fn this_process_and_its_parent_are_found() {
+        let me = sys::process(std::process::id()).unwrap();
+        assert_eq!(me.parent, sys::parent_pid());
+        assert_eq!(
+            me.exe.file_name(),
+            std::env::current_exe().unwrap().file_name()
+        );
+    }
 }

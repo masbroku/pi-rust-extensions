@@ -6,14 +6,18 @@
 
 mod common;
 
-use common::{Daemon, binary};
+use common::{Daemon, Pipe, binary};
 use pi_ext_e2e::{MockProvider, Turn, pi_bin_or_skip};
 use serde_json::{Value, json};
 
 /// A daemon whose pi uses the mock model and loads this extension from a package.
 fn daemon_with_pi(provider: &MockProvider) -> Option<Daemon> {
     let pi = pi_bin_or_skip()?;
-    let daemon = Daemon::new(json!({"piBin": pi}));
+    Some(daemon_with(provider, json!({"piBin": pi})))
+}
+
+fn daemon_with(provider: &MockProvider, settings: Value) -> Daemon {
+    let daemon = Daemon::new(settings);
     let pkg = daemon.path("pkg");
     std::fs::create_dir_all(&pkg).unwrap();
     let native = json!({"command": binary(), "args": ["daemon"], "env": {}});
@@ -28,7 +32,7 @@ fn daemon_with_pi(provider: &MockProvider) -> Option<Daemon> {
     let settings =
         json!({"defaultProvider": "mock", "defaultModel": "mock-model", "packages": [pkg]});
     std::fs::write(daemon.agent.join("settings.json"), settings.to_string()).unwrap();
-    Some(daemon)
+    daemon
 }
 
 fn bridged(session: &Value) -> bool {
@@ -117,4 +121,22 @@ fn the_proxy_serves_rpc_from_a_pi_in_the_daemon() {
     daemon.wait_for(&name, "stopped after the client left", |s| {
         s["state"] == "stopped"
     });
+}
+
+#[test]
+fn an_agent_runs_the_pi_that_started_it_not_the_node_of_its_extensions() {
+    let provider = MockProvider::start(vec![Turn::text("all done")]).unwrap();
+    let Some(pi) = pi_bin_or_skip() else {
+        return;
+    };
+    let daemon = daemon_with(&provider, json!({"piBin": null}));
+    let mut command = daemon.program(&pi, &["--mode", "rpc"]);
+    command.env("PI_EXTENSION_RUNTIME", "node");
+    let mut pipe = Pipe::spawn(command);
+    pipe.send(r#"{"id":"1","type":"prompt","message":"/background check the build"}"#);
+    let session = daemon.wait_for("check-build", "the run ended", |s| {
+        s["status"]["lastText"] == "all done" || s["state"] == "failed"
+    });
+    assert_eq!(session["program"], json!(pi), "{session:#}");
+    assert_eq!(session["bridge"], true, "{session:#}");
 }

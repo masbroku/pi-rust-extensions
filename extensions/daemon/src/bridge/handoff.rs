@@ -7,7 +7,7 @@ use pi_ext_sdk::Host;
 use serde_json::json;
 
 use super::Bridge;
-use crate::cli::{agents_hint, pi_file, pi_program, session_env, started_by_pi};
+use crate::cli::{agents_hint, pi_file, pi_pid, pi_program, session_env, started_by_pi};
 use crate::client::Client;
 use crate::config::Config;
 use crate::proto::{CreateRequest, SessionInfo, methods as m};
@@ -176,7 +176,7 @@ async fn create(
     if let Some((file, name)) = saved {
         request.name = Some(name);
         request.args = vec!["--session".into(), file];
-        request.wait_pid = Some(crate::sys::parent_pid());
+        request.wait_pid = Some(pi_pid());
     }
     let client = Client::connect_or_start(&paths, "background")
         .await

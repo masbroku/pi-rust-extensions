@@ -8,6 +8,28 @@ pub fn parent_pid() -> u32 {
     std::os::unix::process::parent_id()
 }
 
+/// The parent and the executable of a process. `None` when it is gone or hides them.
+pub fn process(pid: u32) -> Option<super::Process> {
+    if std::path::Path::new("/proc/self/exe").exists() {
+        let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+        let parent = status.lines().find_map(|l| l.strip_prefix("PPid:"))?;
+        return Some(super::Process {
+            parent: parent.trim().parse().ok()?,
+            exe: std::fs::read_link(format!("/proc/{pid}/exe")).ok()?,
+        });
+    }
+    let output = std::process::Command::new("ps")
+        .args(["-o", "ppid=,comm=", "-p", &pid.to_string()])
+        .output()
+        .ok()?;
+    let line = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    let (parent, exe) = line.split_once(' ')?;
+    Some(super::Process {
+        parent: parent.parse().ok()?,
+        exe: exe.trim_start().into(),
+    })
+}
+
 /// Whether a process with this id exists (it may belong to another user).
 pub fn process_alive(pid: u32) -> bool {
     let Some(pid) = rustix::process::Pid::from_raw(pid as i32) else {
