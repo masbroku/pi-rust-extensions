@@ -100,6 +100,28 @@ fn explicit_on_activates_inactive_tools_alongside_deferred_search() {
 }
 
 #[test]
+fn excluded_search_leaves_no_prompt_index() {
+    if pi_bin_or_skip().is_none() {
+        return;
+    }
+    let output = Run::new(cargo_bin("pi-rust-ext", "pi-rust-ext"))
+        .args(["deferred"])
+        .settings(json!({ "deferred": { "tools": { "bash": "names" } } }))
+        .pi_args(["--exclude-tools", "deferred_search"])
+        .turns([Turn::text("done")])
+        .run()
+        .unwrap();
+    let tools = output.tool_names(0);
+    assert!(
+        !tools
+            .iter()
+            .any(|name| name == "bash" || name == "deferred_search"),
+        "{tools:?}"
+    );
+    assert!(!output.system_prompt(0).contains("<deferred>"));
+}
+
+#[test]
 fn deferred_tool_loads_on_the_next_call_and_skills_list_by_name() {
     if pi_bin_or_skip().is_none() {
         return;

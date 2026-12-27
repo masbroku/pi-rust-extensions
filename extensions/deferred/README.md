@@ -120,7 +120,7 @@ For hosts such as Paseo, the extension writes `<agentDir>/ext/deferred/sessions/
 
 ## Interaction with pi's loadout
 
-The extension omits the prompt index when an ACP agent's `selectedTools` list excludes `deferred_search`.
+The prompt index requires `deferred_search`. For ACP, the tool must appear in `selectedTools`. On other APIs, the extension can also show the index if it activates the tool during `before_agent_start`. Excluding `deferred_search` with `--exclude-tools` hides the index.
 
 - At each `before_agent_start`, the extension takes `names`, `deferred`, and `off` tools out of the active loadout.
   - When a tool that the extension took out is active again, the extension counts it as loaded. That can happen through pi's built-in `tool_search` or another extension, and the extension does not remove the tool again.
