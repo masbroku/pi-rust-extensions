@@ -4,7 +4,7 @@ Created 2026-12-24. Last updated 2026-12-26.
 
 ## Agent sessions
 
-[pi-agent-bench](https://github.com/yannelli/pi-agent-bench) is the standard benchmark for these extensions. It runs real Pi RPC sessions against a loopback provider that replays fixed OpenAI and Anthropic streams. It compares builds in nested tiers: no extensions, the 5 most common features, 10, 15 and all 33. Its methodology and research are in that repository.
+[pi-agent-bench](https://github.com/yannelli/pi-agent-bench) is the standard benchmark for these extensions. It runs real Pi RPC sessions against a loopback provider that replays fixed OpenAI and Anthropic streams. It compares builds in nested tiers: no extensions, the 5 most common features, 10, 15 and all 34. Its methodology and research are in that repository.
 
 Compare a change with its base on Linux:
 

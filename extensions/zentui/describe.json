@@ -1,0 +1,186 @@
+{
+  "usages": [
+    [
+      "zentui",
+      {
+        "subcommands": [
+          {
+            "name": "appearance",
+            "description": "Appearance",
+            "panel": true
+          },
+          {
+            "name": "editor",
+            "description": "Editor",
+            "args": [
+              {
+                "name": "action",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "enable"
+                  },
+                  {
+                    "value": "disable"
+                  },
+                  {
+                    "value": "toggle"
+                  }
+                ]
+              }
+            ],
+            "panel": true,
+            "changes": true
+          },
+          {
+            "name": "user-messages",
+            "description": "User messages",
+            "args": [
+              {
+                "name": "action",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "enable"
+                  },
+                  {
+                    "value": "disable"
+                  },
+                  {
+                    "value": "toggle"
+                  }
+                ]
+              }
+            ],
+            "panel": true,
+            "changes": true
+          },
+          {
+            "name": "thinking",
+            "description": "Thinking",
+            "panel": true
+          },
+          {
+            "name": "working-line",
+            "description": "Working line",
+            "panel": true
+          },
+          {
+            "name": "tool-display",
+            "description": "Tool display",
+            "panel": true
+          },
+          {
+            "name": "footer",
+            "description": "Footer",
+            "args": [
+              {
+                "name": "action",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "enable"
+                  },
+                  {
+                    "value": "disable"
+                  },
+                  {
+                    "value": "toggle"
+                  }
+                ]
+              }
+            ],
+            "panel": true,
+            "changes": true
+          },
+          {
+            "name": "segments",
+            "description": "Footer segments",
+            "panel": true
+          },
+          {
+            "name": "git",
+            "description": "Git",
+            "panel": true
+          },
+          {
+            "name": "extensions",
+            "description": "Extension statuses",
+            "panel": true
+          },
+          {
+            "name": "viewport-indicators",
+            "description": "Editor viewport indicators",
+            "args": [
+              {
+                "name": "action",
+                "type": "string",
+                "required": true,
+                "choices": [
+                  {
+                    "value": "enable"
+                  },
+                  {
+                    "value": "disable"
+                  },
+                  {
+                    "value": "toggle"
+                  }
+                ]
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "preset",
+            "description": "Apply a preset",
+            "args": [
+              {
+                "name": "name",
+                "type": "string",
+                "required": true,
+                "choices": [
+                  {
+                    "value": "opencode"
+                  },
+                  {
+                    "value": "opencode-copy-friendly"
+                  },
+                  {
+                    "value": "rail"
+                  },
+                  {
+                    "value": "minimalist"
+                  }
+                ]
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "format",
+            "description": "Set the wide footer template or clear it",
+            "args": [
+              {
+                "name": "template",
+                "type": "text",
+                "required": true
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "migrate",
+            "description": "Save all component settings",
+            "changes": true
+          }
+        ],
+        "panel": true
+      }
+    ]
+  ],
+  "settings": []
+}

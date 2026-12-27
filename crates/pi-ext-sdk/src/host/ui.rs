@@ -30,6 +30,10 @@ pub enum PromptLayout {
     Frame,
     Caret,
     Harbor,
+    Rail,
+    #[serde(rename = "spaced-rail")]
+    SpacedRail,
+    Spaced,
 }
 
 /// How chat messages and the editor look (`ui.setChatStyle`, feature `ui.chatStyle`).
@@ -39,6 +43,9 @@ pub struct ChatStyle {
     /// Before the first line of each user message; the other lines get the same indent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user_prefix: Option<String>,
+    /// `framed`, `framed-copy-friendly`, `compact`, or `labeled`; older hosts use the prefix alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_message_style: Option<String>,
     /// Before the first line of the text of each assistant message.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assistant_prefix: Option<String>,
@@ -51,6 +58,9 @@ pub struct ChatStyle {
     pub editor_border_color: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prompt_layout: Option<PromptLayout>,
+    /// A single line inside a spaced prompt (`ui.promptRail`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prompt_metadata: Option<String>,
 }
 
 /// `ui.*` requests. Dialogs fail with `Error::is_no_ui` when pi has no UI.
@@ -258,6 +268,9 @@ mod input_tests {
             (PromptLayout::Frame, "frame"),
             (PromptLayout::Caret, "caret"),
             (PromptLayout::Harbor, "harbor"),
+            (PromptLayout::Rail, "rail"),
+            (PromptLayout::SpacedRail, "spaced-rail"),
+            (PromptLayout::Spaced, "spaced"),
         ] {
             let style = ChatStyle {
                 editor_border_color: Some("borderMuted".into()),

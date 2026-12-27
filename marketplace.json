@@ -515,6 +515,20 @@
       ]
     },
     {
+      "name": "zentui",
+      "binary": "pi-rust-ext-extra",
+      "displayName": "ZenTUI",
+      "description": "Configure the footer, editor, working line, and tool display with /zentui.",
+      "version": "0.5.44",
+      "args": [
+        "zentui"
+      ],
+      "tags": [
+        "terminal",
+        "tui"
+      ]
+    },
+    {
       "name": "compactor",
       "binary": "pi-rust-ext-extra",
       "displayName": "Compactor",
