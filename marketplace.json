@@ -361,6 +361,21 @@
       ]
     },
     {
+      "name": "rtk",
+      "binary": "pi-rust-ext-extra",
+      "displayName": "RTK",
+      "description": "Rewrite or suggest bash commands with RTK, compact noisy results, and check session savings with /rtk.",
+      "version": "0.5.44",
+      "args": [
+        "rtk"
+      ],
+      "tags": [
+        "shell",
+        "context",
+        "tool"
+      ]
+    },
+    {
       "name": "ssh",
       "displayName": "SSH",
       "description": "Reusable SSH profiles, shared connections, remote tools, and remote bash mode.",
