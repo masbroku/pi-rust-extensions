@@ -29,6 +29,15 @@ pub enum Style {
     Ascii,
 }
 
+/// Signs in place of the labels of a style.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Icons {
+    None,
+    Unicode,
+    Nerd,
+    Emoji,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placement {
     /// `ui.notify`: a line in the chat, or a notice of the client.
@@ -89,6 +98,12 @@ pub const STYLES: Choices<Style, 5> = [
         "42.5 tokens/s, first token after 1.2s",
     ),
     (Style::Ascii, "ascii", "TPS 42.5 tok/s | TTFT 1.2s"),
+];
+pub const ICONS: Choices<Icons, 4> = [
+    (Icons::None, "none", "The labels of the style"),
+    (Icons::Unicode, "unicode", "↯ 42.5 tok/s · ⇥ 1.2s"),
+    (Icons::Nerd, "nerd", "Needs a Nerd Font"),
+    (Icons::Emoji, "emoji", "⚡ 42.5 tok/s · 🎬 1.2s"),
 ];
 pub const PLACEMENTS: Choices<Placement, 3> = [
     (Placement::Chat, "chat", "A notification in the chat"),
@@ -158,6 +173,7 @@ pub struct View {
     /// With [`Show::Turns`]: a banner after this many turns.
     pub every: u32,
     pub style: Style,
+    pub icons: Icons,
     pub fields: Vec<Field>,
     pub placement: Placement,
     pub done: bool,
@@ -173,6 +189,7 @@ impl Default for View {
             show: Show::Turns,
             every: 1,
             style: Style::Line,
+            icons: Icons::None,
             fields: DEFAULT_FIELDS.to_vec(),
             placement: Placement::Chat,
             done: true,
@@ -200,6 +217,7 @@ impl View {
             &mut self.style,
             get("style").and_then(|v| parse(&STYLES, v)),
         );
+        set(&mut self.icons, get("icons").and_then(|v| parse(&ICONS, v)));
         let fields = get("fields").and_then(Value::as_array).map(|names| {
             let mut fields: Vec<Field> = Vec::new();
             for field in names.iter().filter_map(|name| parse(&FIELDS, name)) {
@@ -247,9 +265,11 @@ impl Config {
 pub fn from_map(map: &Map<String, Value>) -> Config {
     let mut tui = View::default();
     tui.read(map);
-    // A client keeps each notice in its transcript, so one per run is enough by default.
+    // A client keeps each notice in its transcript, so one per run is enough by default. It also
+    // has its own fonts, so the icons of the terminal may not show there.
     let mut remote = View {
         show: Show::Idle,
+        icons: Icons::None,
         restore: false,
         ..tui.clone()
     };
@@ -344,13 +364,14 @@ mod tests {
     fn remote_clients_inherit_the_look_but_not_the_frequency() {
         let config = config(json!({
             "show": "turns", "every": 5, "style": "compact", "fields": ["rate", "tps", "rate", "x"],
-            "placement": "popup", "timestamps": true, "clock": "12h"
+            "placement": "popup", "timestamps": true, "clock": "12h", "icons": "nerd"
         }));
         assert_eq!((config.tui.show, config.tui.every), (Show::Turns, 5));
         assert_eq!(config.tui.fields, [Field::Rate, Field::Tps]);
         assert_eq!(config.tui.placement, Placement::Popup);
         let remote = &config.remote;
         assert_eq!((remote.show, remote.restore), (Show::Idle, false));
+        assert_eq!((config.tui.icons, remote.icons), (Icons::Nerd, Icons::None));
         assert_eq!((remote.style, remote.clock), (Style::Compact, Clock::H12));
         assert_eq!(remote.placement, Placement::Chat, "popups need the TUI");
         assert!(remote.timestamps);
@@ -359,7 +380,7 @@ mod tests {
     #[test]
     fn remote_keys_win_in_remote_clients() {
         let config = config(json!({
-            "style": "color", "remote": { "show": "turns", "every": 3, "style": "ascii", "done": false }
+            "style": "color", "remote": { "show": "turns", "every": 3, "style": "ascii", "icons": "emoji", "done": false }
         }));
         assert_eq!(config.tui.style, Style::Color);
         assert_eq!(
@@ -371,7 +392,8 @@ mod tests {
             (remote.show, remote.every, remote.done),
             (Show::Turns, 3, false)
         );
-        assert_eq!(remote.style, Style::Ascii);
+        assert_eq!((remote.style, remote.icons), (Style::Ascii, Icons::Emoji));
+        assert_eq!(config.tui.icons, Icons::None);
     }
 
     #[test]

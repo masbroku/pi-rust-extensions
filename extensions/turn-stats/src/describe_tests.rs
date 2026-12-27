@@ -41,6 +41,7 @@ fn values_the_parser_ignores_are_invalid() {
         json!({ "show": "always" }),
         json!({ "every": 0 }),
         json!({ "style": 3 }),
+        json!({ "icons": "nerdfont" }),
         json!({ "fields": [] }),
         json!({ "fields": ["speed"] }),
         json!({ "placement": "top" }),

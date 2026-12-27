@@ -1,5 +1,5 @@
 use super::*;
-use crate::config::{Clock, FIELDS, View};
+use crate::config::{Clock, FIELDS, ICONS, View};
 use crate::meter::Speed;
 use crate::stats::{Cost, Tokens};
 
@@ -107,6 +107,60 @@ fn each_style_shows_the_same_numbers() {
 }
 
 #[test]
+fn icons_replace_the_labels() {
+    let mut stats = stats();
+    stats.tokens.cache_read = 12_300;
+    let text = |style: Style, icons: Icons| {
+        let view = View {
+            icons,
+            ..view(style)
+        };
+        plain(&stats, &view)
+    };
+    let unicode =
+        "↯ 42.5 tok/s · ⇥ 1.2s · ◷ 29.7s · ↑ 567 · ↓ 1.2K · ≡ r 12.3K · ‖ 4.3s×1 · $3.60/M";
+    assert_eq!(text(Style::Line, Icons::Unicode), unicode);
+    assert_eq!(text(Style::Color, Icons::Unicode), unicode);
+    assert_eq!(
+        text(Style::Line, Icons::Nerd),
+        "\u{f04c5} 42.5 tok/s · \u{f051f} 1.2s · \u{f017} 29.7s · \u{f062} 567 · \u{f063} 1.2K · \u{f1c0} r 12.3K · \u{f04c} 4.3s×1 · $3.60/M"
+    );
+    assert_eq!(
+        text(Style::Compact, Icons::Emoji),
+        "⚡ 42.5 t/s  🎬 1.2s  🕐 29.7s  📥 567  📤 1.2K  💾 R12.3K  💤 4.3s×1  💰 $3.60/M"
+    );
+    assert_eq!(
+        text(Style::Words, Icons::Unicode),
+        "↯ 42.5 tokens/s, ⇥ first token after 1.2s, ◷ total 29.7s, ↑ 567 in, ↓ 1.2K out, ≡ cache 12.3K read, ‖ stalled 4.3s (1×), $3.60 per million tokens"
+    );
+
+    let view = View {
+        icons: Icons::Unicode,
+        ..view(Style::Line)
+    };
+    let time = clock::time(0, Clock::H24);
+    assert_eq!(done_notice(&view, 0), format!("✓ done {time}"));
+}
+
+/// Terminals disagree about emoji that are text by default, and the SDK does not know every wide
+/// one, so other extensions would misplace the text after it.
+#[test]
+fn icons_have_a_known_width() {
+    let fields = FIELDS.map(|(field, _, _)| field);
+    for (set, name, _) in ICONS {
+        let width = if set == Icons::Emoji { 2 } else { 1 };
+        let icons = fields.map(|field| icon(set, field));
+        for icon in icons.into_iter().chain([pick(set, DONE)]) {
+            assert!(icon.chars().count() <= 1, "{name} {icon}");
+            assert!(
+                icon.is_empty() || pi_ext_sdk::style::visible_width(icon) == width,
+                "{name} {icon}"
+            );
+        }
+    }
+}
+
+#[test]
 fn ascii_stays_ascii() {
     let mut stats = stats();
     stats.speed = None;
@@ -115,6 +169,7 @@ fn ascii_stays_ascii() {
     let mut view = view(Style::Ascii);
     view.fields = FIELDS.map(|(field, _, _)| field).to_vec();
     view.timestamps = true;
+    view.icons = Icons::Emoji;
     let done = Extras { done: true, at: 0 };
     let text = banner(&stats, &view, done, None);
     assert!(text.is_ascii(), "{text}");

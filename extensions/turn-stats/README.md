@@ -47,6 +47,7 @@ A field without a value is left out, for example `cache` without cache use, or `
 | `show` | `"turns"` | `"turns"`, `"idle"` (once per run, when the agent is done), or `"off"`. Stats are recorded in every case. |
 | `every` | `1` | With `"turns"`: one banner for this many turns, with their sum |
 | `style` | `"line"` | See below |
+| `icons` | `"none"` | `"none"`, `"unicode"`, `"nerd"`, or `"emoji"`, see below |
 | `fields` | `["tps", "ttft", "time", "in", "out", "cache", "stall", "rate"]` | The fields and their order |
 | `placement` | `"chat"` | `"chat"` (a notification), `"popup"` (a line above the editor that goes away, TUI only), or `"status"` (the status line) |
 | `popupSeconds` | `8` | How long a popup stays |
@@ -58,7 +59,7 @@ A field without a value is left out, for example `cache` without cache use, or `
 | `measure` | `"models"` | What is timed chunk by chunk: `"models"`, `"all"` (also ACP agents), or `"off"` (no speed, first token, or stalls). See [What it costs](#what-it-costs). |
 | `remote` | `{}` | The keys from `show` to `restore`, except `popupSeconds`, for RPC and ACP clients |
 
-A client such as Paseo or Zed keeps every notification in its timeline. So `remote.show` is `"idle"` and `remote.restore` is `false` unless you set them. The other `remote` keys start from the values above. pi does not tell an extension whether the client uses RPC or ACP, so both share these keys. ACP clients show `"chat"` as a message and ignore `"status"`.
+A client such as Paseo or Zed keeps every notification in its timeline. So `remote.show` is `"idle"` and `remote.restore` is `false` unless you set them. `remote.icons` is `"none"` unless you set it, because a client may not have the fonts of your terminal. The other `remote` keys start from the values above. pi does not tell an extension whether the client uses RPC or ACP, so both share these keys. ACP clients show `"chat"` as a message and ignore `"status"`.
 
 ```json
 {
@@ -75,6 +76,14 @@ A client such as Paseo or Zed keeps every notification in its timeline. So `remo
 | `compact` | `42.5 t/s  ⇥1.2s  29.7s  ↑567  ↓1.2K  $3.60/M` |
 | `words` | `42.5 tokens/s, first token after 1.2s, total 29.7s, 567 in, 1.2K out, $3.60 per million tokens` |
 | `ascii` | `TPS 42.5 tok/s \| TTFT 1.2s \| 29.7s \| in 567 \| out 1.2K \| $3.60/M` |
+
+`icons` puts icons in place of the labels, in every style except `ascii`. `words` keeps its words after the icon. With `none`, `compact` still has its own signs.
+
+| Icons | Example with `line` |
+| --- | --- |
+| `unicode` | `↯ 42.5 tok/s · ⇥ 1.2s · ◷ 29.7s · ↑ 567 · ↓ 1.2K · ≡ r 12.3K · ‖ 4.3s×1 · $3.60/M · ✓ done 15:42` |
+| `emoji` | `⚡ 42.5 tok/s · 🎬 1.2s · 🕐 29.7s · 📥 567 · 📤 1.2K · 💾 r 12.3K · 💤 4.3s×1 · 💰 $3.60/M · 🏁 done 15:42` |
+| `nerd` | The same with the icons of a [Nerd Font](https://www.nerdfonts.com), which your terminal must use. The menu shows a preview. |
 
 ## How the numbers are made
 

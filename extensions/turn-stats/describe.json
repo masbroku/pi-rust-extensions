@@ -93,6 +93,24 @@
             "description": "How a banner looks.",
             "default": "line"
           },
+          "icons": {
+            "type": "string",
+            "enum": [
+              "none",
+              "unicode",
+              "nerd",
+              "emoji"
+            ],
+            "x-enumDescriptions": [
+              "The labels of the style",
+              "↯ 42.5 tok/s · ⇥ 1.2s",
+              "Needs a Nerd Font",
+              "⚡ 42.5 tok/s · 🎬 1.2s"
+            ],
+            "title": "Icons",
+            "description": "Icons in place of the labels. The ascii style shows none.",
+            "default": "none"
+          },
           "fields": {
             "type": "array",
             "items": {
@@ -263,6 +281,24 @@
                 "description": "How a banner looks.",
                 "default": "line"
               },
+              "icons": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "unicode",
+                  "nerd",
+                  "emoji"
+                ],
+                "x-enumDescriptions": [
+                  "The labels of the style",
+                  "↯ 42.5 tok/s · ⇥ 1.2s",
+                  "Needs a Nerd Font",
+                  "⚡ 42.5 tok/s · 🎬 1.2s"
+                ],
+                "title": "Icons",
+                "description": "Icons in place of the labels. The ascii style shows none.",
+                "default": "none"
+              },
               "fields": {
                 "type": "array",
                 "items": {
@@ -357,7 +393,7 @@
               }
             },
             "title": "RPC and ACP clients",
-            "description": "Keys that differ in clients such as Paseo and Zed. Without a key, the value above applies, except for show and restore."
+            "description": "Keys that differ in clients such as Paseo and Zed. Without a key, the value above applies, except for show, icons, and restore."
           }
         }
       }

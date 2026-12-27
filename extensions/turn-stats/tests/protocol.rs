@@ -587,6 +587,8 @@ async fn the_menu_writes_the_settings_of_its_client() {
         "every 5 turns",
         "Style:",
         "compact:",
+        "Icons:",
+        "unicode: ↯ 42.5 t/s",
         "Numbers:",
         "Model id",
         "Close",
@@ -601,7 +603,7 @@ async fn the_menu_writes_the_settings_of_its_client() {
     ];
     assert_eq!(
         saved(&pi),
-        json!({ "show": "turns", "every": 5, "style": "compact", "fields": fields })
+        json!({ "show": "turns", "every": 5, "style": "compact", "icons": "unicode", "fields": fields })
     );
 
     let mut pi = Pi::start("menu-remote", "rpc", json!({ "style": "words" }), vec![]).await;

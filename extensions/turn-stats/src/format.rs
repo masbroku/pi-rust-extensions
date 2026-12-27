@@ -3,7 +3,7 @@
 use pi_ext_sdk::Theme;
 
 use crate::clock;
-use crate::config::{Field, Style, View};
+use crate::config::{Field, Icons, Style, View};
 use crate::stats::{Source, Stats};
 
 /// `567`, `1.2K`, `2K`, `15.3K`, `1.5M`, `1.2B`.
@@ -49,8 +49,48 @@ fn usd(amount: f64) -> String {
     }
 }
 
-/// A label and a value, joined by the style.
+/// The icon of a field, or an empty string when the set has none.
+fn icon(icons: Icons, field: Field) -> &'static str {
+    pick(
+        icons,
+        match field {
+            Field::Tps => ["↯", "\u{f04c5}", "⚡"],
+            Field::Ttft => ["⇥", "\u{f051f}", "🎬"],
+            Field::Time => ["◷", "\u{f017}", "🕐"],
+            Field::In => ["↑", "\u{f062}", "📥"],
+            Field::Out => ["↓", "\u{f063}", "📤"],
+            Field::Cache => ["≡", "\u{f1c0}", "💾"],
+            Field::Stall => ["‖", "\u{f04c}", "💤"],
+            // The value already has its currency sign.
+            Field::Rate | Field::Cost => ["", "", "💰"],
+            Field::Model => ["", "\u{f06a9}", "🤖"],
+        },
+    )
+}
+
+const DONE: [&str; 3] = ["✓", "\u{f00c}", "🏁"];
+
+fn pick(icons: Icons, [unicode, nerd, emoji]: [&'static str; 3]) -> &'static str {
+    match icons {
+        Icons::None => "",
+        Icons::Unicode => unicode,
+        Icons::Nerd => nerd,
+        Icons::Emoji => emoji,
+    }
+}
+
+/// The icons of a view; `ascii` has none.
+fn icons(view: &View) -> Icons {
+    if view.style == Style::Ascii {
+        Icons::None
+    } else {
+        view.icons
+    }
+}
+
+/// An icon, a label, and a value, joined by the style.
 struct Part {
+    icon: &'static str,
     before: &'static str,
     value: String,
     after: &'static str,
@@ -58,6 +98,7 @@ struct Part {
 
 fn part(before: &'static str, value: String, after: &'static str) -> Part {
     Part {
+        icon: "",
         before,
         value,
         after,
@@ -161,7 +202,15 @@ pub fn banner(stats: &Stats, view: &View, extras: Extras, theme: Option<&Theme>)
     let mut parts: Vec<Part> = view
         .fields
         .iter()
-        .filter_map(|f| field(*f, stats, view.style))
+        .filter_map(|f| {
+            let mut part = field(*f, stats, view.style)?;
+            part.icon = icon(icons(view), *f);
+            // An icon says what the label says; only `words` stays a sentence.
+            if !part.icon.is_empty() && view.style != Style::Words {
+                part.before = "";
+            }
+            Some(part)
+        })
         .collect();
     if stats.turns > 1 {
         parts.push(part("", stats.turns.to_string(), " turns"));
@@ -182,10 +231,12 @@ fn frame(mut parts: Vec<Part>, view: &View, extras: Extras, theme: Option<&Theme
     if extras.done {
         // The timestamp already has the time.
         let time = (!view.timestamps).then(|| clock::time(extras.at, view.clock));
-        parts.push(match time {
+        let mut done = match time {
             Some(time) => part("done ", time, ""),
             None => part("", "done".into(), ""),
-        });
+        };
+        done.icon = pick(icons(view), DONE);
+        parts.push(done);
     }
     let separator = match view.style {
         Style::Line | Style::Color => " · ",
@@ -201,7 +252,11 @@ fn frame(mut parts: Vec<Part>, view: &View, extras: Extras, theme: Option<&Theme
     let texts: Vec<String> = parts
         .iter()
         .map(|part| {
-            let (before, after) = (paint("dim", part.before), paint("dim", part.after));
+            let before = match part.icon {
+                "" => paint("dim", part.before),
+                icon => paint("dim", &format!("{icon} {}", part.before)),
+            };
+            let after = paint("dim", part.after);
             format!("{before}{}{after}", paint("accent", &part.value))
         })
         .collect();

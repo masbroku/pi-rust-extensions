@@ -3,8 +3,8 @@
 use pi_ext_sdk::prelude::*;
 
 use crate::config::{
-    CLOCKS, Choices, DEFAULT_FIELDS, DEFAULT_POPUP_SECONDS, DEFAULT_STALL_MS, FIELDS, MEASURE,
-    MIN_STALL_MS, PLACEMENTS, REMOTE, SHOW, STYLES, View, name_of,
+    CLOCKS, Choices, DEFAULT_FIELDS, DEFAULT_POPUP_SECONDS, DEFAULT_STALL_MS, FIELDS, ICONS,
+    MEASURE, MIN_STALL_MS, PLACEMENTS, REMOTE, SHOW, STYLES, View, name_of,
 };
 use crate::{COMMAND, SETTINGS, SETTINGS_HELP, export};
 
@@ -48,6 +48,13 @@ fn view(schema: Schema, remote: bool) -> Schema {
                 .title("Style")
                 .describe("How a banner looks.")
                 .default("line"),
+        )
+        .prop(
+            "icons",
+            choice(&ICONS)
+                .title("Icons")
+                .describe("Icons in place of the labels. The ascii style shows none.")
+                .default("none"),
         )
         .prop(
             "fields",
@@ -128,7 +135,7 @@ pub fn schema() -> Schema {
             REMOTE,
             view(Schema::object(), true)
                 .title("RPC and ACP clients")
-                .describe("Keys that differ in clients such as Paseo and Zed. Without a key, the value above applies, except for show and restore."),
+                .describe("Keys that differ in clients such as Paseo and Zed. Without a key, the value above applies, except for show, icons, and restore."),
         )
 }
 

@@ -6,8 +6,8 @@ use pi_ext_sdk::prelude::*;
 
 use crate::app::{App, in_tui};
 use crate::config::{
-    self, CLOCKS, Choices, Config, FIELDS, Field, MEASURE, PLACEMENTS, Placement, STYLES, Show,
-    Style, View, name_of,
+    self, CLOCKS, Choices, Config, FIELDS, Field, ICONS, MEASURE, PLACEMENTS, Placement, STYLES,
+    Show, Style, View, name_of,
 };
 use crate::format::{Extras, banner};
 use crate::meter::Speed;
@@ -20,6 +20,7 @@ const EVERY: [u32; 6] = [1, 2, 3, 5, 10, 25];
 enum Item {
     Show,
     Style,
+    Icons,
     Fields,
     Placement,
     Done,
@@ -54,6 +55,7 @@ fn items(config: &Config, view: &View) -> Vec<(String, Item)> {
     vec![
         line("Show", &show_label(view), Item::Show),
         line("Style", name_of(&STYLES, view.style), Item::Style),
+        line("Icons", name_of(&ICONS, view.icons), Item::Icons),
         line("Numbers", &fields.join(", "), Item::Fields),
         line(
             "Place",
@@ -121,6 +123,7 @@ pub async fn run(app: &App, host: &Host) -> Result<()> {
         let changes = match item {
             Item::Show => pick_show(host).await?,
             Item::Style => pick_style(host, view, tui).await?,
+            Item::Icons => pick_icons(host, view).await?,
             Item::Fields => pick_field(host, view).await?,
             Item::Placement => {
                 let picked = pick(host, "Where do banners show?", &PLACEMENTS, |place| {
@@ -186,22 +189,44 @@ async fn pick<T: Copy, const N: usize>(
     Ok(answer.and_then(|answer| Some(json!(answer.split_once(':')?.0))))
 }
 
-async fn pick_style(host: &Host, view: &View, tui: bool) -> Result<Changes> {
-    let preview = |style: Style| {
+fn preview(view: View) -> String {
+    let view = View {
+        timestamps: false,
+        ..view
+    };
+    banner(&sample(), &view, Extras::default(), None)
+}
+
+async fn pick_icons(host: &Host, view: &View) -> Result<Changes> {
+    let options = ICONS.map(|(icons, name, _)| {
         let view = View {
-            style,
-            timestamps: false,
+            icons,
             ..view.clone()
         };
-        banner(&sample(), &view, Extras::default(), None)
+        format!("{name}: {}", preview(view))
+    });
+    let title = match view.style {
+        Style::Ascii => "Icons (the ascii style shows none)",
+        _ => "Icons (nerd needs a Nerd Font)",
     };
+    let answer = host.select(title, &options).await?;
+    Ok(answer.and_then(|answer| Some(vec![("icons", json!(answer.split_once(':')?.0))])))
+}
+
+async fn pick_style(host: &Host, view: &View, tui: bool) -> Result<Changes> {
     let styles = STYLES
         .iter()
         .filter(|(style, _, _)| tui || *style != Style::Color);
     let options: Vec<String> = styles
         .map(|(style, name, _)| match style {
             Style::Color => format!("{name}: line in the colors of the theme"),
-            style => format!("{name}: {}", preview(*style)),
+            style => {
+                let view = View {
+                    style: *style,
+                    ..view.clone()
+                };
+                format!("{name}: {}", preview(view))
+            }
         })
         .collect();
     let answer = host.select("Style", &options).await?;
