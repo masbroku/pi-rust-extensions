@@ -97,7 +97,7 @@ fn a_background_task_names_its_agent_and_keeps_the_options_of_pi() {
 }
 
 #[test]
-fn agents_outlast_the_daemon() {
+fn a_restart_keeps_running_agents_and_leaves_stopped_ones_alone() {
     let daemon = Daemon::new(json!({}));
     daemon.agents(&["new", "-d", "-n", "keep"]);
     daemon.agents(&["new", "-d", "-n", "ended"]);
@@ -106,9 +106,19 @@ fn agents_outlast_the_daemon() {
     daemon.agents(&["stop", "ended"]);
     daemon.wait_for("ended", "stopped", |s| s["state"] == "stopped");
     let out = daemon.ok(&["restart"]);
-    assert!(out.contains("1 of 1 agent(s) run again"), "{out}");
+    assert!(
+        out.contains("took over") && out.contains("1 agent(s)"),
+        "{out}"
+    );
     let after = daemon.wait_for("keep", "running after the restart", live);
-    assert_ne!(after["pid"], before);
+    assert_eq!(after["pid"], before);
+    daemon.agents(&["send", "keep", "still here", "--keys"]);
+    eventually("pi read the keys after restart", || {
+        lines(&daemon.path("input"))
+            .contains(&"still here".to_owned())
+            .then_some(())
+    })
+    .unwrap();
     assert_eq!(daemon.session("ended").unwrap()["state"], "stopped");
 
     // The list needs no daemon, and an action starts one.
@@ -382,6 +392,7 @@ fn a_moved_conversation_starts_when_its_pi_gave_it_up() {
     let request = json!({"cwd": daemon.work, "name": "moved", "waitPid": std::process::id()});
     let created = call("sessions.create", request);
     let id = created["result"]["id"].as_str().unwrap().to_owned();
+    daemon.ok(&["restart"]);
     std::thread::sleep(std::time::Duration::from_millis(300));
     assert!(
         lines(&daemon.path("args")).is_empty(),

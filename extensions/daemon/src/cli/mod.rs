@@ -56,7 +56,8 @@ The daemon that runs the background agents. It starts when an agent needs it.
   pi daemon status [--json]
   pi daemon logs [-n N] [-f]
   pi daemon start | stop | restart
-                            restart starts the running agents again
+                            restart moves the daemon to the installed version; agents
+                            and their connections keep running (Linux and macOS)
   pi daemon run             Run the daemon in this terminal
   pi daemon install | uninstall
                             Start the daemon at login (systemd, launchd, or a task)
@@ -107,6 +108,7 @@ pub fn main(args: Vec<String>) -> ExitCode {
     let interactive = crate::term::stdin_is_terminal() && crate::term::stdout_is_terminal();
     match args.command().as_deref() {
         Some(crate::pty::EXEC_COMMAND) => exec(args),
+        Some(crate::server::update::CHECK_COMMAND) => crate::server::update::check_main(),
         Some("run" | "serve") => daemon::serve(args),
         Some("agents") => match args.command().as_deref() {
             Some("-h" | "--help" | "help") => print_help(AGENTS_HELP),

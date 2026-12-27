@@ -2,7 +2,7 @@ use std::fs::File;
 use std::io;
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::fs::OpenOptionsExt;
-use std::os::unix::process::{CommandExt, ExitStatusExt};
+use std::os::unix::process::CommandExt;
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,10 +10,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
 use rustix::termios::{Winsize, tcsetwinsize};
 
-use super::{Control, ExitInfo, Spawned, Spec, Trampoline};
+use super::pump::Io;
+use super::{Control, Spawned, Spec, Trampoline};
 
 struct UnixControl {
-    master: OwnedFd,
+    master: Arc<OwnedFd>,
     pid: u32,
     reaped: Arc<AtomicBool>,
 }
@@ -94,38 +95,31 @@ pub fn spawn(spec: &Spec, trampoline: &Trampoline) -> io::Result<Spawned> {
         .stdin(Stdio::from(slave.try_clone()?))
         .stdout(Stdio::from(slave.try_clone()?))
         .stderr(Stdio::from(slave));
-    let mut child = command.spawn()?;
+    let child = command.spawn()?;
+    // The pump waits for pi and reaps it; std's handle does neither when it drops.
     let pid = child.id();
+    drop(child);
+    Ok(adopt(master, pid))
+}
 
-    let reader = File::from(master.try_clone()?);
-    let writer = File::from(master.try_clone()?);
+/// The control and descriptors of a terminal session whose master side is `master`, as after a
+/// handover.
+pub fn adopt(master: OwnedFd, pid: u32) -> Spawned {
+    let master = Arc::new(master);
     let reaped = Arc::new(AtomicBool::new(false));
     let control = Arc::new(UnixControl {
-        master,
+        master: master.clone(),
         pid,
         reaped: reaped.clone(),
     });
-    let wait = Box::new(move || wait_child(&mut child, &reaped));
-    Ok(Spawned {
-        reader: Box::new(reader),
-        writer: Box::new(writer),
+    Spawned {
+        io: Io {
+            output: master.clone(),
+            input: master,
+            pid,
+            reaped,
+        },
         control,
-        wait,
-    })
-}
-
-pub(super) fn wait_child(child: &mut std::process::Child, reaped: &AtomicBool) -> ExitInfo {
-    let status = child.wait();
-    reaped.store(true, Ordering::Release);
-    match status {
-        Ok(status) => ExitInfo {
-            code: status.code(),
-            signal: status.signal(),
-        },
-        Err(_) => ExitInfo {
-            code: None,
-            signal: None,
-        },
     }
 }
 

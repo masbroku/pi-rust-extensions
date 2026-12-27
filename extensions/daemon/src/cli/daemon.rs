@@ -15,6 +15,7 @@ use crate::paths::Paths;
 use crate::util;
 
 pub fn serve(mut args: Args) -> ExitCode {
+    let handover = args.flag(&["--handover"]);
     let launched_by = match args.value(&["--launched-by"]) {
         Ok(value) => value.unwrap_or_else(|| "foreground".into()),
         Err(err) => {
@@ -46,6 +47,7 @@ pub fn serve(mut args: Args) -> ExitCode {
             exe,
             args: vec![crate::NAME.into()],
         },
+        handover,
     })
 }
 
@@ -357,16 +359,13 @@ pub async fn stop(paths: &Paths, mut args: Args) -> Outcome {
 pub async fn restart(paths: &Paths, mut args: Args) -> Outcome {
     args.positionals()?;
     let done = control::restart(paths).await?;
+    if let Some(note) = &done.note {
+        eprintln!("note: {note}");
+    }
     for problem in &done.problems {
         eprintln!("{problem}");
     }
-    say!(
-        "pi daemon {} runs (pid {}); {} of {} agent(s) run again.",
-        done.client.daemon.version,
-        done.client.daemon.pid,
-        done.again,
-        done.before
-    );
+    say!("{}", done.summary());
     Ok(ExitCode::SUCCESS)
 }
 

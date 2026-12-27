@@ -8,7 +8,7 @@
 const MAX_CSI: usize = 64;
 const MAX_OSC: usize = 4096;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Parse {
     Ground,
     Esc,
@@ -20,7 +20,7 @@ enum Parse {
     SkipEsc,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ModeTracker {
     parse: Parse,
     buf: Vec<u8>,

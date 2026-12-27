@@ -5,10 +5,13 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use pi_ext_sdk::CancellationToken;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tokio::sync::broadcast::error::RecvError;
+use tokio::sync::broadcast;
+use tokio::sync::broadcast::error::{RecvError, TryRecvError};
+use tokio::task::JoinHandle;
 
 use super::conn::{self, Ctx};
 use super::session::{Session, StopKind};
@@ -50,6 +53,18 @@ pub async fn call(ctx: &Ctx, method: &str, params: Value) -> Result<Value, RpcEr
                 stop.cancel();
             });
             Ok(json!({ "stopping": live }))
+        }
+        m::DAEMON_HANDOVER => {
+            #[derive(Deserialize, Default)]
+            #[serde(default)]
+            struct Handover {
+                exe: Option<String>,
+            }
+            let request: Handover = parse(if params.is_null() { json!({}) } else { params })?;
+            daemon
+                .request_handover(request.exe, "a client asked")
+                .await?;
+            Ok(json!({ "accepted": true, "from": crate::VERSION, "pid": std::process::id() }))
         }
         m::DAEMON_RELOAD => {
             let warning = daemon.reload_config();
@@ -350,6 +365,20 @@ async fn transcript(ctx: &Ctx, params: Value) -> Result<Value, RpcError> {
     to_value(items)
 }
 
+/// The event subscription of a connection.
+pub struct Subscription {
+    stop: CancellationToken,
+    freeze: CancellationToken,
+    topics: Vec<String>,
+    task: JoinHandle<Option<broadcast::Receiver<Event>>>,
+}
+
+/// A subscription that a handover stopped, with the events it did not forward yet.
+pub struct FrozenSub {
+    pub topics: Vec<String>,
+    pub events: broadcast::Receiver<Event>,
+}
+
 /// `events.subscribe`: forwards daemon events whose topic starts with one of `topics` (all
 /// when empty). A later call replaces the topics.
 fn subscribe(ctx: &Ctx, params: Value) -> Result<Value, RpcError> {
@@ -359,46 +388,113 @@ fn subscribe(ctx: &Ctx, params: Value) -> Result<Value, RpcError> {
         topics: Vec<String>,
     }
     let request: Subscribe = parse(if params.is_null() { json!({}) } else { params })?;
+    start_subscription(ctx, request.topics, ctx.daemon.bus.subscribe())?;
+    Ok(json!({}))
+}
+
+fn start_subscription(
+    ctx: &Ctx,
+    topics: Vec<String>,
+    events: broadcast::Receiver<Event>,
+) -> Result<(), RpcError> {
     let peer = ctx
         .peer
         .get()
         .cloned()
         .ok_or_else(|| RpcError::internal("the connection is not ready"))?;
     let stop = ctx.closed.child_token();
-    if let Some(previous) = ctx.subscription.lock().unwrap().replace(stop.clone()) {
-        previous.cancel();
+    let freeze = CancellationToken::new();
+    let task = tokio::spawn(forward(
+        peer,
+        events,
+        topics.clone(),
+        stop.clone(),
+        freeze.clone(),
+    ));
+    let subscription = Subscription {
+        stop,
+        freeze,
+        topics,
+        task,
+    };
+    if let Some(previous) = ctx.subscription.lock().unwrap().replace(subscription) {
+        previous.stop.cancel();
     }
-    let mut events = ctx.daemon.bus.subscribe();
-    let topics = request.topics;
-    tokio::spawn(async move {
-        loop {
-            let event = tokio::select! {
-                _ = stop.cancelled() => return,
-                event = events.recv() => event,
-            };
-            let event = match event {
-                Ok(event) => event,
-                Err(RecvError::Lagged(missed)) => Event {
-                    topic: "events.lagged".into(),
-                    session: None,
-                    at: now_ms(),
-                    data: json!({ "missed": missed }),
-                },
-                Err(RecvError::Closed) => return,
-            };
-            if !topics.is_empty()
-                && event.topic != "events.lagged"
-                && !topics.iter().any(|t| event.topic.starts_with(t.as_str()))
-            {
-                continue;
+    Ok(())
+}
+
+/// Forwards the events that `events` did not give out yet into the connection's queue, then
+/// stops.
+pub async fn freeze_subscription(ctx: &Ctx) -> Option<FrozenSub> {
+    let subscription = ctx.subscription.lock().unwrap().take()?;
+    subscription.freeze.cancel();
+    let events = subscription.task.await.ok()??;
+    Some(FrozenSub {
+        topics: subscription.topics,
+        events,
+    })
+}
+
+pub fn resume_subscription(ctx: &Ctx, frozen: FrozenSub) {
+    if let Err(err) = start_subscription(ctx, frozen.topics, frozen.events) {
+        super::dlog!("cannot resume an event subscription: {err}");
+    }
+}
+
+fn lagged(missed: u64) -> Event {
+    Event {
+        topic: "events.lagged".into(),
+        session: None,
+        at: now_ms(),
+        data: json!({ "missed": missed }),
+    }
+}
+
+/// Sends `event` when it matches `topics`. False once the connection is gone.
+fn send_event(peer: &crate::peer::Peer, topics: &[String], event: &Event) -> bool {
+    if !topics.is_empty()
+        && event.topic != "events.lagged"
+        && !topics.iter().any(|t| event.topic.starts_with(t.as_str()))
+    {
+        return true;
+    }
+    let Ok(params) = serde_json::to_value(event) else {
+        return true;
+    };
+    peer.notify(m::EVENT, params)
+}
+
+async fn forward(
+    peer: crate::peer::Peer,
+    mut events: broadcast::Receiver<Event>,
+    topics: Vec<String>,
+    stop: CancellationToken,
+    freeze: CancellationToken,
+) -> Option<broadcast::Receiver<Event>> {
+    loop {
+        let event = tokio::select! {
+            biased;
+            _ = stop.cancelled() => return None,
+            _ = freeze.cancelled() => {
+                loop {
+                    let event = match events.try_recv() {
+                        Ok(event) => event,
+                        Err(TryRecvError::Lagged(missed)) => lagged(missed),
+                        Err(_) => break,
+                    };
+                    send_event(&peer, &topics, &event);
+                }
+                return Some(events);
             }
-            let Ok(params) = serde_json::to_value(&event) else {
-                continue;
-            };
-            if !peer.notify(m::EVENT, params) {
-                return;
-            }
+            event = events.recv() => event,
+        };
+        let event = match event {
+            Ok(event) => event,
+            Err(RecvError::Lagged(missed)) => lagged(missed),
+            Err(RecvError::Closed) => return None,
+        };
+        if !send_event(&peer, &topics, &event) {
+            return None;
         }
-    });
-    Ok(json!({}))
+    }
 }

@@ -10,9 +10,9 @@ use crate::peer::{Handler, RpcError};
 use crate::proto::{Attention, methods as m};
 
 pub fn handler(bridge: Arc<Bridge>) -> Handler {
-    Arc::new(move |method: String, params: Value| {
+    Arc::new(move |method, params, reply| {
         let bridge = bridge.clone();
-        Box::pin(async move { answer(&bridge, &method, params).await })
+        Box::pin(async move { reply.send(answer(&bridge, &method, params).await) })
     })
 }
 

@@ -1,28 +1,27 @@
-//! One connection: `hello` and its check, then `rpc`, `bridge`, or `attach`.
+//! One connection: `hello`, then RPC requests, a bridge, or an attached terminal
+//! ([`super::attach`]). Steady connections register in [`super::conns`] so a handover can carry
+//! them.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use pi_ext_sdk::CancellationToken;
 use serde_json::{Value, json};
-use tokio::io::{AsyncWriteExt, BufReader};
+use tokio::io::BufReader;
+use tokio::sync::mpsc;
 
-use super::methods;
-use super::session::{Out, Session};
+use super::busy::Hold;
+use super::conns::{ConnStops, Frozen, FrozenBridge, FrozenRpc};
+use super::methods::{self, FrozenSub, Subscription};
+use super::session::Session;
 use super::{Daemon, dlog};
-use crate::ipc::{Conn, Reader, Writer};
-use crate::peer::{self, Handler, Peer, RpcError};
+use crate::ipc::{Accepted, ServerReader, ServerWriter};
+use crate::peer::{self, Carried, Handler, Peer, ReadEnd, RpcError, Stops, WriteEnd};
 use crate::proto::{
-    ConnMode, Control, Hello, HelloReply, PROTOCOL_VERSION, StatusUpdate, codes, frame,
-    methods as m,
+    ClientHello, ConnMode, Hello, HelloReply, PROTOCOL_VERSION, StatusUpdate, codes, methods as m,
 };
 use crate::util;
-
-/// Largest output frame; queued chunks are joined up to it.
-const FRAME_JOIN: usize = 64 * 1024;
-
-static NEXT_CONN: AtomicU64 = AtomicU64::new(1);
 
 /// What the methods of one connection know about it.
 pub struct Ctx {
@@ -30,16 +29,30 @@ pub struct Ctx {
     pub peer: OnceLock<Peer>,
     /// Cancelled when the connection closes; ends its event subscription.
     pub closed: CancellationToken,
-    pub subscription: std::sync::Mutex<Option<CancellationToken>>,
+    pub subscription: std::sync::Mutex<Option<Subscription>>,
     /// The session of a bridge connection.
     pub session: Option<Arc<Session>>,
+    pub conn: u64,
+}
+
+impl Ctx {
+    pub fn new(daemon: &Arc<Daemon>, session: Option<Arc<Session>>, conn: u64) -> Arc<Ctx> {
+        Arc::new(Ctx {
+            daemon: daemon.clone(),
+            peer: OnceLock::new(),
+            closed: CancellationToken::new(),
+            subscription: std::sync::Mutex::new(None),
+            session,
+            conn,
+        })
+    }
 }
 
 /// Counts a connected client while it lives.
-struct ClientGuard(Arc<Daemon>);
+pub struct ClientGuard(Arc<Daemon>);
 
 impl ClientGuard {
-    fn new(daemon: &Arc<Daemon>) -> ClientGuard {
+    pub fn new(daemon: &Arc<Daemon>) -> ClientGuard {
         daemon.clients.fetch_add(1, Ordering::Relaxed);
         ClientGuard(daemon.clone())
     }
@@ -51,7 +64,7 @@ impl Drop for ClientGuard {
     }
 }
 
-pub async fn handle(daemon: Arc<Daemon>, conn: Conn) {
+pub async fn handle(daemon: Arc<Daemon>, conn: Accepted, _setup: Hold) {
     let mut reader = BufReader::new(conn.reader);
     let mut writer = conn.writer;
     let message =
@@ -67,10 +80,11 @@ pub async fn handle(daemon: Arc<Daemon>, conn: Conn) {
             return;
         }
     };
+    daemon.update_for(&hello.client);
     match hello.mode {
         ConnMode::Rpc => serve_rpc(daemon, hello, id, reader, writer).await,
         ConnMode::Bridge => serve_bridge(daemon, hello, id, reader, writer).await,
-        ConnMode::Attach => serve_attach(daemon, hello, id, reader, writer).await,
+        ConnMode::Attach => super::attach::serve(daemon, hello, id, reader, writer).await,
     }
 }
 
@@ -105,26 +119,41 @@ fn check_hello(daemon: &Daemon, message: &Value, same_user: bool) -> Result<Hell
     Ok(hello)
 }
 
-fn handler(ctx: Arc<Ctx>) -> Handler {
-    Arc::new(move |method: String, params: Value| {
-        let ctx = ctx.clone();
-        Box::pin(async move { methods::call(&ctx, &method, params).await })
+/// Keep the request counted until even the handover acknowledgement is queued.
+fn handler(ctx: &Arc<Ctx>) -> Handler {
+    // Ctx owns this peer. A strong reference back would keep its writer open after EOF.
+    let ctx = Arc::downgrade(ctx);
+    Arc::new(move |method, params, reply| {
+        let Some(ctx) = ctx.upgrade() else {
+            return Box::pin(async move { reply.send(Err(RpcError::closed())) });
+        };
+        let hold = ctx.daemon.busy.hold();
+        Box::pin(async move {
+            let _hold = hold;
+            reply.send(methods::call(&ctx, &method, params).await);
+        })
     })
 }
 
-async fn reply(writer: &mut Writer, id: &Value, reply: &HelloReply) -> bool {
+pub async fn reply(writer: &mut ServerWriter, id: &Value, reply: &HelloReply) -> bool {
     let result = serde_json::to_value(reply).map_err(RpcError::internal);
     peer::write_message(writer, &peer::response(id, result))
         .await
         .is_ok()
 }
 
+/// The bytes that the `hello` reader took beyond the `hello`, and the stream.
+pub fn unbuffer(reader: BufReader<ServerReader>) -> (ServerReader, Vec<u8>) {
+    let unread = reader.buffer().to_vec();
+    (reader.into_inner(), unread)
+}
+
 async fn serve_rpc(
     daemon: Arc<Daemon>,
-    _hello: Hello,
+    hello: Hello,
     id: Value,
-    reader: BufReader<Reader>,
-    mut writer: Writer,
+    reader: BufReader<ServerReader>,
+    mut writer: ServerWriter,
 ) {
     let answer = HelloReply {
         protocol: PROTOCOL_VERSION,
@@ -134,18 +163,98 @@ async fn serve_rpc(
     if !reply(&mut writer, &id, &answer).await {
         return;
     }
-    let _guard = ClientGuard::new(&daemon);
-    let ctx = Arc::new(Ctx {
-        daemon,
-        peer: OnceLock::new(),
-        closed: CancellationToken::new(),
-        subscription: std::sync::Mutex::new(None),
-        session: None,
+    let guard = ClientGuard::new(&daemon);
+    let ctx = Ctx::new(&daemon, None, daemon.next_conn_id());
+    let (reader, unread) = unbuffer(reader);
+    let carried = Carried {
+        unread,
+        ..Carried::default()
+    };
+    start_rpc(ctx, hello.client, reader, writer, carried, guard, None);
+}
+
+/// Serves the requests of an RPC connection, a new one or one that a handover carried.
+pub fn start_rpc(
+    ctx: Arc<Ctx>,
+    client: ClientHello,
+    reader: ServerReader,
+    writer: ServerWriter,
+    carried: Carried,
+    guard: ClientGuard,
+    subscription: Option<FrozenSub>,
+) {
+    let (peer, read, write) = Peer::prepare(reader, writer, carried, Some(handler(&ctx)), None);
+    let _ = ctx.peer.set(peer);
+    resume_rpc(FrozenRpc {
+        id: ctx.conn,
+        ctx,
+        client,
+        read,
+        write,
+        subscription,
+        guard,
     });
-    let peer = Peer::start(reader, writer, Some(handler(ctx.clone())), None);
-    let _ = ctx.peer.set(peer.clone());
-    peer.closed().await;
-    ctx.closed.cancel();
+}
+
+pub fn resume_rpc(conn: FrozenRpc) {
+    let FrozenRpc {
+        ctx,
+        client,
+        read,
+        write,
+        subscription,
+        guard,
+        ..
+    } = conn;
+    let Some(peer) = ctx.peer.get().cloned() else {
+        return;
+    };
+    let daemon = ctx.daemon.clone();
+    let stops = ConnStops::default();
+    let frozen_tx = daemon.register_conn(ctx.conn, Some(peer.clone()), stops.clone());
+    if let Some(subscription) = subscription {
+        methods::resume_subscription(&ctx, subscription);
+    }
+    let peer_stops = Stops {
+        read: stops.read.clone(),
+        ..Stops::default()
+    };
+    let peer_write = peer_stops.write.clone();
+    let tasks = peer.resume(read, write, peer_stops);
+    tokio::spawn(async move {
+        let freeze = tokio::select! {
+            biased;
+            _ = peer.closed() => false,
+            _ = stops.read.cancelled() => true,
+        };
+        if freeze {
+            let read = tasks.read.await;
+            stops.read_done.cancel();
+            if let Ok(ReadEnd::Frozen(read)) = read {
+                stops.write.cancelled().await;
+                let subscription = methods::freeze_subscription(&ctx).await;
+                peer_write.cancel();
+                if let Ok(WriteEnd::Frozen(write)) = tasks.write.await {
+                    let frozen = FrozenRpc {
+                        id: ctx.conn,
+                        ctx: ctx.clone(),
+                        client,
+                        read,
+                        write,
+                        subscription,
+                        guard,
+                    };
+                    if frozen_tx.send(Frozen::Rpc(frozen)).is_ok() {
+                        return;
+                    }
+                    // The handover is gone; the connection ends here.
+                }
+            }
+        }
+        stops.read_done.cancel();
+        ctx.closed.cancel();
+        daemon.unregister_conn(ctx.conn);
+    });
 }
 
 /// The extension inside a session's pi. It reports status (`bridge.status`) and answers prompts,
@@ -154,8 +263,8 @@ async fn serve_bridge(
     daemon: Arc<Daemon>,
     hello: Hello,
     id: Value,
-    reader: BufReader<Reader>,
-    mut writer: Writer,
+    reader: BufReader<ServerReader>,
+    mut writer: ServerWriter,
 ) {
     let Some(request) = hello.bridge.clone() else {
         let err = RpcError::invalid_params("bridge mode needs `bridge`");
@@ -169,15 +278,6 @@ async fn serve_bridge(
             return;
         }
     };
-    let conn_id = NEXT_CONN.fetch_add(1, Ordering::Relaxed);
-    let ctx = Arc::new(Ctx {
-        daemon: daemon.clone(),
-        peer: OnceLock::new(),
-        closed: CancellationToken::new(),
-        subscription: std::sync::Mutex::new(None),
-        session: Some(session.clone()),
-    });
-    let (notes_tx, mut notes_rx) = tokio::sync::mpsc::unbounded_channel::<(String, Value)>();
     let answer = HelloReply {
         protocol: PROTOCOL_VERSION,
         daemon: daemon.info(),
@@ -186,37 +286,113 @@ async fn serve_bridge(
     if !reply(&mut writer, &id, &answer).await {
         return;
     }
-    let peer = Peer::start(reader, writer, Some(handler(ctx.clone())), Some(notes_tx));
-    let _ = ctx.peer.set(peer.clone());
-    {
+    let ctx = Ctx::new(&daemon, Some(session), daemon.next_conn_id());
+    let (reader, unread) = unbuffer(reader);
+    let carried = Carried {
+        unread,
+        ..Carried::default()
+    };
+    start_bridge(ctx, reader, writer, carried);
+}
+
+pub fn start_bridge(ctx: Arc<Ctx>, reader: ServerReader, writer: ServerWriter, carried: Carried) {
+    let (notes_tx, notes) = mpsc::unbounded_channel();
+    let (peer, read, write) =
+        Peer::prepare(reader, writer, carried, Some(handler(&ctx)), Some(notes_tx));
+    if let Some(session) = &ctx.session {
         let mut inner = session.lock();
         inner.bridge = Some(peer.clone());
-        inner.bridge_conn = conn_id;
+        inner.bridge_conn = ctx.conn;
         inner.info.bridge = true;
+        drop(inner);
+        ctx.daemon.updated(session);
     }
-    daemon.updated(&session);
-    loop {
-        tokio::select! {
-            note = notes_rx.recv() => match note {
-                Some((method, params)) if method == m::BRIDGE_STATUS => {
-                    match serde_json::from_value::<StatusUpdate>(params) {
-                        Ok(update) => on_status(&daemon, &session, update),
-                        Err(err) => dlog!("session {}: bad bridge.status: {err}", session.id),
+    let _ = ctx.peer.set(peer);
+    resume_bridge(FrozenBridge {
+        id: ctx.conn,
+        ctx,
+        read,
+        write,
+        notes,
+    });
+}
+
+pub fn resume_bridge(conn: FrozenBridge) {
+    let FrozenBridge {
+        ctx,
+        read,
+        write,
+        notes: mut notes_rx,
+        ..
+    } = conn;
+    let daemon = ctx.daemon.clone();
+    let (Some(peer), Some(session)) = (ctx.peer.get().cloned(), ctx.session.clone()) else {
+        return;
+    };
+    let stops = ConnStops::default();
+    let frozen_tx = daemon.register_conn(ctx.conn, Some(peer.clone()), stops.clone());
+    let peer_stops = Stops {
+        read: stops.read.clone(),
+        ..Stops::default()
+    };
+    let peer_write = peer_stops.write.clone();
+    let tasks = peer.resume(read, write, peer_stops);
+    tokio::spawn(async move {
+        let freeze = loop {
+            tokio::select! {
+                biased;
+                note = notes_rx.recv() => match note {
+                    Some((method, params)) => on_note(&daemon, &session, &method, params),
+                    None => break false,
+                },
+                _ = peer.closed() => break false,
+                _ = stops.read.cancelled() => break true,
+            }
+        };
+        if freeze {
+            let read = tasks.read.await;
+            // No report comes after the reader stopped; the ones before it count now.
+            while let Ok((method, params)) = notes_rx.try_recv() {
+                on_note(&daemon, &session, &method, params);
+            }
+            stops.read_done.cancel();
+            if let Ok(ReadEnd::Frozen(read)) = read {
+                stops.write.cancelled().await;
+                peer_write.cancel();
+                if let Ok(WriteEnd::Frozen(write)) = tasks.write.await {
+                    let frozen = FrozenBridge {
+                        id: ctx.conn,
+                        ctx: ctx.clone(),
+                        read,
+                        write,
+                        notes: notes_rx,
+                    };
+                    if frozen_tx.send(Frozen::Bridge(frozen)).is_ok() {
+                        return;
                     }
                 }
-                Some(_) => {}
-                None => break,
-            },
-            _ = peer.closed() => break,
+            }
         }
+        stops.read_done.cancel();
+        ctx.closed.cancel();
+        daemon.unregister_conn(ctx.conn);
+        let mut inner = session.lock();
+        if inner.bridge_conn == ctx.conn {
+            inner.bridge = None;
+            inner.info.bridge = false;
+            drop(inner);
+            daemon.updated(&session);
+        }
+    });
+}
+
+fn on_note(daemon: &Arc<Daemon>, session: &Arc<Session>, method: &str, params: Value) {
+    if method != m::BRIDGE_STATUS {
+        return;
     }
-    ctx.closed.cancel();
-    let mut inner = session.lock();
-    if inner.bridge_conn == conn_id {
-        inner.bridge = None;
-        inner.info.bridge = false;
-        drop(inner);
-        daemon.updated(&session);
+    match serde_json::from_value::<StatusUpdate>(params) {
+        Ok(update) => on_status(daemon, session, update),
+        Err(err) => dlog!("session {}: bad bridge.status: {err}", session.id),
     }
 }
 
@@ -266,200 +442,6 @@ fn on_status(daemon: &Arc<Daemon>, session: &Arc<Session>, update: StatusUpdate)
             Some(&session.id),
             json!({ "kind": kind, "name": info.label(), "text": text, "cwd": info.cwd, "state": info.state }),
         );
-    }
-}
-
-async fn serve_attach(
-    daemon: Arc<Daemon>,
-    hello: Hello,
-    id: Value,
-    reader: BufReader<Reader>,
-    mut writer: Writer,
-) {
-    let fail = |err: RpcError| peer::response(&id, Err(err));
-    let Some(request) = hello.attach.clone() else {
-        let _ = peer::write_message(
-            &mut writer,
-            &fail(RpcError::invalid_params("attach mode needs `attach`")),
-        )
-        .await;
-        return;
-    };
-    let session = match daemon.find(&request.session) {
-        Ok(session) => session,
-        Err(err) => {
-            let _ = peer::write_message(&mut writer, &fail(err)).await;
-            return;
-        }
-    };
-    let policy = daemon.config().size_policy;
-    // A session created with `waitPid` starts once the old pi exited.
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(16);
-    while !session.is_live()
-        && session.lock().info.state == crate::proto::State::Starting
-        && tokio::time::Instant::now() < deadline
-    {
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    // A client that reaches a pi on its way out would lose it a moment later. It gets the error
-    // below once pi exited, and can start the conversation again.
-    session.stopped().await;
-    let Some(new_client) =
-        session.add_client(&hello.client, request.cols, request.rows, request.read_only)
-    else {
-        let info = session.info();
-        let err = if session.lock().stopping.is_some() {
-            // Not BAD_STATE: another try would only wait again.
-            RpcError::internal(format!("{} is still stopping", info.label()))
-        } else {
-            RpcError::new(
-                codes::BAD_STATE,
-                format!(
-                    "{} is {}; revive it to attach",
-                    info.label(),
-                    info.state.label()
-                ),
-            )
-        };
-        let _ = peer::write_message(&mut writer, &fail(err)).await;
-        return;
-    };
-    let client = new_client.id;
-    let answer = HelloReply {
-        protocol: PROTOCOL_VERSION,
-        daemon: daemon.info(),
-        session: Some(session.info()),
-    };
-    if !reply(&mut writer, &id, &answer).await {
-        session.remove_client(client, policy);
-        return;
-    }
-    let _guard = ClientGuard::new(&daemon);
-    // Two writers would mix their messages on pi's stdin, so the newest connection replaces an
-    // older one, such as one left behind by a dropped SSH connection.
-    if !session.is_pty() {
-        session.detach_clients("another connection took over", Some(client));
-    }
-    daemon.updated(&session);
-    daemon.emit(
-        "client.attached",
-        Some(&session.id),
-        json!({ "client": client, "name": hello.client.name, "readOnly": request.read_only }),
-    );
-    session.redraw(policy);
-
-    let sending = session.clone();
-    let mut send = tokio::spawn(write_frames(
-        sending,
-        client,
-        new_client.rx,
-        new_client.lagged,
-        writer,
-        daemon.clone(),
-    ));
-    let receiving = session.clone();
-    let mut receive = tokio::spawn(read_frames(receiving, client, reader, daemon.clone()));
-    // The writer ends when pi exits or the daemon detaches the client, after its last message;
-    // the reader ends when the client detaches or leaves, and then nothing is left to send.
-    tokio::select! {
-        _ = &mut send => receive.abort(),
-        _ = &mut receive => send.abort(),
-        _ = new_client.kick.notified() => {
-            // The writer gets a moment to deliver the reason; a stalled client loses it.
-            if tokio::time::timeout(Duration::from_secs(2), &mut send).await.is_err() {
-                send.abort();
-            }
-            receive.abort();
-        }
-    }
-    session.remove_client(client, daemon.config().size_policy);
-    daemon.updated(&session);
-    daemon.emit(
-        "client.detached",
-        Some(&session.id),
-        json!({ "client": client }),
-    );
-    daemon.stop_if_left(&session);
-}
-
-async fn write_frames(
-    session: Arc<Session>,
-    client: u64,
-    mut rx: tokio::sync::mpsc::Receiver<Out>,
-    lagged: Arc<std::sync::atomic::AtomicBool>,
-    mut writer: Writer,
-    daemon: Arc<Daemon>,
-) {
-    let mut buf: Vec<u8> = Vec::with_capacity(FRAME_JOIN);
-    let mut pending: Option<Out> = None;
-    loop {
-        let out = match pending.take() {
-            Some(out) => out,
-            None => match rx.recv().await {
-                Some(out) => out,
-                None => break,
-            },
-        };
-        let result = match out {
-            Out::Data(chunk) => {
-                buf.clear();
-                buf.extend_from_slice(&chunk);
-                while buf.len() < FRAME_JOIN {
-                    match rx.try_recv() {
-                        Ok(Out::Data(more)) => buf.extend_from_slice(&more),
-                        Ok(other) => {
-                            pending = Some(other);
-                            break;
-                        }
-                        Err(_) => break,
-                    }
-                }
-                frame::write(&mut writer, frame::OUTPUT, &buf).await
-            }
-            Out::Control(control) => match serde_json::to_vec(&control) {
-                Ok(payload) => frame::write(&mut writer, frame::CONTROL, &payload).await,
-                Err(_) => Ok(()),
-            },
-            Out::Close => break,
-        };
-        if result.is_err() {
-            break;
-        }
-        if lagged.load(Ordering::Relaxed) && rx.is_empty() && pending.is_none() {
-            lagged.store(false, Ordering::Relaxed);
-            session.resync(client, daemon.config().size_policy);
-        }
-    }
-    let _ = writer.flush().await;
-    let _ = writer.shutdown().await;
-}
-
-async fn read_frames(
-    session: Arc<Session>,
-    client: u64,
-    reader: BufReader<Reader>,
-    daemon: Arc<Daemon>,
-) {
-    let mut reader = frame::Reader::new(reader);
-    loop {
-        let (kind, payload) = match reader.next().await {
-            Ok(Some(frame)) => frame,
-            Ok(None) | Err(_) => return,
-        };
-        match kind {
-            frame::INPUT => session.input(client, payload, daemon.config().size_policy),
-            frame::RESIZE => {
-                if let Some((cols, rows)) = frame::parse_resize(&payload) {
-                    session.resize_client(client, cols, rows, daemon.config().size_policy);
-                }
-            }
-            frame::CONTROL => {
-                if let Ok(Control::Detach) = serde_json::from_slice::<Control>(&payload) {
-                    return;
-                }
-            }
-            _ => {}
-        }
     }
 }
 

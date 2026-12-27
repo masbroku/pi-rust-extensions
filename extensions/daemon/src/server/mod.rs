@@ -1,21 +1,29 @@
 //! The daemon: `pi-rust-ext daemon serve`.
 
+mod attach;
+mod busy;
 mod conn;
+mod conns;
+#[cfg(unix)]
+pub(crate) mod handover;
 mod methods;
 mod notify;
 mod session;
 mod spawn;
+mod streams;
+pub(crate) mod update;
 
 use std::collections::BTreeMap;
 use std::io;
+use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use pi_ext_sdk::CancellationToken;
 use serde_json::{Value, json};
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, mpsc};
 
 use crate::config::{Config, Restart};
 use crate::ipc::Listener;
@@ -38,11 +46,30 @@ macro_rules! dlog {
 }
 pub(crate) use dlog;
 
+#[cfg_attr(windows, allow(dead_code))]
 pub struct Options {
     pub paths: Paths,
     /// `systemd`, `detach`, `service`, or `foreground`.
     pub launched_by: String,
     pub trampoline: Trampoline,
+    /// Take over from the daemon image that ran before this one in this process.
+    pub handover: bool,
+}
+
+/// A handover that a client or an update asked for.
+#[cfg_attr(windows, allow(dead_code))]
+pub struct HandoverRequest {
+    pub exe: PathBuf,
+    pub reason: String,
+}
+
+/// How the daemon came to run, carried across handovers.
+#[derive(Debug, Clone, Default)]
+pub struct Lineage {
+    pub started_at: u64,
+    pub reloads: u32,
+    pub reloaded_at: Option<u64>,
+    pub reloaded_from: Option<String>,
 }
 
 pub struct Daemon {
@@ -60,6 +87,17 @@ pub struct Daemon {
     dirty: AtomicBool,
     pub token: String,
     idle_since: Mutex<Option<u64>>,
+    /// Work that a handover waits for.
+    pub busy: Arc<busy::Busy>,
+    pub conns: Mutex<BTreeMap<u64, conns::Entry>>,
+    pub next_conn: AtomicU64,
+    /// The program of this image; `exe` of [`DaemonInfo`].
+    pub exe: PathBuf,
+    pub lineage: Mutex<Lineage>,
+    notifier: Mutex<Option<notify::Notifier>>,
+    handover_tx: mpsc::Sender<HandoverRequest>,
+    /// Programs that an update tried to hand over to, and when: it does not try them again soon.
+    tried_handovers: Mutex<BTreeMap<PathBuf, u64>>,
 }
 
 /// `serve`: runs the daemon until it is told to stop or stays idle.
@@ -67,6 +105,10 @@ pub fn run(options: Options) -> ExitCode {
     if let Err(err) = options.paths.ensure_dir() {
         eprintln!("pi daemon: {}: {err}", options.paths.dir.display());
         return ExitCode::FAILURE;
+    }
+    #[cfg(unix)]
+    if options.handover {
+        return handover::take_over(options);
     }
     let lock = match std::fs::OpenOptions::new()
         .create(true)
@@ -87,19 +129,40 @@ pub fn run(options: Options) -> ExitCode {
         );
         return ExitCode::SUCCESS;
     }
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build();
-    let runtime = match runtime {
+    let runtime = match runtime() {
         Ok(runtime) => runtime,
         Err(err) => {
             eprintln!("pi daemon: {err}");
             return ExitCode::FAILURE;
         }
     };
-    let result = runtime.block_on(serve(options));
-    drop(lock);
+    let result = runtime.block_on(async move {
+        let token = options.paths.token()?;
+        let (handover_tx, handover_rx) = mpsc::channel(1);
+        let daemon = Arc::new(Daemon::load(options, token, handover_tx)?);
+        let listener = Listener::bind(&daemon.paths)?;
+        dlog!(
+            "pi daemon {} (pid {}) listens on {} ({})",
+            crate::VERSION,
+            std::process::id(),
+            daemon.paths.endpoint,
+            daemon.launched_by
+        );
+        let events = daemon.bus.subscribe();
+        notify::start(&daemon, events, Vec::new());
+        serve(daemon, listener, lock, handover_rx).await
+    });
+    exit_code(result)
+}
+
+pub(crate) fn runtime() -> io::Result<tokio::runtime::Runtime> {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+}
+
+pub(crate) fn exit_code(result: io::Result<()>) -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
@@ -109,33 +172,42 @@ pub fn run(options: Options) -> ExitCode {
     }
 }
 
-async fn serve(options: Options) -> io::Result<()> {
-    let token = options.paths.token()?;
-    let daemon = Arc::new(Daemon::load(options, token)?);
-    let mut listener = Listener::bind(&daemon.paths)?;
-    dlog!(
-        "pi daemon {} (pid {}) listens on {} ({})",
-        crate::VERSION,
-        std::process::id(),
-        daemon.paths.endpoint,
-        daemon.launched_by
-    );
+/// Accepts connections until the daemon stops. A handover pauses the accepts; on success it
+/// replaces this program image, and on failure the daemon goes on here.
+pub(crate) async fn serve(
+    daemon: Arc<Daemon>,
+    mut listener: Listener,
+    lock: std::fs::File,
+    mut handover_rx: mpsc::Receiver<HandoverRequest>,
+) -> io::Result<()> {
     tokio::spawn(daemon.clone().persist_loop());
     tokio::spawn(daemon.clone().maintenance_loop());
-    tokio::spawn(notify::run(daemon.clone()));
     let stop = daemon.shutdown.clone();
     let signals = tokio::spawn(wait_for_signal(stop.clone()));
     loop {
         tokio::select! {
             accepted = listener.accept() => match accepted {
                 Ok(conn) => {
-                    tokio::spawn(conn::handle(daemon.clone(), conn));
+                    // Count the connection even if the handover runs before the task does.
+                    let setup = daemon.busy.hold();
+                    tokio::spawn(conn::handle(daemon.clone(), conn, setup));
                 }
                 Err(err) => {
                     dlog!("accept: {err}");
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
             },
+            request = handover_rx.recv() => {
+                let Some(request) = request else { continue };
+                #[cfg(unix)]
+                {
+                    let reason = handover::run(&daemon, &listener, &lock, request).await;
+                    dlog!("handover given up: {reason}; the daemon goes on");
+                    daemon.emit("daemon.handoverFailed", None, json!({ "reason": reason }));
+                }
+                #[cfg(windows)]
+                drop(request);
+            }
             _ = stop.cancelled() => break,
         }
     }
@@ -146,6 +218,7 @@ async fn serve(options: Options) -> io::Result<()> {
     Listener::cleanup(&daemon.paths);
     tokio::time::sleep(Duration::from_millis(50)).await;
     dlog!("stopped");
+    drop(lock);
     Ok(())
 }
 
@@ -178,7 +251,11 @@ async fn wait_for_signal(stop: CancellationToken) {
 }
 
 impl Daemon {
-    fn load(options: Options, token: String) -> io::Result<Daemon> {
+    fn load(
+        options: Options,
+        token: String,
+        handover_tx: mpsc::Sender<HandoverRequest>,
+    ) -> io::Result<Daemon> {
         let (config, warning) = Config::load(&options.paths.config);
         if let Some(warning) = &warning {
             dlog!("config: {warning}");
@@ -193,14 +270,41 @@ impl Daemon {
             .into_iter()
             .map(|info| Arc::new(Session::new(info, BTreeMap::new(), String::new())))
             .collect();
+        let lineage = Lineage {
+            started_at: now,
+            ..Lineage::default()
+        };
+        Ok(Daemon::assemble(
+            options,
+            config,
+            warning,
+            sessions,
+            token,
+            lineage,
+            handover_tx,
+        ))
+    }
+
+    /// A daemon with these parts and no connections.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn assemble(
+        options: Options,
+        config: Config,
+        warning: Option<String>,
+        sessions: Vec<Arc<Session>>,
+        token: String,
+        lineage: Lineage,
+        handover_tx: mpsc::Sender<HandoverRequest>,
+    ) -> Daemon {
         let (bus, _) = broadcast::channel(1024);
-        Ok(Daemon {
+        Daemon {
+            exe: options.trampoline.exe.clone(),
             paths: options.paths,
             config: RwLock::new(config),
             config_warning: Mutex::new(warning),
             sessions: Mutex::new(sessions),
             bus,
-            started_at: now,
+            started_at: lineage.started_at,
             launched_by: options.launched_by,
             trampoline: options.trampoline,
             clients: AtomicUsize::new(0),
@@ -208,7 +312,14 @@ impl Daemon {
             dirty: AtomicBool::new(true),
             token,
             idle_since: Mutex::new(None),
-        })
+            busy: busy::Busy::new(),
+            conns: Mutex::new(BTreeMap::new()),
+            next_conn: AtomicU64::new(1),
+            lineage: Mutex::new(lineage),
+            notifier: Mutex::new(None),
+            handover_tx,
+            tried_handovers: Mutex::new(BTreeMap::new()),
+        }
     }
 
     pub fn config(&self) -> Config {
@@ -338,6 +449,7 @@ impl Daemon {
 
     pub fn info(&self) -> DaemonInfo {
         let sessions = self.sessions();
+        let lineage = self.lineage.lock().unwrap().clone();
         DaemonInfo {
             version: crate::VERSION.to_owned(),
             protocol: PROTOCOL_VERSION,
@@ -355,6 +467,11 @@ impl Daemon {
             config_path: self.paths.config.to_string_lossy().into_owned(),
             config_warning: self.config_warning.lock().unwrap().clone(),
             idle_exit_minutes: self.config().idle_exit_minutes,
+            exe: self.exe.to_string_lossy().into_owned(),
+            handover: cfg!(unix),
+            reloads: lineage.reloads,
+            reloaded_at: lineage.reloaded_at,
+            reloaded_from: lineage.reloaded_from,
         }
     }
 
@@ -381,6 +498,7 @@ impl Daemon {
         let mut tick = tokio::time::interval(Duration::from_secs(15));
         loop {
             tick.tick().await;
+            let _work = self.busy.work().await;
             let config = self.config();
             let now = now_ms();
             if config.idle_stop_minutes > 0 {
@@ -405,7 +523,11 @@ impl Daemon {
                     if idle {
                         dlog!("stopping idle session {}", session.id);
                         let daemon = self.clone();
-                        tokio::spawn(async move { daemon.stop(&session, StopKind::Idle).await });
+                        let hold = self.busy.hold();
+                        tokio::spawn(async move {
+                            let _hold = hold;
+                            daemon.stop(&session, StopKind::Idle).await
+                        });
                     }
                 }
             }
@@ -449,12 +571,17 @@ impl Daemon {
             dlog!("stopping session {}: its connection closed", session.id);
             let daemon = self.clone();
             let session = session.clone();
-            tokio::spawn(async move { daemon.stop(&session, StopKind::Left).await });
+            let hold = self.busy.hold();
+            tokio::spawn(async move {
+                let _hold = hold;
+                daemon.stop(&session, StopKind::Left).await
+            });
         }
     }
 
     /// Asks pi to exit, then kills it when it does not within 8 seconds.
     pub async fn stop(&self, session: &Arc<Session>, kind: StopKind) -> SessionInfo {
+        let _hold = self.busy.hold();
         // Registered before the check, so an exit between the two still wakes this.
         let ended = session.ended.notified();
         tokio::pin!(ended);
@@ -466,6 +593,7 @@ impl Daemon {
             };
             let control = live.control.clone();
             inner.stopping = Some(kind);
+            inner.stop_deadline = Some(now_ms() + 8_000);
             control
         };
         if kind == StopKind::Kill {
@@ -497,6 +625,7 @@ impl Daemon {
         let (stopping, name) = {
             let mut inner = session.lock();
             let stopping = inner.stopping.take();
+            inner.stop_deadline = None;
             let live = inner.live.take();
             inner.bridge = None;
             let info = &mut inner.info;
@@ -574,12 +703,27 @@ impl Daemon {
             );
             return;
         }
-        let delay = Duration::from_secs(1 << (attempts - 1).min(4));
+        let at = now + (1000u64 << (attempts - 1).min(4));
+        session.lock().restart_at = Some(at);
+        self.arm_restart(session, at);
+    }
+
+    /// Starts pi of `session` again at `at`, unless something else started or removed it.
+    pub(crate) fn arm_restart(self: &Arc<Self>, session: Arc<Session>, at: u64) {
         let daemon = self.clone();
         tokio::spawn(async move {
-            tokio::time::sleep(delay).await;
+            tokio::time::sleep(Duration::from_millis(at.saturating_sub(now_ms()))).await;
+            let _work = daemon.busy.work().await;
+            let due = {
+                let mut inner = session.lock();
+                let due = inner.restart_at == Some(at);
+                if due {
+                    inner.restart_at = None;
+                }
+                due
+            };
             let removed = !daemon.sessions().iter().any(|s| s.id == session.id);
-            if session.is_live() || removed || daemon.shutdown.is_cancelled() {
+            if !due || session.is_live() || removed || daemon.shutdown.is_cancelled() {
                 return;
             }
             match daemon.revive(&session, None, None) {

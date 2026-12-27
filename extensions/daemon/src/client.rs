@@ -47,6 +47,9 @@ pub fn client_hello(name: &str) -> ClientHello {
         pid: std::process::id(),
         host: hostname(),
         term_program: crate::term::term_program(),
+        exe: std::env::current_exe()
+            .ok()
+            .map(|exe| exe.to_string_lossy().into_owned()),
     }
 }
 
@@ -78,6 +81,7 @@ pub async fn handshake(
     };
     let result = peer::into_result(answer).map_err(|err| match err.code {
         codes::BAD_STATE => io::Error::new(io::ErrorKind::NotConnected, err.message),
+        codes::RESTARTING => io::Error::new(io::ErrorKind::Interrupted, err.message),
         _ => io_err(err),
     })?;
     let reply: HelloReply = serde_json::from_value(result)
@@ -312,16 +316,30 @@ pub struct AttachStream {
     pub writer: Writer,
 }
 
-/// Fails with `NotConnected` when the session does not run.
+/// Fails with `NotConnected` when the session does not run. While the daemon moves to a new
+/// program image, it tries again for up to a minute.
 pub async fn attach(paths: &Paths, request: AttachRequest, name: &str) -> io::Result<AttachStream> {
     let mut hello = new_hello(paths, ConnMode::Attach, name);
     hello.attach = Some(request);
-    let (reply, reader, writer) = open(paths, &hello).await?;
-    Ok(AttachStream {
-        reply,
-        reader,
-        writer,
-    })
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        match open(paths, &hello).await {
+            Ok((reply, reader, writer)) => {
+                return Ok(AttachStream {
+                    reply,
+                    reader,
+                    writer,
+                });
+            }
+            Err(err)
+                if err.kind() == io::ErrorKind::Interrupted
+                    && std::time::Instant::now() < deadline =>
+            {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            Err(err) => return Err(err),
+        }
+    }
 }
 
 /// A bridge connection: both sides send requests. `handler` answers the daemon's requests.
