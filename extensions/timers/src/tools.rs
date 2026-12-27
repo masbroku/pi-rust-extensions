@@ -13,6 +13,7 @@ use crate::ensure;
 use crate::runtime::{Runtime, WAKE_CHANNEL};
 use crate::state::{Heartbeat, Schedule, Trigger, new_id};
 
+pub const NAMES: [&str; 3] = ["sleep", "heartbeat", "schedule"];
 pub const DEFAULT_HEARTBEAT: &str = "15m";
 /// The shortest interval of a repeating schedule.
 pub const MIN_SCHEDULE_SECS: u64 = 60;

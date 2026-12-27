@@ -88,6 +88,18 @@ impl EventCtx {
         &self.event
     }
 
+    /// `before_agent_start`: returns true if any named tool is selected.
+    /// If `systemPromptOptions.selectedTools` is missing, all tools are available.
+    pub fn selects_any(&self, names: &[&str]) -> bool {
+        let selected = self
+            .event()
+            .pointer("/systemPromptOptions/selectedTools")
+            .and_then(Value::as_array);
+        names
+            .iter()
+            .any(|&name| selected.is_none_or(|tools| tools.iter().any(|tool| tool == name)))
+    }
+
     pub fn event_as<T: DeserializeOwned>(&self) -> Result<T> {
         T::deserialize(self.event.as_ref()).map_err(Error::invalid_params)
     }

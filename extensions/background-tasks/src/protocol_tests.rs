@@ -129,6 +129,21 @@ async fn tools_notify_and_shutdown_over_protocol() {
         .await;
     let section = &reply["patch"]["systemPromptOptions"]["sections"]["pi_background_shell_policy"];
     assert!(section.as_str().unwrap().contains("bg_run"));
+    for (id, tools, expected) in [
+        (20, json!([]), &Value::Null),
+        (21, json!(["read"]), &Value::Null),
+        (22, json!(["read", "bg_logs"]), section),
+    ] {
+        let event = json!({"systemPromptOptions":{"selectedTools":tools}});
+        let params = json!({"name":"before_agent_start","event":event,"ctx":ctx});
+        let reply = host.call(id, "event", params).await;
+        let sections = &reply["patch"]["systemPromptOptions"]["sections"];
+        assert_eq!(
+            sections.get(crate::POLICY_SECTION),
+            Some(expected),
+            "{tools}"
+        );
+    }
 
     let survivor = host
         .tool(

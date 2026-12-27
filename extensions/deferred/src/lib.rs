@@ -211,7 +211,14 @@ async fn before_agent_start(state: Shared, ev: EventCtx) -> Result<EventReply> {
             pi_ext_sdk::warn!("tools.setActive failed: {}", err.message());
         }
     }
-    let mut reply = EventReply::none().with_section(SECTION, fmt::index(&plan.items));
+    // Outside ACP, this handler can activate `deferred_search` after pi builds the tool list.
+    let api = ev.snapshot().model.as_ref().and_then(|m| m.api.as_deref());
+    let index = if api == Some("acp") && !ev.selects_any(&[catalog::TOOL]) {
+        None
+    } else {
+        fmt::index(&plan.items)
+    };
+    let mut reply = EventReply::none().with_section(SECTION, index);
     if let Some(skills) = &plan.skills {
         reply = reply.with_patch(json!({ "systemPromptOptions": { "skills": skills } }));
     }

@@ -89,8 +89,9 @@ fn build(registry: Registry) -> Extension {
     let ext = command::register(ext, registry.clone());
     let sync = registry.clone();
     let (start, shutdown, surface) = (registry.clone(), registry.clone(), registry);
-    ext.on("before_agent_start", |_ev: EventCtx| async move {
-        Ok(EventReply::section(POLICY_SECTION, POLICY))
+    ext.on("before_agent_start", |ev: EventCtx| async move {
+        let policy = ev.selects_any(&tools::NAMES).then(|| POLICY.to_owned());
+        Ok(EventReply::none().with_section(POLICY_SECTION, policy))
     })
     .on("session_shutdown", move |ev: EventCtx| {
         let registry = shutdown.clone();

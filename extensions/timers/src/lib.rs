@@ -52,8 +52,9 @@ pub fn extension() -> Extension {
     let ext = tools::register(ext, runtime.clone());
     let ext = command::register(ext, runtime.clone());
     let (start, input, shutdown) = (runtime.clone(), runtime.clone(), runtime);
-    ext.on("before_agent_start", |_ev: EventCtx| async move {
-        Ok(EventReply::section(POLICY_SECTION, POLICY))
+    ext.on("before_agent_start", |ev: EventCtx| async move {
+        let policy = ev.selects_any(&tools::NAMES).then(|| POLICY.to_owned());
+        Ok(EventReply::none().with_section(POLICY_SECTION, policy))
     })
     .on("session_start", move |ev: EventCtx| {
         let runtime = start.clone();

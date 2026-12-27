@@ -79,7 +79,9 @@ async fn retained_event_keeps_its_pre_patch_payload() {
 
 #[tokio::test]
 async fn single_handler_section_patch() {
-    let ext = Extension::new("hello").on("before_agent_start", |_| async move {
+    let ext = Extension::new("hello").on("before_agent_start", |ev: EventCtx| async move {
+        assert!(ev.selects_any(&["read"]));
+        assert!(!ev.selects_any(&[]));
         Ok(EventReply::section("hello", "Greet people by name."))
     });
     let mut host = TestHost::start(ext);

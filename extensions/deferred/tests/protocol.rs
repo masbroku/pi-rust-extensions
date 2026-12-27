@@ -355,3 +355,45 @@ async fn user_skills_leave_the_prompt_and_off_skills_block_their_command() {
         json!({})
     );
 }
+
+#[tokio::test]
+async fn only_acp_requires_search_in_the_selected_tools() {
+    let setting = json!({ "tools": { "mcp__*": "names" } });
+    let fake = Fake::new(setting, &["read", "mcp__gh__pr"]);
+    let mut host = TestHost::start(extension());
+    host.initialize().await;
+    let start = json!({ "type": "session_start", "reason": "startup" });
+    event(&mut host, &fake, 1, "session_start", start, "/work").await;
+
+    for (id, api, options, visible) in [
+        (2, "faux", json!({ "selectedTools": ["read"] }), true),
+        (3, "acp", json!({}), true),
+        (4, "acp", json!({ "selectedTools": [] }), false),
+        (5, "acp", json!({ "selectedTools": ["read"] }), false),
+        (
+            6,
+            "acp",
+            json!({ "selectedTools": ["read", "deferred_search"] }),
+            true,
+        ),
+    ] {
+        let mut ctx = ctx("/work");
+        ctx["model"]["api"] = json!(api);
+        let event = json!({ "type": "before_agent_start", "systemPromptOptions": options });
+        let params = json!({ "name": "before_agent_start", "event": event, "ctx": ctx });
+        let reply = host
+            .drive(id, "event", params, |m, p| fake.answer(m, p))
+            .await;
+        let sections = &reply["result"]["patch"]["systemPromptOptions"]["sections"];
+        let index = sections.get("deferred").unwrap();
+        if visible {
+            assert!(
+                index.as_str().unwrap().contains("deferred_search"),
+                "{api} {options}"
+            );
+        } else {
+            assert_eq!(index, &Value::Null, "{api} {options}");
+        }
+    }
+    assert_eq!(fake.active(), ["read", "deferred_search"]);
+}

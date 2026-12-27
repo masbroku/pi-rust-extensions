@@ -7,6 +7,7 @@ use crate::registry::{Registry, StartOptions};
 use crate::task::{self, Task};
 use crate::{ensure, ui};
 
+pub const NAMES: [&str; 4] = ["bg_run", "bg_status", "bg_logs", "bg_kill"];
 pub const MAX_LOG_BYTES: u64 = 50 * 1024;
 pub const DEFAULT_LOG_BYTES: u64 = 50 * 1024;
 
