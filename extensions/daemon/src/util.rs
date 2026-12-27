@@ -173,6 +173,17 @@ pub fn tilde(path: &str) -> String {
     path.to_owned()
 }
 
+/// The path with a leading `~` written as the home directory.
+pub fn expand_home(path: &str) -> String {
+    match path.strip_prefix("~/").or_else(|| path.strip_prefix("~\\")) {
+        Some(rest) => pi_ext_sdk::paths::home_dir()
+            .join(rest)
+            .to_string_lossy()
+            .into_owned(),
+        None => path.to_owned(),
+    }
+}
+
 /// The absolute path without symlinks. Windows' `\\?\` prefix is removed, which many programs do
 /// not accept as a working directory.
 pub fn canonical(path: impl AsRef<Path>) -> std::io::Result<std::path::PathBuf> {

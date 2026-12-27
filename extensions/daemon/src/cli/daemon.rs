@@ -202,6 +202,8 @@ pub async fn doctor(paths: &Paths, mut args: Args) -> Outcome {
                     ),
                 );
             }
+            let (level, title, detail) = super::access::folder_check(&client).await;
+            check(level, &title, detail);
         }
         Ok(None) => check(
             0,

@@ -66,6 +66,11 @@ pub async fn call(ctx: &Ctx, method: &str, params: Value) -> Result<Value, RpcEr
                 .await?;
             Ok(json!({ "accepted": true, "from": crate::VERSION, "pid": std::process::id() }))
         }
+        m::DAEMON_ACCESS => {
+            let path = params["path"].as_str().unwrap_or_default();
+            let error = crate::access::check(Path::new(path)).await.err();
+            Ok(json!({ "error": error }))
+        }
         m::DAEMON_RELOAD => {
             let warning = daemon.reload_config();
             Ok(json!({ "warning": warning }))
@@ -77,6 +82,7 @@ pub async fn call(ctx: &Ctx, method: &str, params: Value) -> Result<Value, RpcEr
         m::GET => to_value(target(ctx, &params)?.info()),
         m::CREATE => {
             let request: CreateRequest = parse(params)?;
+            crate::access::require(&request.cwd).await?;
             to_value(daemon.create(request)?)
         }
         m::REVIVE => {
@@ -88,6 +94,7 @@ pub async fn call(ctx: &Ctx, method: &str, params: Value) -> Result<Value, RpcEr
             }
             let request: Revive = parse(params)?;
             let session = daemon.find(&request.id)?;
+            crate::access::require(&session.info().cwd).await?;
             to_value(daemon.revive(&session, Some(request.env), None)?)
         }
         m::STOP | m::KILL => {
@@ -284,6 +291,7 @@ async fn send(ctx: &Ctx, params: Value) -> Result<Value, RpcError> {
                 "the session is not running",
             ));
         }
+        crate::access::require(&session.info().cwd).await?;
         ctx.daemon
             .revive(&session, Some(request.env), Some(request.text))?;
         return Ok(json!({ "via": "start" }));

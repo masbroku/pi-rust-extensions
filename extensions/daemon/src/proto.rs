@@ -28,6 +28,8 @@ pub mod methods {
     pub const DAEMON_RELOAD: &str = "daemon.reloadConfig";
     /// Moves the daemon with its sessions and connections to another program image in place.
     pub const DAEMON_HANDOVER: &str = "daemon.handover";
+    /// Whether the daemon can read `path` and its git directories: `{ error }`.
+    pub const DAEMON_ACCESS: &str = "daemon.access";
     pub const LIST: &str = "sessions.list";
     pub const GET: &str = "sessions.get";
     pub const CREATE: &str = "sessions.create";
@@ -71,6 +73,8 @@ pub mod codes {
     pub const RESTARTING: i64 = -32015;
     /// This daemon cannot do that here, as a handover on Windows.
     pub const UNSUPPORTED: i64 = -32016;
+    /// The daemon cannot read the working directory, as a macOS protected folder.
+    pub const NO_ACCESS: i64 = -32017;
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

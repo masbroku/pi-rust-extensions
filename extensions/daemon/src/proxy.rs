@@ -17,7 +17,8 @@ use crate::cli::{Args, Outcome, pi_program, session_env};
 use crate::client::{self, AttachStream, Client};
 use crate::config::Config;
 use crate::paths::Paths;
-use crate::proto::{AttachRequest, Control, CreateRequest, Kind, SessionInfo, frame};
+use crate::peer::RpcError;
+use crate::proto::{AttachRequest, Control, CreateRequest, Kind, SessionInfo, codes, frame};
 
 const CLIENT: &str = "proxy";
 const CHUNK: usize = 64 * 1024;
@@ -40,7 +41,8 @@ pub async fn run(paths: &Paths, mut args: Args) -> Outcome {
     let client = Client::connect_or_start(paths, CLIENT)
         .await
         .map_err(|err| format!("cannot reach the daemon: {err}"))?;
-    let program = pi_program(&Config::load(&paths.config).0);
+    let config = Config::load(&paths.config).0;
+    let program = pi_program(&config);
     let new = |name| create(&client, name, kind, pi_args.clone(), program.clone());
     let mut tries = 0;
     let (info, stream) = loop {
@@ -49,13 +51,19 @@ pub async fn run(paths: &Paths, mut args: Args) -> Outcome {
             None => same_conversation(&client, kind, &pi_args).await?,
         };
         let was_live = found.as_ref().is_some_and(|s| s.state.is_live());
-        let info = match found {
-            Some(info) if was_live => info,
-            Some(ended) => {
-                let revived = client.revive(&ended.id, &session_env()).await;
-                revived.map_err(|err| err.message)?
+        let started = match found {
+            Some(info) if was_live => Ok(info),
+            Some(ended) => client.revive(&ended.id, &session_env()).await,
+            None => new(name.clone()).await,
+        };
+        let info = match started {
+            Ok(info) => info,
+            Err(err) if err.code == codes::NO_ACCESS && name.is_none() => {
+                eprintln!("pi: {err}; running pi without the daemon");
+                drop(client);
+                return run_here(kind, &pi_args, &program_here(program, &config)).await;
             }
-            None => new(name.clone()).await?,
+            Err(err) => return Err(err.message),
         };
         tries += 1;
         match connect(paths, &info).await {
@@ -172,8 +180,8 @@ async fn create(
     kind: Kind,
     args: Vec<String>,
     program: Option<String>,
-) -> Result<SessionInfo, String> {
-    let cwd = std::env::current_dir().map_err(|err| err.to_string())?;
+) -> Result<SessionInfo, RpcError> {
+    let cwd = std::env::current_dir().map_err(RpcError::internal)?;
     let request = CreateRequest {
         cwd: cwd.to_string_lossy().into_owned(),
         transient: name.is_none(),
@@ -184,7 +192,33 @@ async fn create(
         kind,
         ..CreateRequest::default()
     };
-    client.create(&request).await.map_err(|err| err.message)
+    client.create(&request).await
+}
+
+/// The pi that the daemon would start: the one that started this process, `piBin`, `$PI_BIN`,
+/// else `pi` on `PATH`.
+fn program_here(program: Option<String>, config: &Config) -> String {
+    program
+        .or_else(|| config.pi_bin.clone())
+        .or_else(|| std::env::var("PI_BIN").ok())
+        .filter(|p| !p.trim().is_empty())
+        .map_or_else(|| "pi".into(), |p| crate::util::expand_home(&p))
+}
+
+/// Runs pi in place of this process, for a folder that the daemon cannot read. pi then has the
+/// folder access of the app that started this process. Unnamed agents end with their connection,
+/// so only reconnecting is lost.
+async fn run_here(kind: Kind, args: &[String], program: &str) -> Outcome {
+    let status = tokio::process::Command::new(program)
+        .args(["--mode", mode_name(kind)])
+        .args(args)
+        .env_remove("PI_DAEMON_NAME")
+        .status()
+        .await
+        .map_err(|err| format!("cannot start {program}: {err}"))?;
+    Ok(status
+        .code()
+        .map_or(ExitCode::FAILURE, |code| ExitCode::from(code as u8)))
 }
 
 fn mode_name(kind: Kind) -> &'static str {

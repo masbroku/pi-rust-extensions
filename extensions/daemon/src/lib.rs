@@ -8,6 +8,7 @@
 //!
 //! [`client`] and [`proto`] are the public API for other extensions and tools.
 
+mod access;
 mod attach;
 mod bridge;
 pub(crate) mod cli;

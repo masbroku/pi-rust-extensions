@@ -253,7 +253,7 @@ impl Daemon {
             kind: request.kind,
             cwd: cwd.to_string_lossy().into_owned(),
             program: resolve_program(
-                &expand_home(&program_for(&request, config.pi_bin.as_deref())),
+                &util::expand_home(&program_for(&request, config.pi_bin.as_deref())),
                 &request.env,
             )
             .map_err(RpcError::invalid_params)?,
@@ -529,7 +529,7 @@ fn create_worktree(
         leaf
     };
     let parent = match worktree_dir {
-        Some(dir) if !dir.is_empty() => PathBuf::from(expand_home(dir)),
+        Some(dir) if !dir.is_empty() => PathBuf::from(util::expand_home(dir)),
         _ => {
             let repo_name = util::base_name(&top.to_string_lossy());
             top.parent()
@@ -562,16 +562,6 @@ fn create_worktree(
     };
     result.map_err(|err| format!("git worktree add: {err}"))?;
     Ok(dir)
-}
-
-fn expand_home(path: &str) -> String {
-    match path.strip_prefix("~/").or_else(|| path.strip_prefix("~\\")) {
-        Some(rest) => pi_ext_sdk::paths::home_dir()
-            .join(rest)
-            .to_string_lossy()
-            .into_owned(),
-        None => path.to_owned(),
-    }
 }
 
 fn git(dir: &Path, args: &[&str]) -> Result<String, String> {

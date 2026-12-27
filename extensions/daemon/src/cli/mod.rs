@@ -10,6 +10,7 @@ macro_rules! say {
         }
     }};
 }
+mod access;
 mod agents;
 mod daemon;
 mod pi_process;

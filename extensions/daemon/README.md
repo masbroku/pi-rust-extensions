@@ -140,6 +140,14 @@ All other arguments go to pi. `PI_DAEMON_NAME` sets the name for clients that ca
 - Output that pi writes while no connection is attached is dropped, because replayed responses could match the request ids of a new client. A client that reconnects asks pi for the state: `get_state` and `get_messages` in RPC mode, `session/load` in ACP mode. In ACP mode, `session/load` ends a run that is still going, as in pi without the daemon.
 - A slow client slows pi down as a pipe would; no output is lost while a client is attached.
 
+### macOS folder access
+
+macOS asks each app for access to `~/Desktop`, `~/Documents`, `~/Downloads`, and similar folders. A daemon that the login service started has its own access, not the access of the app that asked for the agent. This also affects a worktree stored elsewhere when its main repository is in one of these folders, because git reads the main repository.
+
+- When the daemon cannot read the folder, it does not start pi there. The error names the folder.
+- An unnamed `--daemon` start then runs pi without the daemon, with the access of the app that started it. That pi stops with its connection.
+- To keep agents there in the daemon, allow `pi` in System Settings > Privacy & Security > Full Disk Access. `pi daemon doctor` in the folder shows whether the daemon can read it.
+
 ## Settings
 
 `<agentDir>/ext/daemon.json` (`pi daemon config path`). `/daemon` in pi and `pi daemon` in a terminal edit it and reload the daemon. Unknown keys stay in the file. An invalid file shows a warning, and the defaults apply.
@@ -222,6 +230,7 @@ On Windows, `params.token` carries the token. In a daemon session, `PI_DAEMON_SO
 | --- | --- | --- |
 | `daemon.info`, `daemon.shutdown`, `daemon.reloadConfig` | | Daemon info |
 | `daemon.handover` | `{ exe? }` (absolute path, defaults to the running program) | `{ accepted, from, pid }`. Subscribe to `daemon.` first for `daemon.reloaded` or `daemon.handoverFailed` |
+| `daemon.access` | `{ path }` | `{ error }`: `null` when the daemon can read `path` and its git directories |
 | `sessions.list`, `sessions.get` | `{ id }` | Session info: state, attention, pid, pi session id and file, clients, status, meta |
 | `sessions.create` | `{ cwd, name?, args?, prompt?, kind?, worktree?, waitPid? }`. With `waitPid`, pi starts once that process exited | Session info |
 | `sessions.revive`, `sessions.stop`, `sessions.kill`, `sessions.remove` | `{ id, force? }` | Session info |
@@ -235,6 +244,8 @@ On Windows, `params.token` carries the token. In a daemon session, `PI_DAEMON_SO
 | `sessions.showAgents` | `{ id }` | The terminal of `id` that was used last shows the agents view |
 | `events.subscribe` | `{ topics }`: topic prefixes | Then `event` notifications |
 | `events.publish` | `{ topic, session?, data }`; topics start with `ext.` | |
+
+On macOS, `sessions.create`, `sessions.revive`, and `sessions.send` fail with code `-32017` when the daemon cannot read the session's folder ([macOS folder access](#macos-folder-access)). The daemon closes a connection that falls 64 MB behind in reading its messages.
 
 Within a daemon session, `id` defaults to the session itself. Topics: `session.created`, `session.updated` (with the full session info), `session.exited`, `session.removed`, `attention` (`done`, `input`, or `error`), `client.attached`, `client.detached`, `daemon.shutdown`, `daemon.reloaded`, `daemon.handoverFailed`, `events.lagged`, and `ext.*`. An `event` notification carries `{ topic, session, at, data }`.
 
