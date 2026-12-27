@@ -101,12 +101,14 @@ async fn event(base: Base, mut params: Value) -> Result<Value> {
         .read()
         .expect("registry lock")
         .event_handlers(&name);
-    let original = params
+    let payload = params
         .get_mut("event")
         .map(Value::take)
         .unwrap_or(Value::Null);
     let event_id = params.get("eventId").cloned();
-    let mut current = original.clone();
+    let mut current = Arc::new(payload);
+    // Only multiple handlers need a before/after diff. Read-only handlers share the payload.
+    let original = (handlers.len() > 1).then(|| current.clone());
     let (mut result, mut patch, mut first_error, mut succeeded) = (None, None, None, false);
     for handler in &handlers {
         if base.cancel.is_cancelled() {
@@ -115,7 +117,7 @@ async fn event(base: Base, mut params: Value) -> Result<Value> {
         let ctx = EventCtx {
             base: base.clone(),
             name: name.clone(),
-            event: Arc::new(current.clone()),
+            event: current.clone(),
             event_id: event_id.clone(),
         };
         match handler(ctx).await {
@@ -125,8 +127,11 @@ async fn event(base: Base, mut params: Value) -> Result<Value> {
             }) => {
                 succeeded = true;
                 if let Some(p) = p {
-                    merge_patch(&mut current, &p);
-                    patch = Some(p);
+                    if original.is_some() {
+                        merge_patch(Arc::make_mut(&mut current), &p);
+                    } else {
+                        patch = Some(p);
+                    }
                 }
                 result = r.or(result);
             }
@@ -139,7 +144,7 @@ async fn event(base: Base, mut params: Value) -> Result<Value> {
     if let (false, Some(err)) = (succeeded, first_error) {
         return Err(err);
     }
-    if handlers.len() > 1 {
+    if let Some(original) = original {
         patch = merge_patch_diff(&original, &current);
     }
     to_json(EventReply { result, patch })
