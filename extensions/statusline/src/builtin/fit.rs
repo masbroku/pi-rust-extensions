@@ -45,7 +45,7 @@ impl<'a> Row<'a> {
                 Some(Badge {
                     segment,
                     piece,
-                    right: index > split,
+                    right: layout.layout == "right" || index > split,
                 })
             })
             .collect();
@@ -57,10 +57,11 @@ impl<'a> Row<'a> {
     }
 
     fn width(&self, compact: bool) -> usize {
-        let (frame, gap) = match self.layout.chip {
-            Chip::Powerline | Chip::Slanted => (3, 0),
-            Chip::Plain => (0, visible_width(&self.layout.separator)),
-            _ => (2, visible_width(&self.layout.separator)),
+        let gap = visible_width(&self.layout.separator);
+        let frame = match self.layout.chip {
+            Chip::Powerline | Chip::Slanted => 3,
+            Chip::Plain | Chip::Underline => 0,
+            _ => 2,
         };
         let mut total = 0;
         for (i, badge) in self.badges.iter().enumerate() {
@@ -122,6 +123,9 @@ impl<'a> Row<'a> {
             Version,
             Logo,
             Cache,
+            CacheWrite,
+            CacheRead,
+            RoutedModel,
             Provider,
             Tokens,
             Cost,
@@ -131,6 +135,8 @@ impl<'a> Row<'a> {
             Project,
             Dir,
             RunState,
+            ActiveTools,
+            ContextRatio,
             Context,
             ContextRemaining,
             ContextUsed,
@@ -151,14 +157,43 @@ impl<'a> Row<'a> {
             && let Some(segment) = self.badges[0].segment
             && !matches!(
                 segment,
-                Model | ModelWithReasoning | Thinking | FastMode | ContextBar
+                Model | ModelName | ModelWithReasoning | Thinking | FastMode | ContextBar
             )
         {
             self.shorten(segment, 3, width);
         }
     }
 
-    pub(super) fn fit(&mut self, width: usize) -> Option<String> {
+    pub(super) fn right_only(&self) -> bool {
+        self.badges.first().is_some_and(|badge| badge.right)
+    }
+
+    // Shorten only the name, keeping the icon, reasoning and route intact.
+    fn shorten_model(&mut self, width: usize, snapshot: &StatusSnapshot) {
+        let Some(model) = &snapshot.model else {
+            return;
+        };
+        let excess = self.width(false).saturating_sub(width);
+        for badge in &mut self.badges {
+            let name = match badge.segment {
+                Some(Segment::ModelName) => &model.name,
+                Some(Segment::Model | Segment::ModelWithReasoning) => &model.id,
+                _ => continue,
+            };
+            let room = visible_width(name).saturating_sub(excess);
+            if room >= 3
+                && let Some(index) = badge.piece.text.find(name)
+            {
+                badge
+                    .piece
+                    .text
+                    .replace_range(index..index + name.len(), &truncate(name, room));
+                return;
+            }
+        }
+    }
+
+    pub(super) fn fit(&mut self, width: usize, snapshot: &StatusSnapshot) -> bool {
         if self.width(false) > width {
             self.shrink(width);
             for segment in FLEXIBLE {
@@ -168,23 +203,30 @@ impl<'a> Row<'a> {
                 self.shorten(segment, 7, width);
             }
             if self.width(false) > width {
-                return None;
+                self.shorten_model(width, snapshot);
+                if self.width(false) > width {
+                    return false;
+                }
             }
         }
+        true
+    }
+
+    pub(super) fn draw(self, width: usize) -> String {
         let split = self.badges.partition_point(|badge| !badge.right);
-        let pieces: Vec<_> = self.badges.drain(..).map(|badge| badge.piece).collect();
+        let pieces: Vec<_> = self.badges.into_iter().map(|badge| badge.piece).collect();
         let draw =
             |group: &[Piece], right| join(self.layout.chip, group, &self.layout.separator, right);
         let left = draw(&pieces[..split], false);
         let right = draw(&pieces[split..], true);
         if left.is_empty() {
-            return Some(right);
+            return right;
         }
         if right.is_empty() {
-            return Some(left);
+            return left;
         }
         let gap = width.saturating_sub(visible_width(&left) + visible_width(&right));
-        Some(format!("{left}{}{right}", " ".repeat(gap)))
+        format!("{left}{}{right}", " ".repeat(gap))
     }
 
     pub(super) fn plain(self, width: usize) -> String {

@@ -33,12 +33,13 @@ impl Icons {
             (Icons::Unicode, _) => None,
             (Icons::Nerd, Cwd | Dir | Project) => Some("\u{f07b}"),
             (Icons::Nerd, Branch) => Some("\u{e0a0}"),
-            (Icons::Nerd, Model | ModelWithReasoning) => Some("\u{f06a9}"),
+            (Icons::Nerd, Model | ModelName | ModelWithReasoning) => Some("\u{f06a9}"),
             (Icons::Nerd, Thinking) => Some("\u{f0335}"),
-            (Icons::Nerd, Cost) => Some("\u{f155}"),
+            // Cost already contains its currency; the bar is its own icon.
+            (Icons::Nerd, Cost | ContextBar) => None,
             (
                 Icons::Nerd,
-                Context | ContextUsed | ContextRemaining | ContextWindow | ContextBar
+                Context | ContextRatio | ContextUsed | ContextRemaining | ContextWindow
                 | ContextTokens | ContextHeadroom,
             ) => Some("\u{f080}"),
             (Icons::Nerd, Tokens | TokensIn | TokensOut | TokensUsed) => Some("\u{f0e7}"),
@@ -49,13 +50,13 @@ impl Icons {
             (Icons::Nerd, Host) => Some("\u{f108}"),
             (Icons::Emoji, Cwd | Dir | Project) => Some("📁"),
             (Icons::Emoji, Branch) => Some("🌿"),
-            (Icons::Emoji, Model | ModelWithReasoning) => Some("🤖"),
+            (Icons::Emoji, Model | ModelName | ModelWithReasoning) => Some("🤖"),
             (Icons::Emoji, Thinking) => Some("🧠"),
             (Icons::Emoji, Cost) => Some("💰"),
             (
                 Icons::Emoji,
-                Context | ContextUsed | ContextRemaining | ContextWindow | ContextBar
-                | ContextTokens | ContextHeadroom,
+                Context | ContextRatio | ContextUsed | ContextRemaining | ContextWindow
+                | ContextBar | ContextTokens | ContextHeadroom,
             ) => Some("📊"),
             (Icons::Emoji, Tokens | TokensIn | TokensOut | TokensUsed) => Some("🔢"),
             (Icons::Emoji, Usage | UsageReset) => Some("⏳"),

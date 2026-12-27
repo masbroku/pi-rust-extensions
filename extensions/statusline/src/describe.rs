@@ -5,71 +5,8 @@ use pi_ext_sdk::prelude::*;
 use crate::presets::preset_names;
 use crate::themes::theme_names;
 
-/// Every name `Segment::from_name` accepts: the segment names, then the Codex aliases.
-pub const SEGMENT_NAMES: &[&str] = &[
-    "cwd",
-    "dir",
-    "project",
-    "branch",
-    "session",
-    "sessionId",
-    "model",
-    "modelWithReasoning",
-    "provider",
-    "thinking",
-    "fastMode",
-    "tokens",
-    "tokensIn",
-    "tokensOut",
-    "tokensUsed",
-    "cache",
-    "cacheHit",
-    "cost",
-    "context",
-    "contextUsed",
-    "contextRemaining",
-    "contextWindow",
-    "contextBar",
-    "contextTokens",
-    "contextHeadroom",
-    "usage",
-    "usageReset",
-    "version",
-    "runState",
-    "subagents",
-    "backgroundTasks",
-    "daemon",
-    "extensions",
-    "time",
-    "user",
-    "host",
-    "logo",
-    "fill",
-];
-
-pub const SEGMENT_ALIASES: &[&str] = &[
-    "current-dir",
-    "project-name",
-    "git-branch",
-    "thread-title",
-    "session-name",
-    "session-id",
-    "thread-id",
-    "model-with-reasoning",
-    "reasoning",
-    "fast-mode",
-    "total-input-tokens",
-    "total-output-tokens",
-    "used-tokens",
-    "context-used",
-    "context-remaining",
-    "context-window-size",
-    "context-tokens",
-    "context-headroom",
-    "tokensRemaining",
-    "codex-version",
-    "run-state",
-];
+pub const SEGMENT_NAMES: &[&str] = crate::segments::Segment::NAMES;
+pub const SEGMENT_ALIASES: &[&str] = crate::segments::Segment::ALIASES;
 
 /// The names `ThemeColor::from_name` accepts; the last two read as `border`.
 pub const COLOR_TOKENS: &[&str] = &[
@@ -94,6 +31,8 @@ pub const CHIPS: &[&str] = &[
     "slanted",
     "brackets",
     "dot",
+    "rail",
+    "underline",
     "pills",
 ];
 
@@ -143,6 +82,13 @@ fn badge(kind: Schema) -> Schema {
             .describe("Replaces the segment icon; empty hides it.")
             .examples([json!("◆")]),
     )
+    .prop(
+        "minWidth",
+        Schema::integer()
+            .min(0)
+            .title("Minimum width")
+            .describe("Hide this module in narrower terminals. Width includes the margins."),
+    )
     .prop("foreground", color(true).title("Text color"))
     .prop("background", color(true).title("Fill color"))
 }
@@ -167,7 +113,9 @@ pub fn schema() -> Schema {
     let mut themes = vec!["terminal"];
     themes.extend(theme_names());
     let presets: Vec<&str> = preset_names().collect();
-    let chip = || Schema::choice(CHIPS);
+    // Project scope saves null to restore a preset instead of inheriting a global override.
+    let resettable = |field| Schema::any_of([field, Schema::null().title("Use preset")]);
+    let chip = || resettable(Schema::choice(CHIPS));
     Schema::object()
         .prop(
             "type",
@@ -205,25 +153,51 @@ pub fn schema() -> Schema {
         )
         .prop(
             "theme",
-            Schema::choice(&themes)
+            resettable(Schema::choice(&themes))
                 .title("Palette")
                 .describe("terminal follows the pi theme; the preset's without it."),
         )
         .prop(
+            "colorStyle",
+            resettable(Schema::choice_described(&[
+                ("tonal", "Highlight the model and alerts"),
+                ("vivid", "Use the palette color for every role"),
+            ]))
+            .title("Color style")
+            .default("tonal"),
+        )
+        .prop(
             "icons",
-            Schema::choice(ICONS)
+            resettable(Schema::choice(ICONS))
                 .title("Icons")
                 .describe("nerd needs a Nerd Font; the preset's without it."),
         )
         .prop(
             "layout",
-            Schema::choice_described(&[
+            resettable(Schema::choice_described(&[
                 ("spread", "fill pushes the rest to the right"),
                 ("compact", "No flexible gaps"),
+                ("center", "Center each row without flexible gaps"),
+                ("right", "Align each row to the right"),
                 ("stacked", "fill starts a new line"),
-            ])
+            ]))
             .title("Alignment")
             .default("spread"),
+        )
+        .prop(
+            "contextBarStyle",
+            resettable(Schema::choice(crate::segments::METER_STYLES))
+                .title("Context meter")
+                .describe("Presets with a meter use line. Other layouts use braille."),
+        )
+        .prop(
+            "rightPadding",
+            Schema::integer()
+                .min(0)
+                .max(40)
+                .title("Right padding")
+                .describe("Reserved columns after builtin rows.")
+                .default(0),
         )
         .prop(
             "fastModeDisplay",
@@ -250,6 +224,7 @@ pub fn schema() -> Schema {
             Schema::any_of([
                 Schema::array(Schema::array(item())).title("Rows"),
                 Schema::array(item()).title("One row"),
+                Schema::null().title("Use preset"),
             ])
             .title("Modules")
             .describe("Rows of segments, or one row; the preset's without it.")
@@ -265,7 +240,7 @@ pub fn schema() -> Schema {
         )
         .prop(
             "separator",
-            Schema::string()
+            resettable(Schema::string())
                 .title("Separator")
                 .describe("Text between segments; the preset's or the shape's without it.")
                 .examples([json!(" · ")]),

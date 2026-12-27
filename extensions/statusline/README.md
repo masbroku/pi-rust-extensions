@@ -17,6 +17,34 @@ A footer status line for pi-rust. It replaces the built-in `statusLine` setting 
 
 Use Home and End to jump to the first and last items, or Page Up and Page Down to move ten items. Type to filter a list of choices. In **Modules / order**, use ← and → to move a module, Delete to remove it, or Enter to move it between rows. Ctrl+S applies the layout or badge list. Esc discards the draft. Ctrl+U clears a search. If saving fails, the draft stays open for another attempt.
 
+## Presets and modules
+
+Run `/statusline focus` for a single plain row, `/statusline monitor` for the current tool and context meter, or `/statusline ledger` for routing, cache and cost totals. Use **Palette** to change the colors without changing the layout.
+
+**Pill shape** includes `rail` (a colored vertical mark) and `underline` (colored underlined text). Neither requires a Nerd Font. **Context meter** changes the ten cells of `contextBar` without changing their meaning. Choose `line`, `braille`, `blocks`, `dots` or `ascii`. If the current layout has no bar, select `contextBar` in **Context display** first. **Right padding** reserves columns at the right edge of builtin rows, including the activity row. Both margins accept 0–40 columns in JSON.
+
+```json
+{
+  "type": "builtin",
+  "preset": "monitor",
+  "theme": "tidepool",
+  "contextBarStyle": "blocks",
+  "padding": 1,
+  "rightPadding": 1
+}
+```
+
+Choose **Modules / order** to place these individually:
+
+| Module | Shows |
+| --- | --- |
+| `modelName` | Model display name, or its ID when no name is available |
+| `routedModel` | Destination model and its thinking level when routed |
+| `activeTools` | One running tool name and the count of additional calls, such as `read +2`. No arguments or results. |
+| `contextRatio` | Context tokens and window size, such as `32k / 128k` |
+| `cacheRead` | Tokens read from cache, hidden at zero |
+| `cacheWrite` | Tokens written to cache, hidden at zero |
+
 ## Extension activity
 
 The builtin footer adds a row when an extension reports activity. The row disappears when every summary clears. On narrow terminals it drops chip decoration and shortens state labels: ● running, ◌ queued, ✓ completed, ✗ failed, ■ killed, ◷ timed out.
@@ -59,7 +87,7 @@ Use `/fast` to change speed. In builtin and imported Codex layouts, **Fast indic
 | When supported | `available` | Also show **Fast off** on supported models using normal speed. |
 | Hidden | `hidden` | Omit the indicator. |
 
-The indicator follows the first `model` or `modelWithReasoning` module and its adjacent thinking level. Add a `fastMode` module to place it elsewhere or give it a custom color. For example:
+The indicator follows the first `model`, `modelName` or `modelWithReasoning` module and its adjacent thinking level. Add a `fastMode` module to place it elsewhere or give it a custom color. For example:
 
 ```json
 {
@@ -72,9 +100,9 @@ Pi v0.13.8 and earlier do not report Fast Mode to extensions. On these hosts the
 
 ## Config
 
-`~/.pi/agent/ext/statusline.json` (global) and `<cwd>/.pi/ext/statusline.json` (project, wins per key). The keys are: `type`, `preset`, `chip` (`style`), `theme`, `icons`, `layout`, `fastModeDisplay`, `activityDisplay`, `segments`, `separator`, `colors`, `padding`, `command`, `refreshInterval`. In a git worktree without this file, the main checkout's copy applies.
+`~/.pi/agent/ext/statusline.json` (global) and `<cwd>/.pi/ext/statusline.json` (project, wins per key). The keys are: `type`, `preset`, `chip` (`style`), `theme`, `colorStyle`, `icons`, `layout`, `contextBarStyle`, `rightPadding`, `fastModeDisplay`, `activityDisplay`, `segments`, `separator`, `colors`, `padding`, `command`, `refreshInterval`. In a git worktree without this file, the main checkout's copy applies.
 
-The project editor previews inherited values. Choosing a project preset resets inherited layout and style overrides for that project.
+The project editor previews inherited values. Choosing a project preset resets inherited layout and style overrides for that project. Choosing **preset** for just the shape, palette, icons or separator resets only that setting. The editor writes `null` to mask a global override; deleting the key inherits the global value again.
 
 Without either file, the old `statusLine` setting applies (through `settings.get`, with `command` from `~/.pi/agent/settings.json` only). Without that too, the `minimal` preset applies.
 
@@ -82,17 +110,45 @@ In a project that is not trusted, `command` and the `command`, `claude`, and `cu
 
 ## Builtin spacing
 
-Crowded rows shorten paths and session names inside the badge before drawing its edges. Context bars can collapse to a percentage. Secondary modules yield space to the model, thinking level, and Fast Mode. Rounded caps supply their own padding. Adjacent Powerline or slanted badges with identical fills have a visible gap.
+Block, rounded, Powerline and slanted badges touch by default. Rounded caps wrap the whole group. Powerline and slanted shapes use a thin divider when adjacent fills match. **Separator** adds a gap or symbol between badges. Choose **none** (`"separator": ""`) to join them again.
 
-Named palettes adjust low-contrast text for Pi's light or dark appearance. Chip fills, terminal tokens and explicit color overrides keep their configured colors.
+**Alignment** controls each row. `spread` pushes modules after `fill` to the right, even if the left side is empty. `stacked` breaks at `fill`. The other modes ignore `fill`: `compact` groups badges on the left, `center` centers the group, and `right` aligns it to the right. Margins apply before alignment.
+
+In **Modules / order**, press Enter on a module, then choose **width ≥ 80** to hide it below 80 columns. Choose **always show** to remove that limit. Ctrl+S saves the layout. In JSON, `minWidth` accepts any nonnegative number of whole terminal columns, including margins:
+
+```json
+{
+  "preset": "powerline",
+  "segments": [
+    "dir", {"segment": "branch", "minWidth": 60},
+    "fill", "modelWithReasoning", {"segment": "contextBar", "minWidth": 80}
+  ]
+}
+```
+
+The width check happens before fitting. If space is still tight, the renderer can shorten paths, session names and model labels, reduce a context bar to its percentage, or omit secondary badges. A hidden activity module does not reappear on the automatic row.
+
+**Color style** (`colorStyle`) defaults to `tonal`. The model uses the palette accent. The other badges use related shades until context or usage reaches a warning threshold. Choose `vivid` for the original per-module colors. For the copper Powerline look, set `{"preset":"powerline","theme":"pi-rust","colorStyle":"vivid","icons":"unicode","contextBarStyle":"braille"}`.
+
+Named palettes adjust low-contrast text for Pi's light or dark appearance. Terminal tokens and explicit badge colors take precedence.
 
 ## Badge colors
 
 Open `/statusline`, choose a scope, then choose **Badge colors**. Select a badge by its row and position to change its background or text color. Two copies of the same module can have different colors. Literal text badges can also have their own colors.
 
-Choose a color token, a swatch, or a custom `#rrggbb` color. The footer previews the highlighted color. Apply saves the badge colors; Esc discards unsaved changes. Reset removes that badge's background and text overrides and restores its inherited colors. Backgrounds appear on block, rounded, powerline, and slanted shapes. Plain, brackets, and dot shapes use text colors.
+Choose a color token, a swatch, or a custom `#rrggbb` color. The footer previews the highlighted color. Apply saves the badge colors; Esc discards unsaved changes. Reset removes that badge's background and text overrides and restores its inherited colors. Backgrounds appear on block, rounded, powerline, and slanted shapes. Plain, brackets, dot, rail, and underline shapes use text colors.
 
-The **Palette** list includes `ocean`, `forest`, `sunset`, `pastel`, `high-contrast`, and `paper`, alongside the existing palettes. A palette sets the default badge colors. Filled badges pick dark or light text for contrast unless you set a text color yourself.
+**Palette** shows labeled badges for the highlighted scheme and swatches for the others. On a narrow terminal the preview shrinks to three badges or six swatches. Type a name, color or style such as `blue`, `muted` or `dark` to filter the list. The footer previews your current layout; Enter saves and Esc cancels.
+
+| Look | Palettes to try |
+| --- | --- |
+| Dark with one bright accent | `carbon`, `midnight`, `signal` |
+| Muted and warm | `everforest`, `kanagawa`, `espresso`, `velvet` |
+| Light backgrounds | `catppuccin-latte`, `rose-pine-dawn`, `frost`, `paper` |
+| Vivid colors | `synthwave`, `cobalt`, `citrus`, `aurora` |
+| Soft colors | `orchid`, `tidepool`, `pastel`, `nord` |
+
+Filled badges pick dark or light text against the displayed background unless you set a text color yourself. In 256-color mode the renderer chooses between the terminal's color cube and its grayscale ramp before checking contrast.
 
 For example, this draws two model badges with different colors:
 
@@ -126,7 +182,7 @@ When pi reports the login of its latest request for the model (footer data `sess
 - Hidden for other providers, for a provider without a login or with a fetch error, and under pi versions without `usage.get` (pi-rust 0.8.2 and older).
 - The extension checks for visible usage modules every two seconds and redraws when the reply arrives. It asks pi for the usage once a minute at most after runs and after a window resets, and every 15 minutes otherwise. It does not ask before a `retry-after` time (at most an hour), and a run does not make it ask for a login without usage data. It never bypasses pi's cache, which keeps each result for 60 seconds (5 minutes for `google-antigravity`), so other extensions' reads count too.
 
-`contextBar` shows the context use as 10 braille cells that fill from left to right in steps of 5%, for example `⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀ 65%`. Each cell is blank (U+2800), half (`⡇`), or full (`⣿`).
+`contextBar` fills ten cells from left to right in steps of 5%. Presets that include the meter use `line` by default, with a lighter stroke for the unused track (`━━━━╾───── 45%`). Adding the meter to a preset without one keeps the `braille` default (`⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀ 65%`). Set `contextBarStyle` to override either default.
 
 - Parts: under pi-rust hosts with `ctx.getContextBreakdown`, the cells are split by part of the context: system prompt, built-in tools, extension tools, MCP tools, context files, skills, user messages, assistant messages, and tool results. Each part has a mild shade of the segment color, and a cell has the shade of the part that fills its left half.
 - The extension asks pi for the breakdown only while a line shows `contextBar`: at the session start and after each turn, a compaction, a tree move, or a model change.

@@ -27,7 +27,7 @@ impl BuiltinStatusLine {
         if pieces.is_empty() {
             return None;
         }
-        let full = join(self.chip, &pieces, &self.separator, false);
+        let full = join(self.chip, &pieces, &self.separator, self.layout == "right");
         if visible_width(&full) <= width {
             return Some(full);
         }

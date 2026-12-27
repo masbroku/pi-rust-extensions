@@ -185,18 +185,8 @@ impl ThemeColor {
     }
 }
 
-fn ansi256([r, g, b]: [u8; 3]) -> u8 {
-    let cube = |c: u8| {
-        if c < 48 {
-            0
-        } else if c < 115 {
-            1
-        } else {
-            (c - 35) / 40
-        }
-    };
-    16 + 36 * cube(r) + 6 * cube(g) + cube(b)
-}
+mod indexed;
+use indexed::ansi256;
 
 fn sgr(base: u8, rgb: [u8; 3]) -> String {
     let [r, g, b] = rgb;
@@ -204,6 +194,12 @@ fn sgr(base: u8, rgb: [u8; 3]) -> String {
         ColorMode::Truecolor => format!("\x1b[{base};2;{r};{g};{b}m"),
         ColorMode::Ansi256 => format!("\x1b[{base};5;{}m", ansi256(rgb)),
     }
+}
+
+pub(crate) fn mix(base: [u8; 3], accent: [u8; 3], percent: u16) -> [u8; 3] {
+    std::array::from_fn(|i| {
+        ((u16::from(base[i]) * (100 - percent) + u16::from(accent[i]) * percent) / 100) as u8
+    })
 }
 
 /// A mild variation of `base` for part `index` of `count`: the hue turns 12 degrees and the
@@ -259,6 +255,11 @@ fn hsl_to_rgb(hue: f64, saturation: f64, lightness: f64) -> [u8; 3] {
 
 pub fn foreground(rgb: [u8; 3]) -> String {
     sgr(38, rgb)
+}
+
+// A solid joint disappears if the terminal maps both fills to the same color.
+pub(crate) fn same_fill(a: [u8; 3], b: [u8; 3]) -> bool {
+    a == b || (mode() == ColorMode::Ansi256 && ansi256(a) == ansi256(b))
 }
 
 pub fn background(rgb: [u8; 3]) -> String {

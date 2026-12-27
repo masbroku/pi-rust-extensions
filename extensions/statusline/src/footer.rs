@@ -135,7 +135,7 @@ impl Footer {
         }
     }
 
-    /// Records an event's ctx and what it says about compaction and the cache.
+    /// Records the session snapshot and transient tool, compaction and cache state.
     pub fn observe(&self, ev: &EventCtx) {
         let mut state = self.lock();
         if state
@@ -144,12 +144,17 @@ impl Footer {
             .is_some_and(|ctx| ctx.session_id != ev.snapshot().session_id)
         {
             state.extras.activity.clear();
+            state.extras.active_tools.clear();
         }
         state.ctx = Some((*ev.snapshot()).clone());
         match ev.name() {
             "session_start" => {
+                state.extras.active_tools.clear();
                 state.extras.compacting = false;
                 state.extras.cache_hit_rate = None;
+            }
+            "tool_execution_start" | "tool_execution_end" | "agent_end" => {
+                activity::observe_tools(&mut state.extras.active_tools, ev);
             }
             "session_before_compact" => state.extras.compacting = true,
             "session_compact" => state.extras.compacting = false,
@@ -188,7 +193,8 @@ impl Footer {
     pub fn observe_footer(&self, footer: Value) {
         if let Some(ctx) = self.lock().ctx.as_mut() {
             // The event snapshot predates the updated context totals in this notification.
-            if footer["sessionStats"].get("contextTokens").is_some() {
+            let stats = &footer["sessionStats"];
+            if stats.get("contextTokens").is_some() || stats.get("contextPercent").is_some() {
                 ctx.context_usage = None;
             }
             ctx.footer = Some(footer);

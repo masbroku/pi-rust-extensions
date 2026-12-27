@@ -10,7 +10,7 @@ use super::fit::Row;
 fn model(item: &Item) -> bool {
     matches!(
         item.kind,
-        ItemKind::Segment(Segment::Model | Segment::ModelWithReasoning)
+        ItemKind::Segment(Segment::Model | Segment::ModelName | Segment::ModelWithReasoning)
     )
 }
 
@@ -24,26 +24,26 @@ fn thinking(item: &Item) -> bool {
 impl BuiltinStatusLine {
     /// Insert the default indicator only at render time, leaving saved layouts intact.
     pub fn render(&self, snapshot: &StatusSnapshot, width: usize) -> Vec<String> {
-        if width <= self.padding {
+        if width <= self.padding + self.right_padding {
             return Vec::new();
         }
-        let inner = width - self.padding;
+        let inner = width - self.padding - self.right_padding;
         let pad = " ".repeat(self.padding);
         let mut automatic = !self.shows(Segment::FastMode) && self.show_fast(snapshot);
         let mut lines = Vec::new();
         for line in &self.lines {
-            let mut expanded;
-            let mut row = line.as_slice();
-            if automatic && let Some(index) = line.iter().position(model) {
-                let thinking = line
+            let mut row = std::borrow::Cow::Borrowed(line.as_slice());
+            if line.iter().any(|item| item.min_width > width) {
+                row.to_mut().retain(|item| item.min_width <= width);
+            }
+            if automatic && let Some(index) = row.iter().position(model) {
+                let thinking = row
                     .get(index + 1)
                     .is_some_and(|item| item.kind == ItemKind::Segment(Segment::Thinking));
-                expanded = line.clone();
-                expanded.insert(
+                row.to_mut().insert(
                     index + 1 + usize::from(thinking),
                     Item::segment(Segment::FastMode),
                 );
-                row = &expanded;
                 automatic = false;
             }
             for items in row.split(|item| self.layout == "stacked" && item.is_fill()) {
@@ -53,9 +53,20 @@ impl BuiltinStatusLine {
             }
         }
         if let Some(activity) = self.activity_row(snapshot, inner) {
-            lines.push(format!("{pad}{activity}"));
+            let text = self.align(activity, inner, false);
+            lines.push(format!("{pad}{text}"));
         }
         lines
+    }
+
+    fn align(&self, text: String, width: usize, right_only: bool) -> String {
+        let spaces = match self.layout.as_str() {
+            "center" => width.saturating_sub(visible_width(&text)) / 2,
+            "right" => width.saturating_sub(visible_width(&text)),
+            _ if right_only => width.saturating_sub(visible_width(&text)),
+            _ => return text,
+        };
+        format!("{}{text}", " ".repeat(spaces))
     }
 
     pub(super) fn show_fast(&self, snapshot: &StatusSnapshot) -> bool {
@@ -77,22 +88,27 @@ impl BuiltinStatusLine {
     ) -> Option<String> {
         let split = line
             .iter()
-            .position(|item| self.layout != "compact" && item.is_fill())
+            .position(|item| {
+                !matches!(self.layout.as_str(), "compact" | "center" | "right") && item.is_fill()
+            })
             .unwrap_or(line.len());
         let mut row = Row::new(self, line, split, snapshot);
         if row.is_empty() {
             return None;
         }
-        if let Some(text) = row.fit(width) {
-            return Some(text);
-        }
-        // Below the minimum chip widths keep the controls, even without decoration.
-        if line.iter().any(|item| {
+        let fitted = row.fit(width, snapshot);
+        let right_only = row.right_only();
+        let text = if fitted {
+            row.draw(width)
+        } else if line.iter().any(|item| {
             thinking(item) || model(item) || item.kind == ItemKind::Segment(Segment::FastMode)
         }) {
-            return Some(self.compact_model(line, snapshot, width));
-        }
-        Some(row.plain(width))
+            // Below minimum chip widths keep the controls without decoration.
+            self.compact_model(line, snapshot, width)
+        } else {
+            row.plain(width)
+        };
+        (!text.is_empty()).then(|| self.align(text, width, right_only))
     }
 
     fn compact_model(&self, items: &[Item], snapshot: &StatusSnapshot, width: usize) -> String {
@@ -122,19 +138,27 @@ impl BuiltinStatusLine {
                 suffix = format!("{level} {suffix}");
             }
         }
+        let model_label = snapshot.model.as_ref().map(|m| {
+            if items
+                .iter()
+                .any(|i| i.kind == ItemKind::Segment(Segment::ModelName))
+            {
+                &m.name
+            } else {
+                &m.id
+            }
+        });
         if suffix.is_empty() {
-            return snapshot
-                .model
-                .as_ref()
-                .map(|model| truncate(&model.id, width))
+            return model_label
+                .map(|name| truncate(name, width))
                 .unwrap_or_default();
         }
         let space = width.saturating_sub(visible_width(&suffix) + 1);
         if space > 1
             && items.iter().any(model)
-            && let Some(model) = &snapshot.model
+            && let Some(name) = model_label
         {
-            return format!("{} {suffix}", truncate(&model.id, space));
+            return format!("{} {suffix}", truncate(name, space));
         }
         suffix
     }

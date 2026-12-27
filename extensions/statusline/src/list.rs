@@ -3,6 +3,7 @@
 use pi_ext_sdk::Key;
 
 mod render;
+mod samples;
 
 const VISIBLE: usize = 10;
 
@@ -54,6 +55,27 @@ pub fn value_label(value: &str) -> &str {
 }
 
 fn choice_help(id: &str, value: &str) -> Option<&'static str> {
+    if id == "theme" {
+        return crate::themes::description(value);
+    }
+    if id == "layout" {
+        return match value {
+            "spread" => Some("Move modules after fill to the right"),
+            "compact" => Some("Group modules on the left"),
+            "center" => Some("Center each row between margins"),
+            "right" => Some("Group modules on the right"),
+            "stacked" => Some("Start a new row at fill"),
+            _ => None,
+        };
+    }
+    if id == "preset" {
+        return match value {
+            "focus" => Some("One row with model and context"),
+            "monitor" => Some("Live tools and a context meter"),
+            "ledger" => Some("Routing, cache and cost totals"),
+            _ => None,
+        };
+    }
     if id == "activityDisplay" {
         return match value {
             "auto" => Some("Add a row for unplaced activity"),
@@ -62,10 +84,22 @@ fn choice_help(id: &str, value: &str) -> Option<&'static str> {
             _ => None,
         };
     }
+    if value.starts_with("width ≥ ") {
+        return Some("Hide below this terminal width");
+    }
+    if value == "always show" {
+        return Some("Remove the minimum width");
+    }
     if !id.starts_with("add:") {
         return None;
     }
     match value {
+        "modelName" => Some("Model display name"),
+        "routedModel" => Some("Routed model and thinking level"),
+        "cacheRead" => Some("Tokens read from cache"),
+        "cacheWrite" => Some("Tokens written to cache"),
+        "contextRatio" => Some("Context tokens / window size"),
+        "activeTools" => Some("Running tool and parallel count"),
         "subagents" => Some("Activity: running and queued agents"),
         "backgroundTasks" => Some("Activity: background task counts"),
         "daemon" => Some("Activity: daemon session status"),
@@ -130,16 +164,33 @@ impl SettingsList {
     fn filtered(&self, submenu: &Submenu) -> Vec<String> {
         let filter = submenu.filter.to_lowercase();
         let item = &self.items[submenu.item];
-        item.values
-            .iter()
-            .filter(|value| {
-                filter.is_empty()
-                    || value.to_lowercase().contains(&filter)
-                    || value_label(value).to_lowercase().contains(&filter)
-                    || choice_help(&item.id, value)
-                        .is_some_and(|text| text.to_lowercase().contains(&filter))
-            })
-            .cloned()
+        if filter.is_empty() {
+            return item.values.clone();
+        }
+        // A match in a description must not displace a typed choice like "right".
+        let mut matches = Vec::new();
+        for value in &item.values {
+            let name = value.to_lowercase();
+            let label = value_label(value).to_lowercase();
+            let rank = if name == filter || label == filter {
+                0
+            } else if name.starts_with(&filter) || label.starts_with(&filter) {
+                1
+            } else if name.contains(&filter) || label.contains(&filter) {
+                2
+            } else if choice_help(&item.id, value)
+                .is_some_and(|text| text.to_lowercase().contains(&filter))
+            {
+                3
+            } else {
+                continue;
+            };
+            matches.push((rank, value));
+        }
+        matches.sort_by_key(|(rank, _)| *rank);
+        matches
+            .into_iter()
+            .map(|(_, value)| value.clone())
             .collect()
     }
 

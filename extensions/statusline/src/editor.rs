@@ -25,6 +25,7 @@ pub fn is_context(segment: Segment) -> bool {
             | Segment::ContextRemaining
             | Segment::ContextWindow
             | Segment::ContextBar
+            | Segment::ContextRatio
             | Segment::ContextTokens
             | Segment::ContextHeadroom
     )
@@ -47,7 +48,9 @@ pub fn edit_value(current: &Value, id: &str, selected: &str, home: &Path) -> Res
         "segments" => {
             value[id] = serde_json::from_str(selected).map_err(|error| error.to_string())?
         }
-        "padding" => value[id] = json!(selected.parse::<u8>().map_err(|error| error.to_string())?),
+        "padding" | "rightPadding" => {
+            value[id] = json!(selected.parse::<u8>().map_err(|error| error.to_string())?)
+        }
         "context" => {
             let mut lines = badge_lines(&value);
             let mut replaced = false;
@@ -156,10 +159,11 @@ impl StatusLineEditor {
             return Ok(value);
         }
         let mut value = edit_value(&self.value, id, selected, &self.home)?;
-        if id == "preset" {
-            // A removed project key inherits the global override; null restores the preset.
+        // Removing a key would expose the global override instead of the preset.
+        if id == "preset" || selected == "preset" {
             for key in PRESET_OVERRIDES {
-                if self.defaults.get(key).is_some() {
+                let reset = id == "preset" || key == id || (id == "chip" && key == "style");
+                if reset && self.defaults.get(key).is_some() {
                     value[key] = Value::Null;
                 }
             }

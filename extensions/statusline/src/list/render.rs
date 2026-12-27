@@ -1,35 +1,7 @@
 use pi_ext_sdk::style::{self, truncate, visible_width};
 
 use super::{SettingItem, SettingsList, VISIBLE, value_label};
-use crate::colors::{RESET, ThemeColor, foreground};
-use crate::themes::{Palette, Role, parse_badge_hex};
-
-fn color_sample(id: &str, value: &str) -> Option<String> {
-    match id {
-        "theme" => {
-            let palette = Palette::named(value)?;
-            let mut sample = String::new();
-            for role in [
-                Role::Model,
-                Role::Thinking,
-                Role::Path,
-                Role::ContextOk,
-                Role::ContextWarn,
-            ] {
-                sample.push_str(&foreground(palette.rgb(role)));
-                sample.push('■');
-            }
-            sample.push_str(RESET);
-            Some(sample)
-        }
-        "foreground" | "background" => {
-            let rgb = parse_badge_hex(value)
-                .or_else(|| ThemeColor::from_name(value).map(ThemeColor::rgb))?;
-            Some(format!("{}■■{RESET}", foreground(rgb)))
-        }
-        _ => None,
-    }
-}
+use crate::colors::ThemeColor;
 
 fn fitting_hint(width: usize, hints: &[&'static str]) -> &'static str {
     hints
@@ -118,8 +90,12 @@ impl SettingsList {
                     } else {
                         label.to_string()
                     };
-                    if let Some(sample) = color_sample(&item.id, value) {
-                        let column = 17.min(width.saturating_sub(visible_width(&sample) + 2));
+                    if let Some(sample) =
+                        self.choice_sample(&item.id, value, width, index == submenu.cursor)
+                    {
+                        let preferred = if item.id == "theme" { 20 } else { 17 };
+                        let column =
+                            preferred.min(width.saturating_sub(visible_width(&sample) + 2));
                         if visible_width(&text) < column {
                             text = format!("{}{sample}", style::fit(&text, column));
                         }

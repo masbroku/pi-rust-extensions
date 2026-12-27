@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pi_ext_sdk::activity::{CHANNEL, SYNC};
@@ -59,6 +60,26 @@ impl Footer {
         }
         entries.insert(id.to_owned(), text);
         true
+    }
+}
+
+/// Keep only sanitized names. Arguments and results never enter the activity display.
+pub(super) fn observe_tools(tools: &mut BTreeMap<String, String>, ev: &EventCtx) {
+    if ev.name() == "agent_end" {
+        tools.clear();
+        return;
+    }
+    let Some(id) = ev.event()["toolCallId"].as_str() else {
+        return;
+    };
+    if ev.name() == "tool_execution_end" {
+        tools.remove(id);
+    } else if let Some(name) = ev.event()["toolName"]
+        .as_str()
+        .map(clean)
+        .filter(|name| !name.is_empty())
+    {
+        tools.insert(id.to_owned(), name);
     }
 }
 

@@ -22,6 +22,10 @@ pub struct StatusLineSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub padding: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub right_padding: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_bar_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh_interval: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preset: Option<String>,
@@ -32,6 +36,8 @@ pub struct StatusLineSettings {
     pub style: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_style: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icons: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -125,18 +131,19 @@ impl StatusLineConfig {
     }
 }
 
-pub(crate) const PRESET_OVERRIDES: [&str; 7] = [
+pub(crate) const PRESET_OVERRIDES: [&str; 9] = [
     "chip",
     "style",
     "theme",
+    "colorStyle",
     "icons",
     "segments",
     "separator",
     "layout",
+    "contextBarStyle",
 ];
 
-/// The `statusLine` value after `/statusline <choice>`. A preset clears `chip`, `style`,
-/// `theme`, `icons`, `segments`, `layout`, and `separator`; other overrides stay.
+/// A preset resets its appearance and layout but retains padding and display policies.
 pub fn status_line_choice(current: Option<Value>, choice: &str) -> Result<Value, String> {
     let mut object = match current {
         Some(Value::Object(object)) => object,
