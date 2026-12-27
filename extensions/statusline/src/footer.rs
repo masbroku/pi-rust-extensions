@@ -159,7 +159,7 @@ impl Footer {
             "session_before_compact" => state.extras.compacting = true,
             "session_compact" => state.extras.compacting = false,
             "message_end" => {
-                let message = ev.event().get("message").cloned().unwrap_or(Value::Null);
+                let message = &ev.event()["message"];
                 if message.get("role").and_then(Value::as_str) == Some("assistant")
                     && let Some(usage) = message.get("usage")
                 {
@@ -278,28 +278,26 @@ impl Footer {
         let width = host.surface_width("footer").unwrap_or(DEFAULT_WIDTH);
         let lines = {
             let mut state = self.lock();
-            let Some(ctx) = state.ctx.clone() else { return };
-            let snapshot = StatusSnapshot::from_ctx(&ctx, &state.extras);
-            let config = match &state.preview {
-                Some(preview) => preview.clone(),
-                None => state.config.clone(),
+            let Some(ctx) = state.ctx.as_ref() else {
+                return;
             };
-            match config {
+            let snapshot = StatusSnapshot::from_ctx(ctx, &state.extras);
+            match state.preview.as_ref().unwrap_or(&state.config) {
                 None => None,
                 Some(StatusLineConfig::Builtin(builtin)) => {
-                    Some(render_builtin(&builtin, &snapshot, width))
+                    Some(render_builtin(builtin, &snapshot, width))
                 }
                 Some(StatusLineConfig::Command(config)) => {
-                    let command = &config;
+                    let padding = config.padding;
                     let key = (status_payload(&snapshot).to_string(), width);
                     if state.command_key.as_ref() != Some(&key) {
+                        let command = config.clone();
                         let first = state.command_key.is_none() && state.output.is_none();
                         state.command_key = Some(key.clone());
                         state.generation += 1;
                         let (footer, host, generation) =
                             (self.clone(), host.clone(), state.generation);
-                        let cwd = snapshot.cwd.clone();
-                        let command = command.clone();
+                        let cwd = snapshot.cwd;
                         tokio::spawn(async move {
                             if !first {
                                 tokio::time::sleep(DEBOUNCE).await;
@@ -322,7 +320,7 @@ impl Footer {
                         });
                     }
                     match &state.output {
-                        Some(output) => Some(fit_output(output, config.padding, width)),
+                        Some(output) => Some(fit_output(output, padding, width)),
                         None => return,
                     }
                 }
@@ -332,19 +330,12 @@ impl Footer {
     }
 
     async fn send(&self, host: &Host, lines: Option<Vec<String>>) {
-        let unchanged = {
+        {
             let mut state = self.lock();
-            let current = lines.clone().unwrap_or_default();
-            let unchanged = match (&state.sent, &lines) {
-                (None, None) => true,
-                (Some(sent), Some(_)) => *sent == current,
-                _ => false,
-            };
+            if state.sent == lines {
+                return;
+            }
             state.sent = lines.clone();
-            unchanged
-        };
-        if unchanged {
-            return;
         }
         let result = match lines {
             Some(lines) => host.set_footer(lines).await,

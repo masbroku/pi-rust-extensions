@@ -170,7 +170,10 @@ impl BuiltinStatusLine {
             .or(icon.filter(|_| !fast || active))
             .filter(|icon| !icon.is_empty());
         let start = icon.map_or(0, |icon| icon.chars().count() + 1);
-        let text = icon.map_or(text.clone(), |icon| format!("{icon} {text}"));
+        let text = match icon {
+            Some(icon) => format!("{icon} {text}"),
+            None => text,
+        };
         let text = if active { bold(&text) } else { text };
         let bar = match &item.kind {
             ItemKind::Segment(Segment::ContextBar)
@@ -192,8 +195,9 @@ impl BuiltinStatusLine {
             ItemKind::Segment(segment) => Some(segment),
             ItemKind::Text(_) => None,
         };
-        let fallback = Palette::named("pi-rust").expect("pi-rust theme");
-        let palette = self.palette.as_ref().unwrap_or(&fallback);
+        static FALLBACK: std::sync::LazyLock<Palette> =
+            std::sync::LazyLock::new(|| Palette::named("pi-rust").expect("pi-rust theme"));
+        let palette = self.palette.as_ref().unwrap_or_else(|| &FALLBACK);
         let display_role = match segment {
             Some(Segment::Logo | Segment::Provider | Segment::RoutedModel) if !self.vivid => {
                 Role::Meta
