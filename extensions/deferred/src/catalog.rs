@@ -135,10 +135,11 @@ fn plan_tools(input: &Inputs, plan: &mut Plan) {
                     continue;
                 }
                 let removed = input.removed.contains(name);
-                let explicit = input
-                    .config
-                    .rule(Kind::Tool, name)
-                    .is_some_and(|rule| rule.source != DEFAULT_RULE_SOURCE);
+                let explicit = input.config.rule(Kind::Tool, name).is_some_and(|rule| {
+                    // A broad pattern must not declare the MCP tools pi keeps undeclared.
+                    rule.source != DEFAULT_RULE_SOURCE
+                        && (rule.pattern == name || !is_undeclared(tool))
+                });
                 if removed || explicit {
                     plan.active.push(name.to_owned());
                 }

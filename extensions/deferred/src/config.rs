@@ -17,7 +17,7 @@ pub const DEFAULT_MAX_RESULTS: usize = 5;
 /// How one item reaches the model.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Mode {
-    /// Loaded as pi would load it.
+    /// Loaded; an explicit rule also activates a tool that starts inactive.
     #[default]
     On,
     /// Only the name is listed; `deferred_search` loads it.

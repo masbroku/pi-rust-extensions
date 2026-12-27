@@ -52,7 +52,7 @@
                 "choices": [
                   {
                     "value": "on",
-                    "description": "Loaded as usual"
+                    "description": "Loaded; tools that start inactive are activated"
                   },
                   {
                     "value": "names",
@@ -175,7 +175,7 @@
                     "off"
                   ],
                   "x-enumDescriptions": [
-                    "Loaded as usual",
+                    "Loaded; tools that start inactive are activated",
                     "Listed by name; deferred_search loads it",
                     "Not listed; deferred_search finds and loads it",
                     "Not in the prompt, not searchable, and blocked"
@@ -222,7 +222,7 @@
                     "off"
                   ],
                   "x-enumDescriptions": [
-                    "Loaded as usual",
+                    "Loaded; tools that start inactive are activated",
                     "Listed by name; deferred_search loads it",
                     "Not listed; deferred_search finds and loads it",
                     "Skills only: out of the prompt and search; /skill:name still runs",
@@ -271,7 +271,7 @@
                     "off"
                   ],
                   "x-enumDescriptions": [
-                    "Loaded as usual",
+                    "Loaded; tools that start inactive are activated",
                     "Listed by name; deferred_search loads it",
                     "Not listed; deferred_search finds and loads it",
                     "Not in the prompt, not searchable, and blocked"
@@ -316,7 +316,7 @@
                     "off"
                   ],
                   "x-enumDescriptions": [
-                    "Loaded as usual",
+                    "Loaded; tools that start inactive are activated",
                     "Listed by name; deferred_search loads it",
                     "Not listed; deferred_search finds and loads it",
                     "Not in the prompt, not searchable, and blocked"
@@ -390,7 +390,7 @@
                           "off"
                         ],
                         "x-enumDescriptions": [
-                          "Loaded as usual",
+                          "Loaded; tools that start inactive are activated",
                           "Listed by name; deferred_search loads it",
                           "Not listed; deferred_search finds and loads it",
                           "Not in the prompt, not searchable, and blocked"
@@ -437,7 +437,7 @@
                           "off"
                         ],
                         "x-enumDescriptions": [
-                          "Loaded as usual",
+                          "Loaded; tools that start inactive are activated",
                           "Listed by name; deferred_search loads it",
                           "Not listed; deferred_search finds and loads it",
                           "Skills only: out of the prompt and search; /skill:name still runs",
@@ -486,7 +486,7 @@
                           "off"
                         ],
                         "x-enumDescriptions": [
-                          "Loaded as usual",
+                          "Loaded; tools that start inactive are activated",
                           "Listed by name; deferred_search loads it",
                           "Not listed; deferred_search finds and loads it",
                           "Not in the prompt, not searchable, and blocked"
@@ -531,7 +531,7 @@
                           "off"
                         ],
                         "x-enumDescriptions": [
-                          "Loaded as usual",
+                          "Loaded; tools that start inactive are activated",
                           "Listed by name; deferred_search loads it",
                           "Not listed; deferred_search finds and loads it",
                           "Not in the prompt, not searchable, and blocked"
@@ -633,7 +633,7 @@
                     "off"
                   ],
                   "x-enumDescriptions": [
-                    "Loaded as usual",
+                    "Loaded; tools that start inactive are activated",
                     "Listed by name; deferred_search loads it",
                     "Not listed; deferred_search finds and loads it",
                     "Not in the prompt, not searchable, and blocked"
@@ -680,7 +680,7 @@
                     "off"
                   ],
                   "x-enumDescriptions": [
-                    "Loaded as usual",
+                    "Loaded; tools that start inactive are activated",
                     "Listed by name; deferred_search loads it",
                     "Not listed; deferred_search finds and loads it",
                     "Skills only: out of the prompt and search; /skill:name still runs",
@@ -729,7 +729,7 @@
                     "off"
                   ],
                   "x-enumDescriptions": [
-                    "Loaded as usual",
+                    "Loaded; tools that start inactive are activated",
                     "Listed by name; deferred_search loads it",
                     "Not listed; deferred_search finds and loads it",
                     "Not in the prompt, not searchable, and blocked"
@@ -774,7 +774,7 @@
                     "off"
                   ],
                   "x-enumDescriptions": [
-                    "Loaded as usual",
+                    "Loaded; tools that start inactive are activated",
                     "Listed by name; deferred_search loads it",
                     "Not listed; deferred_search finds and loads it",
                     "Not in the prompt, not searchable, and blocked"
@@ -848,7 +848,7 @@
                           "off"
                         ],
                         "x-enumDescriptions": [
-                          "Loaded as usual",
+                          "Loaded; tools that start inactive are activated",
                           "Listed by name; deferred_search loads it",
                           "Not listed; deferred_search finds and loads it",
                           "Not in the prompt, not searchable, and blocked"
@@ -895,7 +895,7 @@
                           "off"
                         ],
                         "x-enumDescriptions": [
-                          "Loaded as usual",
+                          "Loaded; tools that start inactive are activated",
                           "Listed by name; deferred_search loads it",
                           "Not listed; deferred_search finds and loads it",
                           "Skills only: out of the prompt and search; /skill:name still runs",
@@ -944,7 +944,7 @@
                           "off"
                         ],
                         "x-enumDescriptions": [
-                          "Loaded as usual",
+                          "Loaded; tools that start inactive are activated",
                           "Listed by name; deferred_search loads it",
                           "Not listed; deferred_search finds and loads it",
                           "Not in the prompt, not searchable, and blocked"
@@ -989,7 +989,7 @@
                           "off"
                         ],
                         "x-enumDescriptions": [
-                          "Loaded as usual",
+                          "Loaded; tools that start inactive are activated",
                           "Listed by name; deferred_search loads it",
                           "Not listed; deferred_search finds and loads it",
                           "Not in the prompt, not searchable, and blocked"

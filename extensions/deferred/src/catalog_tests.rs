@@ -87,6 +87,33 @@ fn only_explicit_on_rules_activate_inactive_tools() {
 }
 
 #[test]
+fn wildcard_on_rules_leave_undeclared_tools_alone() {
+    let mut tools = tools();
+    tools[2]["exposure"] = json!("codemode");
+    tools[3]["exposure"] = json!("deferred");
+    let active_with = |rules: Value| {
+        let config = Config::merge([("test", Some(&json!({ "tools": rules })))]);
+        plan(&Inputs {
+            config: &config,
+            tools: &tools,
+            active: &["read".to_owned()],
+            options: &json!({}),
+            context_window: None,
+            loaded: &BTreeSet::new(),
+            removed: &BTreeSet::new(),
+        })
+        .active
+    };
+    assert_eq!(names(&active_with(json!({ "mcp__*": "on" }))), ["read"]);
+    assert_eq!(
+        names(&active_with(
+            json!({ "mcp__*": "on", "mcp__gh__issue": "on", "mcp__gh__pr": "on" })
+        )),
+        ["read", "mcp__gh__issue", "mcp__gh__pr"]
+    );
+}
+
+#[test]
 fn rules_defer_disable_and_add_the_search_tool() {
     let config = json!({ "tools": { "mcp__*": "names", "web_fetch": "off", "read": "deferred" } });
     let active = ["read", "bash", "mcp__gh__issue", "web_fetch", TOOL];
