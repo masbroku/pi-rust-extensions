@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.50] - 2026-12-27
+
+### Added
+
+- **turn-stats:** add per-turn stats (#129) ([ea2141f](https://github.com/yannelli/pi-rust-extensions/commit/ea2141f62a1802e1c985c8b0824b97860194a549))
+
 ## [0.5.49] - 2026-12-27
 
 ### Added
