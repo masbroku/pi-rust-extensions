@@ -34,6 +34,35 @@ impl Fixture {
 }
 
 #[tokio::test]
+async fn disabled_live_fields_skip_streaming_until_enabled() {
+    let mut f = Fixture::new(json!({"components":{"workingLine":{"enabled":false}}})).await;
+    f.event("session_start", json!({})).await;
+    let events = f.last("register.events")["events"].as_array().unwrap();
+    assert!(events.contains(&json!("message_end")));
+    assert!(!events.contains(&json!("message_update")));
+    f.command("format $token_rate").await;
+    assert_eq!(
+        f.last("register.events")["events"],
+        json!(["message_update"])
+    );
+}
+
+#[tokio::test]
+async fn native_footer_uses_current_prompt_width() {
+    let mut f = Fixture::start(json!({}), true).await;
+    f.event("session_start", json!({})).await;
+    f.footer_after("ui.resize", json!({"surface":"footer","width":12}))
+        .await;
+    f.command("footer disable").await;
+    f.event("model_select", json!({})).await;
+    let chat = f.last("ui.setChatStyle");
+    assert_eq!(
+        style::strip(chat["promptMetadata"].as_str().unwrap()),
+        "gpt-5  OpenAI  high"
+    );
+}
+
+#[tokio::test]
 async fn prompt_rail_owns_the_metadata_row() {
     let mut f = Fixture::start(json!({}), true).await;
     f.event("session_start", json!({})).await;
@@ -88,9 +117,13 @@ async fn hidden_statuses_resize_and_change_without_republishing() {
 
 #[tokio::test]
 async fn variable_publisher_updates_and_removes_a_field() {
-    let mut f = Fixture::new(json!({"components":{"footer":{"styles":{"starship":{
-        "format":"$cwd$join_sep($issue)","variables":{"issue":"example:issue"}
-    }}}}}))
+    let mut f = Fixture::initialize(
+        json!({"components":{"footer":{"styles":{"starship":{
+            "format":"$cwd$join_sep($issue)","variables":{"issue":"example:issue"}
+        }}}}}),
+        false,
+        false,
+    )
     .await;
     f.event("session_start", json!({})).await;
     while f

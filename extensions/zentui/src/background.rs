@@ -6,7 +6,7 @@ use std::time::Duration;
 
 impl App {
     pub(super) async fn start(self: Arc<Self>, host: Host) -> Result<()> {
-        if !host.init().is_some_and(|i| i.mode == "tui" && i.has_ui) {
+        if !host.snapshot().as_deref().is_some_and(crate::interactive) {
             return Ok(());
         }
         let app = self.clone();

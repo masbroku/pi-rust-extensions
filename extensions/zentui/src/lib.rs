@@ -47,6 +47,28 @@ const EVENTS: &[&str] = &[
     "agent_settled",
 ];
 
+fn interactive(snapshot: &Snapshot) -> bool {
+    snapshot.has_ui && snapshot.mode.as_deref().is_none_or(|mode| mode == "tui")
+}
+
+fn streams(config: &Config) -> bool {
+    let working = config.working();
+    let editor = &config.components["editor"];
+    let star = config.star();
+    let rate = |value: &Value| config::text(value).contains("token_rate");
+    (working["enabled"] == true
+        && (["tokens", "tokenRate", "thought"]
+            .iter()
+            .any(|key| working["segments"][*key] == true)
+            || (working["turnSummary"] == true
+                && config::text(&working["turnSummaryFormat"]).contains("thought_duration"))))
+        || (config.footer_style() == "starship"
+            && (rate(&star["format"])
+                || (star["responsive"] == true && rate(&star["compactFormat"]))))
+        || (editor["enabled"] == true
+            && rate(&editor["styles"][config::text(&editor["style"])]["metadataFormat"]))
+}
+
 struct App {
     view: Mutex<View>,
     refresh: Notify,
@@ -65,6 +87,9 @@ impl App {
     async fn change(&self, host: &Host, change: command::Change) -> Result<()> {
         let mut view = self.view.lock().await;
         view.config = command::persist(host, change)?;
+        if view.enabled && streams(&view.config) {
+            host.subscribe_events(&["message_update"]).await?;
+        }
         view.generation += 1;
         self.refresh.notify_one();
         view.draw(host).await
@@ -74,28 +99,31 @@ impl App {
         let host = ev.host();
         let mut view = self.view.lock().await;
         if ev.name() == "session_start" {
-            view.start(ev.snapshot(), config::load(&host.agent_dir()));
-            if view.enabled {
-                host.subscribe_events(EVENTS).await?;
+            if !interactive(ev.snapshot()) {
+                view.enabled = false;
+                return Ok(());
             }
+            view.start(ev.snapshot(), config::load(&host.agent_dir()));
+            let live = streams(&view.config);
+            let events: Vec<_> = EVENTS
+                .iter()
+                .copied()
+                .filter(|name| live || *name != "message_update")
+                .collect();
+            host.subscribe_events(&events).await?;
         }
         if ev.name() == "session_shutdown" {
             view.enabled = false;
             view.generation += 1;
             return Ok(());
         }
-        if !view.enabled {
+        if !view.enabled || (ev.name() == "message_update" && !streams(&view.config)) {
             return Ok(());
         }
         let entry = view.observe(&ev);
         if matches!(
             ev.name(),
-            "session_start"
-                | "session_tree"
-                | "session_compact"
-                | "model_select"
-                | "agent_end"
-                | "tool_execution_end"
+            "session_start" | "session_tree" | "session_compact" | "model_select" | "agent_end"
         ) {
             self.refresh.notify_one();
         }

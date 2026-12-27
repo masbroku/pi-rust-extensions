@@ -56,14 +56,16 @@ impl View {
         self.run = Run::default();
         self.generation += 1;
         self.width = None;
-        self.enabled = snapshot.has_ui && snapshot.mode.as_deref().is_none_or(|s| s == "tui");
+        self.enabled = true;
     }
 
     pub fn observe(&mut self, ev: &EventCtx) -> Option<Value> {
-        let previous = self.data.snapshot.footer.take();
-        self.data.snapshot = ev.snapshot().clone();
-        if self.data.snapshot.footer.is_none() {
-            self.data.snapshot.footer = previous;
+        if ev.name() != "message_update" {
+            let previous = self.data.snapshot.footer.take();
+            self.data.snapshot = ev.snapshot().clone();
+            if self.data.snapshot.footer.is_none() {
+                self.data.snapshot.footer = previous;
+            }
         }
         if ev.name() == "model_select" {
             self.data.quota.clear();
@@ -96,6 +98,10 @@ impl View {
         let feature = |key| host.init().is_some_and(|i| i.has_feature(key));
         let c = &self.config;
         let theme = &self.data.theme;
+        if c.footer_style() == "native" && self.shown.metadata.is_empty() {
+            // Neither surface can report a resize once metadata moves into the prompt.
+            self.width = None;
+        }
         let width = self
             .width
             .unwrap_or(self.data.snapshot.terminal_width.unwrap_or(80) as usize)

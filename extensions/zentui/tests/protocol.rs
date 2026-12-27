@@ -31,6 +31,9 @@ impl Fixture {
         Self::start(config, false).await
     }
     async fn start(config: Value, rail: bool) -> Self {
+        Self::initialize(config, rail, true).await
+    }
+    async fn initialize(config: Value, rail: bool, ui: bool) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
             "pi-zentui-test-{}-{}",
@@ -42,7 +45,7 @@ impl Fixture {
         let mut host = TestHost::start(extension_at(&dir));
         let mut init_request = json!({
             "protocolVersion":1, "piVersion":"0.13.9", "cwd":"/work/pi", "agentDir":dir,
-            "extensionPath":"native:test/zentui", "platform":"linux", "mode":"tui", "hasUI":true,
+            "extensionPath":"native:test/zentui", "platform":"linux", "mode":if ui {"tui"} else {"print"}, "hasUI":ui,
             "flags":{}, "features":["toolRenderers","ui.chatStyle","ui.working","theme_changed","footer_changed"]
         });
         if rail {

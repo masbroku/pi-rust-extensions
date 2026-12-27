@@ -4,6 +4,7 @@ use pi_ext_sdk::prelude::*;
 use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
+use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
 impl Project {
@@ -59,17 +60,32 @@ impl Project {
 }
 
 pub(super) async fn probe(cwd: &Path, bin: &str, args: &[&str]) -> String {
-    let result = Command::new(bin)
-        .args(args)
-        .current_dir(cwd)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .output();
+    let result = async {
+        let mut child = Command::new(bin)
+            .args(args)
+            .current_dir(cwd)
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .stdout(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()?;
+        let mut bytes = Vec::new();
+        const MAX_BYTES: u64 = 1024 * 1024;
+        child
+            .stdout
+            .take()
+            .expect("piped stdout")
+            .take(MAX_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .await?;
+        // Never report a partial Git status or diff as the project total.
+        if bytes.len() as u64 > MAX_BYTES || !child.wait().await?.success() {
+            return Ok::<_, std::io::Error>(String::new());
+        }
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    };
     match tokio::time::timeout(Duration::from_secs(2), result).await {
-        Ok(Ok(out)) if out.status.success() => String::from_utf8_lossy(&out.stdout).into_owned(),
-        // A missing toolchain or a commit without tags is normal.
-        Ok(Ok(_)) => String::new(),
+        Ok(Ok(out)) => out,
         Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(_) => {
             pi_ext_sdk::warn!("zentui: {bin} probe timed out");
