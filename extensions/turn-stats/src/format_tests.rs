@@ -145,18 +145,20 @@ fn icons_replace_the_labels() {
 /// Terminals disagree about emoji that are text by default, and the SDK does not know every wide
 /// one, so other extensions would misplace the text after it.
 #[test]
-fn icons_have_a_known_width() {
-    let fields = FIELDS.map(|(field, _, _)| field);
-    for (set, name, _) in ICONS {
-        let width = if set == Icons::Emoji { 2 } else { 1 };
-        let icons = fields.map(|field| icon(set, field));
-        for icon in icons.into_iter().chain([pick(set, DONE)]) {
-            assert!(icon.chars().count() <= 1, "{name} {icon}");
-            assert!(
-                icon.is_empty() || pi_ext_sdk::style::visible_width(icon) == width,
+fn icons_have_a_known_width_and_differ_within_a_set() {
+    for (icons, name, _) in ICONS {
+        let width = if name.starts_with("emoji") { 2 } else { 1 };
+        let shown: Vec<&str> = set(icons).into_iter().filter(|i| !i.is_empty()).collect();
+        for (at, icon) in shown.iter().enumerate() {
+            assert_eq!(icon.chars().count(), 1, "{name} {icon}");
+            assert_eq!(
+                pi_ext_sdk::style::visible_width(icon),
+                width,
                 "{name} {icon}"
             );
+            assert!(!shown[..at].contains(icon), "{name} {icon}");
         }
+        assert_eq!(shown.is_empty(), icons == Icons::None, "{name}");
     }
 }
 

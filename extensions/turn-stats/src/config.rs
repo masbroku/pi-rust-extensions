@@ -34,8 +34,14 @@ pub enum Style {
 pub enum Icons {
     None,
     Unicode,
+    UnicodeShapes,
+    UnicodeLight,
     Nerd,
+    NerdOutline,
+    NerdCode,
     Emoji,
+    EmojiBold,
+    EmojiFun,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,11 +105,33 @@ pub const STYLES: Choices<Style, 5> = [
     ),
     (Style::Ascii, "ascii", "TPS 42.5 tok/s | TTFT 1.2s"),
 ];
-pub const ICONS: Choices<Icons, 4> = [
+pub const ICONS: Choices<Icons, 10> = [
     (Icons::None, "none", "The labels of the style"),
     (Icons::Unicode, "unicode", "↯ 42.5 tok/s · ⇥ 1.2s"),
-    (Icons::Nerd, "nerd", "Needs a Nerd Font"),
+    (
+        Icons::UnicodeShapes,
+        "unicode-shapes",
+        "◆ 42.5 tok/s · ◌ 1.2s",
+    ),
+    (
+        Icons::UnicodeLight,
+        "unicode-light",
+        "» 42.5 tok/s · ⇢ 1.2s",
+    ),
+    (Icons::Nerd, "nerd", "Solid icons; needs a Nerd Font"),
+    (
+        Icons::NerdOutline,
+        "nerd-outline",
+        "Outlined icons; needs a Nerd Font",
+    ),
+    (
+        Icons::NerdCode,
+        "nerd-code",
+        "The icons of VS Code; needs a Nerd Font",
+    ),
     (Icons::Emoji, "emoji", "⚡ 42.5 tok/s · 🎬 1.2s"),
+    (Icons::EmojiBold, "emoji-bold", "🔥 42.5 tok/s · 🚦 1.2s"),
+    (Icons::EmojiFun, "emoji-fun", "🐇 42.5 tok/s · 🐣 1.2s"),
 ];
 pub const PLACEMENTS: Choices<Placement, 3> = [
     (Placement::Chat, "chat", "A notification in the chat"),

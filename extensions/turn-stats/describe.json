@@ -98,14 +98,26 @@
             "enum": [
               "none",
               "unicode",
+              "unicode-shapes",
+              "unicode-light",
               "nerd",
-              "emoji"
+              "nerd-outline",
+              "nerd-code",
+              "emoji",
+              "emoji-bold",
+              "emoji-fun"
             ],
             "x-enumDescriptions": [
               "The labels of the style",
               "↯ 42.5 tok/s · ⇥ 1.2s",
-              "Needs a Nerd Font",
-              "⚡ 42.5 tok/s · 🎬 1.2s"
+              "◆ 42.5 tok/s · ◌ 1.2s",
+              "» 42.5 tok/s · ⇢ 1.2s",
+              "Solid icons; needs a Nerd Font",
+              "Outlined icons; needs a Nerd Font",
+              "The icons of VS Code; needs a Nerd Font",
+              "⚡ 42.5 tok/s · 🎬 1.2s",
+              "🔥 42.5 tok/s · 🚦 1.2s",
+              "🐇 42.5 tok/s · 🐣 1.2s"
             ],
             "title": "Icons",
             "description": "Icons in place of the labels. The ascii style shows none.",
@@ -286,14 +298,26 @@
                 "enum": [
                   "none",
                   "unicode",
+                  "unicode-shapes",
+                  "unicode-light",
                   "nerd",
-                  "emoji"
+                  "nerd-outline",
+                  "nerd-code",
+                  "emoji",
+                  "emoji-bold",
+                  "emoji-fun"
                 ],
                 "x-enumDescriptions": [
                   "The labels of the style",
                   "↯ 42.5 tok/s · ⇥ 1.2s",
-                  "Needs a Nerd Font",
-                  "⚡ 42.5 tok/s · 🎬 1.2s"
+                  "◆ 42.5 tok/s · ◌ 1.2s",
+                  "» 42.5 tok/s · ⇢ 1.2s",
+                  "Solid icons; needs a Nerd Font",
+                  "Outlined icons; needs a Nerd Font",
+                  "The icons of VS Code; needs a Nerd Font",
+                  "⚡ 42.5 tok/s · 🎬 1.2s",
+                  "🔥 42.5 tok/s · 🚦 1.2s",
+                  "🐇 42.5 tok/s · 🐣 1.2s"
                 ],
                 "title": "Icons",
                 "description": "Icons in place of the labels. The ascii style shows none.",

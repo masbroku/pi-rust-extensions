@@ -207,7 +207,7 @@ async fn pick_icons(host: &Host, view: &View) -> Result<Changes> {
     });
     let title = match view.style {
         Style::Ascii => "Icons (the ascii style shows none)",
-        _ => "Icons (nerd needs a Nerd Font)",
+        _ => "Icons (the nerd sets need a Nerd Font)",
     };
     let answer = host.select(title, &options).await?;
     Ok(answer.and_then(|answer| Some(vec![("icons", json!(answer.split_once(':')?.0))])))

@@ -47,7 +47,7 @@ A field without a value is left out, for example `cache` without cache use, or `
 | `show` | `"turns"` | `"turns"`, `"idle"` (once per run, when the agent is done), or `"off"`. Stats are recorded in every case. |
 | `every` | `1` | With `"turns"`: one banner for this many turns, with their sum |
 | `style` | `"line"` | See below |
-| `icons` | `"none"` | `"none"`, `"unicode"`, `"nerd"`, or `"emoji"`, see below |
+| `icons` | `"none"` | `"none"` or an icon set, see below |
 | `fields` | `["tps", "ttft", "time", "in", "out", "cache", "stall", "rate"]` | The fields and their order |
 | `placement` | `"chat"` | `"chat"` (a notification), `"popup"` (a line above the editor that goes away, TUI only), or `"status"` (the status line) |
 | `popupSeconds` | `8` | How long a popup stays |
@@ -82,8 +82,19 @@ A client such as Paseo or Zed keeps every notification in its timeline. So `remo
 | Icons | Example with `line` |
 | --- | --- |
 | `unicode` | `↯ 42.5 tok/s · ⇥ 1.2s · ◷ 29.7s · ↑ 567 · ↓ 1.2K · ≡ r 12.3K · ‖ 4.3s×1 · $3.60/M · ✓ done 15:42` |
+| `unicode-shapes` | `◆ 42.5 tok/s · ◌ 1.2s · ◉ 29.7s · ▲ 567 · ▼ 1.2K · ▤ r 12.3K · ▮ 4.3s×1 · $3.60/M · ■ done 15:42` |
+| `unicode-light` | `» 42.5 tok/s · ⇢ 1.2s · ⊙ 29.7s · ⇡ 567 · ⇣ 1.2K · ≣ r 12.3K · ⊘ 4.3s×1 · $3.60/M · √ done 15:42` |
 | `emoji` | `⚡ 42.5 tok/s · 🎬 1.2s · 🕐 29.7s · 📥 567 · 📤 1.2K · 💾 r 12.3K · 💤 4.3s×1 · 💰 $3.60/M · 🏁 done 15:42` |
-| `nerd` | The same with the icons of a [Nerd Font](https://www.nerdfonts.com), which your terminal must use. The menu shows a preview. |
+| `emoji-bold` | `🔥 42.5 tok/s · 🚦 1.2s · 🕒 29.7s · 🔼 567 · 🔽 1.2K · 📦 r 12.3K · 🛑 4.3s×1 · 💵 $3.60/M · 🎯 done 15:42` |
+| `emoji-fun` | `🐇 42.5 tok/s · 🐣 1.2s · 🐢 29.7s · 👂 567 · 💬 1.2K · 🐘 r 12.3K · 🐌 4.3s×1 · 💸 $3.60/M · 🎉 done 15:42` |
+
+These sets need a [Nerd Font](https://www.nerdfonts.com) in your terminal. The settings menu shows a preview of every set.
+
+| Icons | Speed | First token | Time | In | Out | Cache | Stall | Done |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `nerd` | speedometer | hourglass | clock | arrow up | arrow down | database | pause | check |
+| `nerd-outline` | flash | stopwatch | clock | circled arrow up | circled arrow down | database | circled pause | circled check |
+| `nerd-code` (from VS Code) | dashboard | watch | history | arrow up | arrow down | database | pause | check |
 
 ## How the numbers are made
 

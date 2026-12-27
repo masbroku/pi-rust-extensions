@@ -49,33 +49,67 @@ fn usd(amount: f64) -> String {
     }
 }
 
-/// The icon of a field, or an empty string when the set has none.
-fn icon(icons: Icons, field: Field) -> &'static str {
-    pick(
-        icons,
-        match field {
-            Field::Tps => ["↯", "\u{f04c5}", "⚡"],
-            Field::Ttft => ["⇥", "\u{f051f}", "🎬"],
-            Field::Time => ["◷", "\u{f017}", "🕐"],
-            Field::In => ["↑", "\u{f062}", "📥"],
-            Field::Out => ["↓", "\u{f063}", "📤"],
-            Field::Cache => ["≡", "\u{f1c0}", "💾"],
-            Field::Stall => ["‖", "\u{f04c}", "💤"],
-            // The value already has its currency sign.
-            Field::Rate | Field::Cost => ["", "", "💰"],
-            Field::Model => ["", "\u{f06a9}", "🤖"],
-        },
-    )
+/// The icons of a set for speed, first token, time, input, output, cache, stalls, USD, model, and
+/// done. An empty string leaves the label; USD already has its sign.
+fn set(icons: Icons) -> [&'static str; 10] {
+    match icons {
+        Icons::None => [""; 10],
+        Icons::Unicode => ["↯", "⇥", "◷", "↑", "↓", "≡", "‖", "", "", "✓"],
+        Icons::UnicodeShapes => ["◆", "◌", "◉", "▲", "▼", "▤", "▮", "", "", "■"],
+        Icons::UnicodeLight => ["»", "⇢", "⊙", "⇡", "⇣", "≣", "⊘", "", "", "√"],
+        Icons::Nerd => [
+            "\u{f04c5}", // md-speedometer
+            "\u{f051f}", // md-timer_sand
+            "\u{f017}",  // fa-clock
+            "\u{f062}",  // fa-arrow_up
+            "\u{f063}",  // fa-arrow_down
+            "\u{f1c0}",  // fa-database
+            "\u{f04c}",  // fa-pause
+            "",
+            "\u{f06a9}", // md-robot
+            "\u{f00c}",  // fa-check
+        ],
+        Icons::NerdOutline => [
+            "\u{f06d5}", // md-flash_outline
+            "\u{f051b}", // md-timer_outline
+            "\u{f0150}", // md-clock_outline
+            "\u{f0ce2}", // md-arrow_up_circle_outline
+            "\u{f0cdc}", // md-arrow_down_circle_outline
+            "\u{f1632}", // md-database_outline
+            "\u{f03e6}", // md-pause_circle_outline
+            "",
+            "\u{f167a}", // md-robot_outline
+            "\u{f05e1}", // md-check_circle_outline
+        ],
+        Icons::NerdCode => [
+            "\u{eacd}", // cod-dashboard
+            "\u{eb7c}", // cod-watch
+            "\u{ea82}", // cod-history
+            "\u{eaa1}", // cod-arrow_up
+            "\u{ea9a}", // cod-arrow_down
+            "\u{eace}", // cod-database
+            "\u{ead1}", // cod-debug_pause
+            "", "\u{eb08}", // cod-hubot
+            "\u{eab2}", // cod-check
+        ],
+        Icons::Emoji => ["⚡", "🎬", "🕐", "📥", "📤", "💾", "💤", "💰", "🤖", "🏁"],
+        Icons::EmojiBold => ["🔥", "🚦", "🕒", "🔼", "🔽", "📦", "🛑", "💵", "🧠", "🎯"],
+        Icons::EmojiFun => ["🐇", "🐣", "🐢", "👂", "💬", "🐘", "🐌", "💸", "👽", "🎉"],
+    }
 }
 
-const DONE: [&str; 3] = ["✓", "\u{f00c}", "🏁"];
-
-fn pick(icons: Icons, [unicode, nerd, emoji]: [&'static str; 3]) -> &'static str {
-    match icons {
-        Icons::None => "",
-        Icons::Unicode => unicode,
-        Icons::Nerd => nerd,
-        Icons::Emoji => emoji,
+fn icon(icons: Icons, field: Field) -> &'static str {
+    let [tps, ttft, time, input, output, cache, stall, usd, model, _] = set(icons);
+    match field {
+        Field::Tps => tps,
+        Field::Ttft => ttft,
+        Field::Time => time,
+        Field::In => input,
+        Field::Out => output,
+        Field::Cache => cache,
+        Field::Stall => stall,
+        Field::Rate | Field::Cost => usd,
+        Field::Model => model,
     }
 }
 
@@ -235,7 +269,7 @@ fn frame(mut parts: Vec<Part>, view: &View, extras: Extras, theme: Option<&Theme
             Some(time) => part("done ", time, ""),
             None => part("", "done".into(), ""),
         };
-        done.icon = pick(icons(view), DONE);
+        [.., done.icon] = set(icons(view));
         parts.push(done);
     }
     let separator = match view.style {
