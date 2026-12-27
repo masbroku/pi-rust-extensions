@@ -23,6 +23,7 @@ const EXTENSIONS: &[dispatch::Extension] = &[
     ("simple-goal", pi_ext_simple_goal::main),
     ("plan-mode", pi_ext_plan_mode::main),
     ("daemon", pi_ext_daemon::main),
+    ("turn-stats", pi_ext_turn_stats::main),
 ];
 
 fn main() -> ExitCode {

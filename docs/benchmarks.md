@@ -1,10 +1,10 @@
 # Benchmarks
 
-Created 2026-12-24. Last updated 2026-12-26.
+Created 2026-12-24. Last updated 2026-12-27.
 
 ## Agent sessions
 
-[pi-agent-bench](https://github.com/yannelli/pi-agent-bench) is the standard benchmark for these extensions. It runs real Pi RPC sessions against a loopback provider that replays fixed OpenAI and Anthropic streams. It compares builds in nested tiers: no extensions, the 5 most common features, 10, 15 and all 35. Its methodology and research are in that repository.
+[pi-agent-bench](https://github.com/yannelli/pi-agent-bench) is the standard benchmark for these extensions. It runs real Pi RPC sessions against a loopback provider that replays fixed OpenAI and Anthropic streams. It compares builds with no extensions, the top 5, 10, or 15 extensions, and the full catalog. Its methodology and research are in that repository.
 
 Compare a change with its base on Linux:
 
@@ -22,7 +22,7 @@ python3 -m pi_agent_bench run --pi target/pi/pi builds/base builds/change > resu
 python3 -m pi_agent_bench report results/run.jsonl --baseline base --fail-on-regression
 ```
 
-The pinned benchmark predates RTK and ZenTUI. The patch adds both to `all` and `solo` without changing the smaller tiers or relaxing catalog validation. Compare builds with the same catalog.
+The patch adds RTK, ZenTUI, and turn-stats to the pinned benchmark's `all` and `solo` tiers. The smaller tiers and catalog checks stay the same. Compare builds with the same catalog.
 
 Use `--tiers solo` to measure each extension alone. A change that slows any tier needs a fix before it ships.
 
@@ -30,7 +30,11 @@ The CI job `real-pi` on Ubuntu runs one round of every tier and both suites with
 
 ### What extensions cost pi
 
-pi sends each subscribed event to the extension with its payload and a context snapshot, and waits for the reply. An extension that subscribes to an event it rarely uses pays that cost on every turn. Subscribe with `Extension::on_later` and `Host::subscribe_events` when a config or mode decides whether the extension needs the event, as `hooks`, `statusline` and `iterm2` do. Background work that reads the whole session branch, as `observational-memory` does, competes with the turn for pi's time.
+pi sends each subscribed event to the extension with its payload and a context snapshot, and waits for the reply. An extension that subscribes to an event it rarely uses pays that cost on every turn. Subscribe with `Extension::on_later` and `Host::subscribe_events` when a config or mode decides whether the extension needs the event, as `hooks`, `statusline` and `iterm2` do.
+
+`provider_stream_event` sends each new chunk. `message_update` resends the entire response so far. With 8,000 chunks delivered at once, pi 0.13.35 took 0.2 s without a stream subscription, 3.8 s with `provider_stream_event`, and 31 s with `message_update` (`x86_64` Linux, 2026-12-27).
+
+Background work that reads the whole session branch, as `observational-memory` does, competes with the turn for pi's time.
 
 ## Native calls
 

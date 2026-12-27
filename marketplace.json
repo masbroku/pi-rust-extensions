@@ -486,6 +486,19 @@
       ]
     },
     {
+      "name": "turn-stats",
+      "displayName": "Turn Stats",
+      "description": "View speed, time to first token, stalls, token usage, and cost per turn or run. Export session data as JSONL.",
+      "version": "0.5.49",
+      "args": [
+        "turn-stats"
+      ],
+      "tags": [
+        "tui",
+        "usage"
+      ]
+    },
+    {
       "name": "typesafe",
       "binary": "pi-rust-ext-extra",
       "displayName": "TypeSafe",

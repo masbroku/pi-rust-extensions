@@ -1156,6 +1156,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pi-ext-turn-stats"
+version = "0.5.49"
+dependencies = [
+ "pi-ext-clock",
+ "pi-ext-e2e",
+ "pi-ext-sdk",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "pi-ext-typesafe"
 version = "0.5.49"
 dependencies = [
@@ -1238,6 +1249,7 @@ dependencies = [
  "pi-ext-timers",
  "pi-ext-todo-tree",
  "pi-ext-tool-results",
+ "pi-ext-turn-stats",
  "pi-ext-typesafe",
  "pi-ext-web-search",
  "pi-ext-workflows",

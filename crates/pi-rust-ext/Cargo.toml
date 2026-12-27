@@ -62,6 +62,7 @@ pi-ext-statusline = { path = "../../extensions/statusline" }
 pi-ext-ask-user-question = { path = "../../extensions/ask-user-question" }
 pi-ext-subagents = { path = "../../extensions/subagents" }
 pi-ext-todo-tree = { path = "../../extensions/todo-tree" }
+pi-ext-turn-stats = { path = "../../extensions/turn-stats" }
 pi-ext-hooks = { path = "../../extensions/hooks", optional = true }
 pi-ext-permissions = { path = "../../extensions/permissions", optional = true }
 pi-ext-claude-marketplace = { path = "../../extensions/claude-marketplace" }
