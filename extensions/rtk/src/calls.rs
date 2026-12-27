@@ -41,8 +41,9 @@ async fn failed(state: &Shared, host: &Host, err: io::Error) -> Result<EventRepl
     };
     pi_ext_sdk::warn!("RTK rewrite skipped: {err}");
     if warn && host.has_ui() {
-        host.notify_warning("RTK skipped a rewrite. Run /rtk verify.")
-            .await?;
+        let _ = host
+            .notify_warning("RTK skipped a rewrite. Run /rtk verify.")
+            .await;
     }
     Ok(EventReply::none())
 }
@@ -110,7 +111,38 @@ pub async fn handle(state: Shared, ev: EventCtx) -> Result<EventReply> {
         }
     };
     if let Some(message) = notice.filter(|_| ev.snapshot().has_ui) {
-        host.notify_info(message).await?;
+        let _ = host.notify_info(message).await;
     }
     Ok(reply)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pi_ext_sdk::test_util::TestHost;
+
+    #[tokio::test]
+    async fn unavailable_notification_cannot_block_bash() {
+        let ext = Extension::new("fixture").on("tool_call", |ev: EventCtx| async move {
+            failed(
+                &Shared::default(),
+                ev.host(),
+                io::ErrorKind::NotFound.into(),
+            )
+            .await
+        });
+        let mut host = TestHost::start(ext);
+        host.initialize().await;
+        host.request(
+            3,
+            "event",
+            json!({"name":"tool_call","ctx":{"cwd":".","hasUI":true},"event":{}}),
+        )
+        .await;
+        let (id, _) = host.expect_request("ui.notify").await;
+        host.send(json!({"jsonrpc":"2.0","id":id,"error":{"code":-32603,"message":"no UI"}}))
+            .await;
+        assert_eq!(host.expect_response(3).await["result"], json!({}));
+        host.finish().await.unwrap();
+    }
 }

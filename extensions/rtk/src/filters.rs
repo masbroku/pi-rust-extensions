@@ -22,7 +22,7 @@ pub fn bash(command: &str, cfg: &Compaction) -> Option<Kind> {
         .skip_while(|s| s.contains('='));
     let program = args.next()?;
     let mut sub = args.next().unwrap_or_default();
-    if sub == "run" {
+    if sub == "run" && matches!(program, "npm" | "pnpm" | "yarn" | "bun") {
         sub = args.next().unwrap_or_default();
     }
     match (program, sub) {
@@ -138,11 +138,14 @@ fn location(line: &str) -> Option<(&str, &str)> {
 // Group only adjacent hits. File context, separators, and diagnostics stay in order.
 fn group(text: &str) -> Option<String> {
     let mut out = String::new();
+    let mut start = 0;
+    let mut offset = 0;
     let mut lines = text.split_inclusive('\n').peekable();
     let mut changed = false;
     while let Some(line) = lines.next() {
+        let before = offset;
+        offset += line.len();
         let Some((file, hit)) = location(line) else {
-            out.push_str(line);
             continue;
         };
         if !lines
@@ -150,9 +153,9 @@ fn group(text: &str) -> Option<String> {
             .and_then(|s| location(s))
             .is_some_and(|(path, _)| path == file)
         {
-            out.push_str(line);
             continue;
         }
+        out.push_str(&text[start..before]);
         changed = true;
         writeln!(out, "{file}:").unwrap();
         out.push_str(hit);
@@ -161,10 +164,15 @@ fn group(text: &str) -> Option<String> {
                 break;
             }
             out.push_str(hit);
-            lines.next();
+            offset += lines.next()?.len();
         }
+        start = offset;
     }
-    (changed && out.len() < text.len()).then_some(out)
+    if !changed {
+        return None;
+    }
+    out.push_str(&text[start..]);
+    (out.len() < text.len()).then_some(out)
 }
 
 fn source(text: &str, level: Filter) -> Option<String> {

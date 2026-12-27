@@ -50,7 +50,7 @@ fn plan(event: &Value, cfg: &Compaction) -> Option<Plan> {
     let kind = match tool {
         "bash" => {
             let cmd = input["command"].as_str()?;
-            if cmd.trim_start().starts_with("rtk recall ") {
+            if cmd.split_ascii_whitespace().take(2).eq(["rtk", "recall"]) {
                 return None;
             }
             filters::bash(cmd, cfg)
@@ -94,7 +94,7 @@ fn by_lines(text: &str, max: usize) -> Option<String> {
     Some(format!("{}{READ_GAP}{}", &text[..end], &text[start..]))
 }
 
-fn by_chars(text: &str, max: usize, read: bool) -> Option<String> {
+fn by_chars(text: &str, max: usize, read: bool, search: bool) -> Option<String> {
     if text.len() <= max {
         return None;
     }
@@ -113,10 +113,14 @@ fn by_chars(text: &str, max: usize, read: bool) -> Option<String> {
     };
     let mut first = &text[..head];
     let mut last = &text[tail..];
-    if read {
-        // Never split a hashline or create an apparent edit anchor from a partial line.
-        first = first.rsplit_once('\n').map_or("", |(left, _)| left);
-        last = last.split_once('\n').map_or("", |(_, right)| right);
+    if read || search {
+        // Never manufacture partial edit anchors. Keep the location even for a giant first hit.
+        first = first
+            .rsplit_once('\n')
+            .map_or(if read { "" } else { first }, |(left, _)| left);
+        if !text[..tail].ends_with('\n') {
+            last = last.split_once('\n').map_or("", |(_, right)| right);
+        }
     }
     Some(format!("{first}{gap}{last}"))
 }
@@ -132,10 +136,14 @@ fn shrink(raw: &str, plan: &Plan, cfg: &Compaction, changes: &mut Changes) -> Op
             changes.mark("ansi");
         }
     }
+    let search = matches!(plan.kind, Some(Kind::Search));
     if let Some(kind) = plan.kind {
         if let Some(short) = kind.apply(&text) {
-            text = Cow::Owned(short);
-            changes.mark(kind.name());
+            // Cutting grouped hits can omit the filename for the retained tail.
+            if !search || !cfg.truncate.enabled || short.chars().count() <= cfg.truncate.max_chars {
+                text = Cow::Owned(short);
+                changes.mark(kind.name());
+            }
         }
     }
     if plan.read && cfg.smart_truncate.enabled {
@@ -146,7 +154,7 @@ fn shrink(raw: &str, plan: &Plan, cfg: &Compaction, changes: &mut Changes) -> Op
         }
     }
     if cfg.truncate.enabled {
-        if let Some(short) = by_chars(&text, cfg.truncate.max_chars, plan.read) {
+        if let Some(short) = by_chars(&text, cfg.truncate.max_chars, plan.read, search) {
             text = Cow::Owned(short);
             changes.mark("truncate");
             changes.truncated = true;

@@ -55,7 +55,7 @@ impl Default for Truncate {
     fn default() -> Self {
         Self {
             enabled: true,
-            max_chars: 12_000,
+            max_chars: 20_000,
         }
     }
 }

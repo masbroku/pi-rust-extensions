@@ -65,8 +65,11 @@ fn truncation_preserves_both_ends_and_whole_anchors() {
         }
     }
     let wide = "🦀".repeat(1001);
-    assert_eq!(by_chars(&wide, 1000, false).unwrap().chars().count(), 1000);
-    assert!(by_chars(&wide, 1001, false).is_none());
+    assert_eq!(
+        by_chars(&wide, 1000, false, false).unwrap().chars().count(),
+        1000
+    );
+    assert!(by_chars(&wide, 1001, false, false).is_none());
 }
 
 #[test]
@@ -98,8 +101,66 @@ fn keeps_unchanged_blocks_between_truncated_results() {
     for index in [1, 3] {
         assert_eq!(
             patch["content"][index]["text"].as_str().unwrap().len(),
-            12_000
+            20_000
         );
+    }
+}
+
+#[test]
+fn default_truncation_waits_for_the_tool_results_storage_threshold() {
+    let cfg = Compaction::default();
+    let threshold = pi_ext_tool_results::config::Settings::default().threshold;
+    assert_eq!(cfg.truncate.max_chars, threshold);
+    assert!(compact(&event("bash", &"x".repeat(threshold)), &cfg).is_none());
+    for command in ["rtk recall 1", "  rtk  recall 1", "rtk\trecall\t1"] {
+        let mut ev = event("bash", &"x".repeat(threshold + 1));
+        ev["input"]["command"] = json!(command);
+        assert!(compact(&ev, &cfg).is_none());
+    }
+}
+
+#[test]
+fn grep_tail_keeps_the_filename_after_truncation() {
+    let mut cfg = Compaction::default();
+    cfg.truncate.max_chars = 1000;
+    let raw = format!(
+        "{}{}",
+        "a.rs:1:match a\n".repeat(100),
+        "b.rs:2:match b\n".repeat(100)
+    );
+    let patch = result(&event("grep", &raw), &cfg);
+    let tail = patch["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .split_once(GAP)
+        .unwrap()
+        .1;
+    assert!(tail.starts_with("b.rs:2:match b\n"), "{tail}");
+    let long = format!("file.rs:3:{}", "x".repeat(3000));
+    let patch = result(&event("grep", &long), &cfg);
+    assert!(
+        patch["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("file.rs:3:")
+    );
+
+    let repeated = "long_filename.rs:4:match\n".repeat(60);
+    let patch = result(&event("grep", &repeated), &cfg);
+    let grouped = patch["content"][0]["text"].as_str().unwrap();
+    assert!(!grouped.contains(GAP));
+    assert_eq!(grouped.matches("4:match").count(), 60);
+}
+
+#[test]
+fn run_arguments_are_not_build_or_test_subcommands() {
+    for command in ["cargo run test", "go run build"] {
+        let mut ev = event(
+            "bash",
+            &"PASS application\nChecking application\n".repeat(20),
+        );
+        ev["input"]["command"] = json!(command);
+        assert!(compact(&ev, &Compaction::default()).is_none());
     }
 }
 

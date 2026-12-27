@@ -195,6 +195,8 @@ jobs:
           for binary in pi-rust-ext pi-rust-ext-extra; do
             cp LICENSE stage/
             if [ "$binary" = pi-rust-ext-extra ]; then
+              printf '\nRTK\n\n' >> stage/LICENSE
+              cat extensions/rtk/LICENSE >> stage/LICENSE
               printf '\nZenTUI\n\n' >> stage/LICENSE
               cat extensions/zentui/LICENSE extensions/zentui/NOTICE >> stage/LICENSE
             fi

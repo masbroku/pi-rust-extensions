@@ -49,6 +49,9 @@ def run(pi, rtk, package):
         settings = root / "agent/settings.json"
         config = json.loads(settings.read_text())
         if package.is_file():
+            # Match the npm limit rather than benchmarking different amounts of retained output.
+            (root / "agent/ext").mkdir(exist_ok=True)
+            (root / "agent/ext/rtk.json").write_text(json.dumps({"outputCompaction": {"truncate": {"maxChars": 12_000}}}))
             native = {"command": str(package), "args": ["rtk"]}
             package = root / "pkg"
             package.mkdir()

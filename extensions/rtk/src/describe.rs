@@ -24,7 +24,10 @@ fn schema() -> Schema {
                 .prop("enabled", flag("Limit characters", true))
                 .prop(
                     "maxChars",
-                    Schema::integer().min(1000).max(200_000).default(12_000),
+                    Schema::integer()
+                        .min(1000)
+                        .max(200_000)
+                        .default(Config::default().output_compaction.truncate.max_chars),
                 ),
         )
         .prop(

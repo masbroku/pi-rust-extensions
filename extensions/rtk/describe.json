@@ -145,7 +145,7 @@
                     "type": "integer",
                     "minimum": 1000,
                     "maximum": 200000,
-                    "default": 12000
+                    "default": 20000
                   }
                 }
               },
