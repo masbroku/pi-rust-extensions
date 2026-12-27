@@ -579,9 +579,14 @@ async fn popups_go_away_and_status_lines_stay() {
     assert!(status["text"].as_str().unwrap().starts_with("TPS — "));
 }
 
+fn saved(pi: &Pi) -> Value {
+    let text = std::fs::read_to_string(pi.dir.join("ext/turn-stats.json")).unwrap();
+    text.parse().unwrap()
+}
+
 #[tokio::test]
-async fn the_menu_writes_the_settings_of_its_client() {
-    let mut pi = Pi::start("menu", "tui", json!({}), vec![]).await;
+async fn the_menu_of_a_client_writes_the_remote_settings() {
+    let mut pi = Pi::start("menu", "rpc", json!({ "style": "words" }), vec![]).await;
     pi.answers = vec![
         "Show:",
         "every 5 turns",
@@ -591,26 +596,57 @@ async fn the_menu_writes_the_settings_of_its_client() {
         "unicode: ↯ 42.5 t/s",
         "Fields:",
         "Model ID",
+        "Measure:",
+        "all:",
         "Close",
     ];
     pi.command("turn-stats", "settings").await;
-    let saved = |pi: &Pi| -> Value {
-        let text = std::fs::read_to_string(pi.dir.join("ext/turn-stats.json")).unwrap();
-        text.parse().unwrap()
-    };
     let fields = [
         "tps", "ttft", "time", "in", "out", "cache", "stall", "rate", "model",
     ];
+    let remote = json!({ "show": "turns", "every": 5, "style": "compact", "icons": "unicode", "fields": fields });
     assert_eq!(
         saved(&pi),
-        json!({ "show": "turns", "every": 5, "style": "compact", "icons": "unicode", "fields": fields })
+        json!({ "style": "words", "remote": remote, "measure": "all" })
     );
+}
 
-    let mut pi = Pi::start("menu-remote", "rpc", json!({ "style": "words" }), vec![]).await;
-    pi.answers = vec!["Show:", "Off", "Measure:", "all:", "Close"];
-    pi.command("turn-stats", "settings").await;
+/// Answers requests with `null` until `method` arrives; returns its id and params.
+async fn until(host: &mut TestHost, method: &str) -> (Option<Value>, Value) {
+    loop {
+        let message = host.recv().await;
+        let id = message.get("id").cloned();
+        if message["method"] == method {
+            return (id, message["params"].clone());
+        }
+        if let Some(id) = id.filter(|_| message["method"].is_string()) {
+            host.answer(&id, Value::Null).await;
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_panel_stays_open_while_settings_change() {
+    let mut pi = Pi::start("panel", "tui", json!({ "stallMs": 900 }), vec![]).await;
+    let run = json!({ "name": "turn-stats", "args": "settings", "ctx": pi.ctx });
+    pi.host.request(9_000, "command.run", run).await;
+    let (panel, opened) = until(&mut pi.host, "ui.custom").await;
+    let surface = &opened["surface"];
+    // Show, Placement, then a field; the same surface updates after each key.
+    for data in ["\x1b[C", "\x1b[B", "\x1b[C", "\t", " "] {
+        let key = json!({ "surface": surface, "data": data });
+        pi.host.notify("ui.key", key).await;
+        let (_, update) = until(&mut pi.host, "ui.update").await;
+        assert_eq!(update["surface"], *surface);
+    }
+    let fields = ["ttft", "time", "in", "out", "cache", "stall", "rate"];
     assert_eq!(
         saved(&pi),
-        json!({ "style": "words", "remote": { "show": "off" }, "measure": "all" })
+        json!({ "stallMs": 900, "show": "turns", "every": 2, "placement": "popup", "fields": fields })
     );
+    let key = json!({ "surface": surface, "data": "\x1b" });
+    pi.host.notify("ui.key", key).await;
+    until(&mut pi.host, "ui.close").await;
+    pi.host.answer(&panel.unwrap(), Value::Null).await;
+    assert_eq!(pi.host.expect_response(9_000).await["result"], Value::Null);
 }

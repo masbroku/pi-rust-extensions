@@ -42,6 +42,22 @@ Exports include model changes and branch summaries. Each entry links to its near
 
 ## Settings
 
+`/turn-stats settings` opens a panel in the TUI. Each change saves at once and shows in the banner preview.
+
+![The settings tab with a banner preview](../../docs/assets/turn-stats/settings.png)
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓` | Select a row |
+| `←` `→`, `space`, `enter` | Change the value, or show or hide the field |
+| `J` `K` | Move the selected field down or up |
+| `tab` | Switch between settings and fields |
+| `esc` | Close |
+
+![The fields tab](../../docs/assets/turn-stats/fields.png)
+
+Rows marked `project` are set by the project file, so the panel cannot change them. Paseo and ACP clients show menus instead of the panel.
+
 Project settings in `<cwd>/.pi/ext/turn-stats.json` override `<agentDir>/ext/turn-stats.json`. Changes apply on the next prompt.
 
 | Key | Default | Use |
@@ -96,7 +112,7 @@ Icons replace labels in `line`, `color`, and `compact`. The `words` style keeps 
 | `emoji-bold` | `🔥 42.5 tok/s · 🚦 1.2s · 🕒 29.7s · 🔼 567 · 🔽 1.2K · 📦 r 12.3K · 🛑 4.3s×1 · 💵 $3.60/M · 🎯 done 15:42` |
 | `emoji-fun` | `🐇 42.5 tok/s · 🐣 1.2s · 🐢 29.7s · 👂 567 · 💬 1.2K · 🐘 r 12.3K · 🐌 4.3s×1 · 💸 $3.60/M · 🎉 done 15:42` |
 
-The following 3 sets require a Nerd Font. `/turn-stats settings` previews all 9 sets.
+The following 3 sets require a Nerd Font. `/turn-stats settings` previews each set.
 
 | Icons | Speed | First token | Time | In | Out | Cache | Stall | Done |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -325,6 +325,12 @@ pub fn load(agent_dir: &Path, cwd: &Path) -> Config {
     from_map(&merged)
 }
 
+/// The keys of the project file, which win over the global file.
+pub fn project_keys(cwd: &Path) -> Vec<String> {
+    let project = read(&pi_ext_sdk::paths::project_ext_config(cwd, NAME));
+    project.into_iter().map(|(key, _)| key).collect()
+}
+
 fn read(path: &Path) -> Map<String, Value> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Map::new();
