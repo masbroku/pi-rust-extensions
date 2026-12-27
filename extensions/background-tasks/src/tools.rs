@@ -7,7 +7,11 @@ use crate::registry::{Registry, StartOptions};
 use crate::task::{self, Task};
 use crate::{ensure, ui};
 
-pub const NAMES: [&str; 4] = ["bg_run", "bg_status", "bg_logs", "bg_kill"];
+pub const RUN: &str = "bg_run";
+pub const STATUS: &str = "bg_status";
+pub const LOGS: &str = "bg_logs";
+pub const KILL: &str = "bg_kill";
+
 pub const MAX_LOG_BYTES: u64 = 50 * 1024;
 pub const DEFAULT_LOG_BYTES: u64 = 50 * 1024;
 
@@ -122,7 +126,7 @@ pub fn logs_text(task: &Task, max_bytes: u64, tail: bool) -> std::io::Result<Str
 
 fn run_spec() -> ToolSpec {
     ToolSpec::new(
-        "bg_run",
+        RUN,
         "Start a long-running shell command and return its task ID and output path immediately.",
     )
     .label("Background Run")
@@ -143,7 +147,7 @@ fn run_spec() -> ToolSpec {
 }
 
 fn status_spec() -> ToolSpec {
-    ToolSpec::new("bg_status", "Inspect tasks when asked, notifications are off, or a task seems hung.")
+    ToolSpec::new(STATUS, "Inspect tasks when asked, notifications are off, or a task seems hung.")
         .label("Background Status")
         .parameters(json!({
             "type": "object",
@@ -152,7 +156,7 @@ fn status_spec() -> ToolSpec {
 }
 
 fn logs_spec() -> ToolSpec {
-    ToolSpec::new("bg_logs", "Read task output when needed; truncation includes the full file path.")
+    ToolSpec::new(LOGS, "Read task output when needed; truncation includes the full file path.")
         .label("Background Logs")
         .parameters(json!({
             "type": "object",
@@ -167,7 +171,7 @@ fn logs_spec() -> ToolSpec {
 
 fn kill_spec() -> ToolSpec {
     ToolSpec::new(
-        "bg_kill",
+        KILL,
         "Stop a running task when requested or no longer needed.",
     )
     .label("Background Kill")

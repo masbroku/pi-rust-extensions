@@ -16,6 +16,63 @@ fn task_id(text: &str) -> String {
 }
 
 #[tokio::test]
+async fn policy_only_mentions_selected_tools() {
+    let temp = Temp::new();
+    let mut host = Host::start();
+    let init =
+        json!({"protocolVersion":1,"cwd":temp.0,"agentDir":temp.0.join("agent"),"hasUI":false});
+    let init = host.call(0, "initialize", init).await;
+    let ctx = json!({"cwd":temp.0,"hasUI":false,"sessionId":"policy"});
+    let reply = host
+        .call(
+            1,
+            "event",
+            json!({"name":"before_agent_start","event":{},"ctx":ctx}),
+        )
+        .await;
+    let section = reply["patch"]["systemPromptOptions"]["sections"]["pi_background_shell_policy"]
+        .as_str()
+        .unwrap();
+    let run = &init["tools"][0];
+    let cost = run["description"].as_str().unwrap().chars().count()
+        + run["parameters"].to_string().chars().count()
+        + section.chars().count();
+    assert!(
+        cost <= 1_148,
+        "prompt grew beyond half the baseline: {cost}"
+    );
+    assert!(section.contains("Do not sleep or poll bg_status/bg_logs to wait"));
+    assert!(section.contains("Use bg_run for long commands"));
+    for (id, tools) in [
+        (2, &[][..]),
+        (3, &["read"]),
+        (4, &["read", "bg_logs"]),
+        (5, &["bg_run"]),
+        (6, &["bg_status", "bg_run"]),
+        (7, &["bg_kill"]),
+    ] {
+        let event = json!({"systemPromptOptions":{"selectedTools":tools}});
+        let params = json!({"name":"before_agent_start","event":event,"ctx":ctx});
+        let reply = host.call(id, "event", params).await;
+        let sections = &reply["patch"]["systemPromptOptions"]["sections"];
+        let policy = sections.get(crate::POLICY_SECTION).unwrap();
+        if !tools.iter().any(|name| name.starts_with("bg_")) {
+            assert_eq!(policy, &Value::Null, "{tools:?}");
+            continue;
+        }
+        let text = policy.as_str().unwrap();
+        assert!(!text.is_empty());
+        for name in ["bg_run", "bg_status", "bg_logs"] {
+            assert_eq!(
+                text.contains(name),
+                tools.contains(&name),
+                "{tools:?}: {text}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn tools_notify_and_shutdown_over_protocol() {
     let temp = Temp::new();
     let agent = temp.0.join("agent");
@@ -39,14 +96,6 @@ async fn tools_notify_and_shutdown_over_protocol() {
         run["parameters"]["properties"]["surviveReload"]["default"],
         true
     );
-    let cost = run["description"].as_str().unwrap().chars().count()
-        + run["parameters"].to_string().chars().count()
-        + crate::POLICY.chars().count();
-    assert!(
-        cost <= 1_148,
-        "prompt grew beyond half the baseline: {cost}"
-    );
-    assert!(crate::POLICY.contains("Do not sleep or poll bg_status/bg_logs to wait"));
     assert_eq!(
         init["tools"][2]["parameters"]["properties"]["maxBytes"]["maximum"],
         crate::tools::MAX_LOG_BYTES
@@ -119,31 +168,6 @@ async fn tools_notify_and_shutdown_over_protocol() {
         .tool(7, &ctx, "bg_kill", json!({"taskId":"zzzz"}))
         .await;
     assert!(missing.contains("no background task"), "{missing}");
-
-    let reply = host
-        .call(
-            8,
-            "event",
-            json!({"name":"before_agent_start","event":{},"ctx":ctx}),
-        )
-        .await;
-    let section = &reply["patch"]["systemPromptOptions"]["sections"]["pi_background_shell_policy"];
-    assert!(section.as_str().unwrap().contains("bg_run"));
-    for (id, tools, expected) in [
-        (20, json!([]), &Value::Null),
-        (21, json!(["read"]), &Value::Null),
-        (22, json!(["read", "bg_logs"]), section),
-    ] {
-        let event = json!({"systemPromptOptions":{"selectedTools":tools}});
-        let params = json!({"name":"before_agent_start","event":event,"ctx":ctx});
-        let reply = host.call(id, "event", params).await;
-        let sections = &reply["patch"]["systemPromptOptions"]["sections"];
-        assert_eq!(
-            sections.get(crate::POLICY_SECTION),
-            Some(expected),
-            "{tools}"
-        );
-    }
 
     let survivor = host
         .tool(

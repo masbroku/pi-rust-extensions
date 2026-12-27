@@ -25,7 +25,22 @@ use pi_ext_sdk::prelude::*;
 use runtime::Runtime;
 
 const POLICY_SECTION: &str = "pi_timers_policy";
-const POLICY: &str = "Timers: use sleep only to wait a fixed time; to wait for background tasks, subagents, or messages, end the turn, since their notifications wake you. Use heartbeat as a watchdog that wakes you while idle during long unattended work (ack it when done), and schedule for prompts due at a set time, after a delay, or on a repeating interval or cron.";
+
+fn policy(ev: &EventCtx) -> Option<String> {
+    let mut rules = Vec::new();
+    if ev.selects_any(&[tools::SLEEP]) {
+        rules.push("Use sleep only to wait a fixed time. To wait for background tasks, subagents, or messages, end the turn; their notifications wake you.");
+    }
+    if ev.selects_any(&[tools::HEARTBEAT]) {
+        rules.push(
+            "Use heartbeat to wake you while idle during long unattended work. Ack it when done.",
+        );
+    }
+    if ev.selects_any(&[tools::SCHEDULE]) {
+        rules.push("Use schedule for prompts due at a set time, after a delay, or on a repeating interval or cron.");
+    }
+    (!rules.is_empty()).then(|| rules.join(" "))
+}
 
 pub fn main() -> ExitCode {
     extension().run()
@@ -53,8 +68,7 @@ pub fn extension() -> Extension {
     let ext = command::register(ext, runtime.clone());
     let (start, input, shutdown) = (runtime.clone(), runtime.clone(), runtime);
     ext.on("before_agent_start", |ev: EventCtx| async move {
-        let policy = ev.selects_any(&tools::NAMES).then(|| POLICY.to_owned());
-        Ok(EventReply::none().with_section(POLICY_SECTION, policy))
+        Ok(EventReply::none().with_section(POLICY_SECTION, policy(&ev)))
     })
     .on("session_start", move |ev: EventCtx| {
         let runtime = start.clone();
