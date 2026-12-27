@@ -1,20 +1,17 @@
-//! `/turn-stats settings`: menus that write `<agentDir>/ext/turn-stats.json`. They use only
-//! `ui.select`, which the TUI, Paseo, and ACP clients all show. Outside the TUI they change the
+//! The settings menus of RPC and ACP clients, which draw only `ui.select`. They change the
 //! `remote` keys.
 
 use pi_ext_sdk::prelude::*;
 
-use crate::app::{App, in_tui};
+use super::{Changes, EVERY, apply, every_label, sample, toggle};
+use crate::app::App;
 use crate::config::{
-    self, CLOCKS, Choices, Config, FIELDS, Field, ICONS, MEASURE, PLACEMENTS, Placement, STYLES,
-    Show, Style, View, name_of,
+    CLOCKS, Choices, Config, FIELDS, Field, ICONS, MEASURE, PLACEMENTS, Placement, STYLES, Show,
+    Style, View, name_of,
 };
 use crate::format::{Extras, banner};
-use crate::meter::Speed;
-use crate::stats::{Cost, Source, Stats, Tokens};
 
 const TITLE: &str = "Turn stats";
-const EVERY: [u32; 6] = [1, 2, 3, 5, 10, 25];
 
 #[derive(Clone, Copy)]
 enum Item {
@@ -32,13 +29,6 @@ enum Item {
 
 fn on_off(value: bool) -> &'static str {
     if value { "on" } else { "off" }
-}
-
-fn every_label(every: u32) -> String {
-    match every {
-        1 => "after every turn".into(),
-        n => format!("after every {n} turns"),
-    }
 }
 
 fn show_label(view: &View) -> String {
@@ -70,38 +60,10 @@ fn items(config: &Config, view: &View) -> Vec<(String, Item)> {
     ]
 }
 
-/// The turn of the style previews.
-fn sample() -> Stats {
-    let tokens = Tokens {
-        input: 567,
-        output: 1_234,
-        ..Tokens::default()
-    };
-    Stats {
-        tokens,
-        speed: Some(Speed {
-            tokens: 42.5,
-            ms: 1_000.0,
-        }),
-        ttft_ms: Some(1_200.0),
-        total_ms: 29_700.0,
-        turns: 1,
-        cost: Some(Cost::total_only(0.0065, Source::List, tokens.total())),
-        ..Stats::default()
-    }
-}
-
 pub async fn run(app: &App, host: &Host) -> Result<()> {
-    if !host.has_ui() {
-        let path = config::global_path(&host.agent_dir());
-        return host
-            .notify_info(format!("The settings are in {}.", path.display()))
-            .await;
-    }
-    let tui = host.snapshot().is_some_and(|s| in_tui(&s));
     loop {
         let config = app.reload(host);
-        let view = config.view(tui);
+        let view = &config.remote;
         let items = items(&config, view);
         let mut options: Vec<&str> = items.iter().map(|(label, _)| label.as_str()).collect();
         options.push("Close");
@@ -114,18 +76,14 @@ pub async fn run(app: &App, host: &Host) -> Result<()> {
         };
         let changes = match item {
             Item::Show => pick_show(host).await?,
-            Item::Style => pick_style(host, view, tui).await?,
+            Item::Style => pick_style(host, view).await?,
             Item::Icons => pick_icons(host, view).await?,
             Item::Fields => pick_field(host, view).await?,
             Item::Placement => {
-                let picked = pick(host, "Banner placement", &PLACEMENTS, |place| {
-                    tui || place != Placement::Popup
-                });
-                let picked = picked.await?;
-                if picked.is_some() {
-                    app.clear(host)?;
-                }
-                picked.map(|name| vec![("placement", name)])
+                let offered = |place| place != Placement::Popup;
+                pick(host, "Banner placement", &PLACEMENTS, offered)
+                    .await?
+                    .map(|name| vec![("placement", name)])
             }
             Item::Clock => pick(host, "Clock", &CLOCKS, |_| true)
                 .await?
@@ -137,20 +95,14 @@ pub async fn run(app: &App, host: &Host) -> Result<()> {
                 .await?
                 .map(|name| vec![("measure", name)]),
         };
-        for (key, value) in changes.into_iter().flatten() {
-            let remote = !tui && key != "measure";
-            if let Err(err) = config::save(&host.agent_dir(), remote, key, value) {
-                host.notify_error(format!("Could not save the settings: {err}"))
-                    .await?;
-                return Ok(());
-            }
+        let Some(changes) = changes else { continue };
+        if let Err(err) = apply(app, host, true, changes)? {
+            return host.notify_error(err).await;
         }
     }
 }
 
-type Changes = Option<Vec<(&'static str, Value)>>;
-
-async fn pick_show(host: &Host) -> Result<Changes> {
+async fn pick_show(host: &Host) -> Result<Option<Changes>> {
     let idle = "Once per run";
     let mut options: Vec<String> = EVERY.iter().map(|n| every_label(*n)).collect();
     options.extend([idle.to_owned(), "Off".to_owned()]);
@@ -189,7 +141,7 @@ fn preview(view: View) -> String {
     banner(&sample(), &view, Extras::default(), None)
 }
 
-async fn pick_icons(host: &Host, view: &View) -> Result<Changes> {
+async fn pick_icons(host: &Host, view: &View) -> Result<Option<Changes>> {
     let options = ICONS.map(|(icons, name, _)| {
         let view = View {
             icons,
@@ -205,27 +157,23 @@ async fn pick_icons(host: &Host, view: &View) -> Result<Changes> {
     Ok(answer.and_then(|answer| Some(vec![("icons", json!(answer.split_once(':')?.0))])))
 }
 
-async fn pick_style(host: &Host, view: &View, tui: bool) -> Result<Changes> {
-    let styles = STYLES
+async fn pick_style(host: &Host, view: &View) -> Result<Option<Changes>> {
+    let options: Vec<String> = STYLES
         .iter()
-        .filter(|(style, _, _)| tui || *style != Style::Color);
-    let options: Vec<String> = styles
-        .map(|(style, name, _)| match style {
-            Style::Color => format!("{name}: line with TUI theme colors"),
-            style => {
-                let view = View {
-                    style: *style,
-                    ..view.clone()
-                };
-                format!("{name}: {}", preview(view))
-            }
+        .filter(|(style, _, _)| *style != Style::Color)
+        .map(|(style, name, _)| {
+            let view = View {
+                style: *style,
+                ..view.clone()
+            };
+            format!("{name}: {}", preview(view))
         })
         .collect();
     let answer = host.select("Style", &options).await?;
     Ok(answer.and_then(|answer| Some(vec![("style", json!(answer.split_once(':')?.0))])))
 }
 
-async fn pick_field(host: &Host, view: &View) -> Result<Changes> {
+async fn pick_field(host: &Host, view: &View) -> Result<Option<Changes>> {
     let label = |field: Field, help: &str| {
         let mark = if view.fields.contains(&field) {
             "✓"
@@ -249,42 +197,4 @@ async fn pick_field(host: &Host, view: &View) -> Result<Changes> {
         let names: Vec<&str> = fields.iter().map(|f| name_of(&FIELDS, *f)).collect();
         vec![("fields", json!(names))]
     }))
-}
-
-/// Removes `field`, or adds it before the first field that comes later in the default order. The
-/// last field stays.
-fn toggle(fields: &[Field], field: Field) -> Vec<Field> {
-    let mut fields = fields.to_vec();
-    match fields.iter().position(|f| *f == field) {
-        Some(_) if fields.len() == 1 => {}
-        Some(at) => {
-            fields.remove(at);
-        }
-        None => {
-            let rank = |field: Field| FIELDS.iter().position(|(f, _, _)| *f == field);
-            let at = fields.iter().position(|f| rank(*f) > rank(field));
-            fields.insert(at.unwrap_or(fields.len()), field);
-        }
-    }
-    fields
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn toggled_fields_keep_the_users_order() {
-        let fields = [Field::Rate, Field::Tps, Field::Out];
-        assert_eq!(toggle(&fields, Field::Tps), [Field::Rate, Field::Out]);
-        assert_eq!(
-            toggle(&[Field::Tps, Field::Out], Field::Ttft),
-            [Field::Tps, Field::Ttft, Field::Out]
-        );
-        assert_eq!(
-            toggle(&[Field::Tps], Field::Model),
-            [Field::Tps, Field::Model]
-        );
-        assert_eq!(toggle(&[Field::Tps], Field::Tps), [Field::Tps]);
-    }
 }

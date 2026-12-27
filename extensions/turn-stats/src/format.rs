@@ -231,8 +231,25 @@ pub struct Extras {
     pub at: i64,
 }
 
+/// The fields of a banner as the style draws them, and what stands between them.
+pub struct Drawn {
+    pub parts: Vec<String>,
+    pub separator: String,
+}
+
+impl Drawn {
+    fn line(&self) -> String {
+        self.parts.join(&self.separator)
+    }
+}
+
 /// `theme` colors [`Style::Color`]; without it that style looks like [`Style::Line`].
 pub fn banner(stats: &Stats, view: &View, extras: Extras, theme: Option<&Theme>) -> String {
+    draw(stats, view, extras, theme).line()
+}
+
+/// [`banner`] before its fields are joined.
+pub fn draw(stats: &Stats, view: &View, extras: Extras, theme: Option<&Theme>) -> Drawn {
     let mut parts: Vec<Part> = view
         .fields
         .iter()
@@ -254,10 +271,10 @@ pub fn banner(stats: &Stats, view: &View, extras: Extras, theme: Option<&Theme>)
 
 /// `done` without numbers, for clients that got the numbers of the only turn just before.
 pub fn done_notice(view: &View, at: i64) -> String {
-    frame(Vec::new(), view, Extras { done: true, at }, None)
+    frame(Vec::new(), view, Extras { done: true, at }, None).line()
 }
 
-fn frame(mut parts: Vec<Part>, view: &View, extras: Extras, theme: Option<&Theme>) -> String {
+fn frame(mut parts: Vec<Part>, view: &View, extras: Extras, theme: Option<&Theme>) -> Drawn {
     if view.timestamps {
         let stamp = clock::date_time(extras.at, view.clock);
         parts.insert(0, part("", stamp, ""));
@@ -283,7 +300,7 @@ fn frame(mut parts: Vec<Part>, view: &View, extras: Extras, theme: Option<&Theme
         Some(theme) if !text.is_empty() => theme.fg(token, text),
         _ => text.to_owned(),
     };
-    let texts: Vec<String> = parts
+    let texts = parts
         .iter()
         .map(|part| {
             let before = match part.icon {
@@ -294,7 +311,10 @@ fn frame(mut parts: Vec<Part>, view: &View, extras: Extras, theme: Option<&Theme
             format!("{before}{}{after}", paint("accent", &part.value))
         })
         .collect();
-    texts.join(&paint("dim", separator))
+    Drawn {
+        parts: texts,
+        separator: paint("dim", separator),
+    }
 }
 
 #[cfg(test)]
