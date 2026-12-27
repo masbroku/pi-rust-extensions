@@ -3,17 +3,28 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
+use super::pi_process;
 use crate::config::Config;
-use crate::sys::{self, Process};
+use crate::sys;
 
 /// Set by pi for the programs of its extension commands.
 const PI_CLI_PROGRAM: &str = "PI_CLI_PROGRAM";
 
+/// pi's choice of extension engine, which outranks `PI_EXTENSION_RUNTIME` and the settings.
+const RUNTIME_FLAG: &str = "--extension-runtime";
+
 /// Whether the pi that runs this extension also runs its shell commands (host feature `cli`).
+/// Set once pi loaded this program as its extension.
 static HOST_RUNS_COMMANDS: OnceLock<bool> = OnceLock::new();
 
 pub fn host_runs_commands(yes: bool) {
     let _ = HOST_RUNS_COMMANDS.set(yes);
+}
+
+/// Whether pi loaded this program as its extension. pi runs the program of a command in its own
+/// place, so a command's parent is whatever started pi, which can be a Node program too.
+fn is_extension() -> bool {
+    HOST_RUNS_COMMANDS.get().is_some()
 }
 
 fn from_env(key: &str) -> Option<PathBuf> {
@@ -45,43 +56,30 @@ pub fn daemon_hint(command: &str) -> String {
     format!("{program} daemon {command}").trim_end().to_owned()
 }
 
-/// The process that started this one, or the one that started its Node.
-fn pi_process() -> Option<&'static (u32, Process)> {
-    static PI: OnceLock<Option<(u32, Process)>> = OnceLock::new();
-    PI.get_or_init(|| past_node(sys::parent_pid(), sys::process))
-        .as_ref()
-}
-
-/// The first process from `pid` up that is not Node. pi with JavaScript extensions can run all
-/// extensions in a Node process, which is then the parent of this one.
-fn past_node(mut pid: u32, process: impl Fn(u32) -> Option<Process>) -> Option<(u32, Process)> {
-    // A Node from a version manager can have a second one as its launcher.
-    const MAX_NODES: usize = 3;
-    for _ in 0..=MAX_NODES {
-        let found = process(pid)?;
-        let name = found.exe.file_stem()?.to_str()?.to_ascii_lowercase();
-        if name != "node" && name != "nodejs" {
-            return Some((pid, found));
-        }
-        pid = found.parent;
-    }
-    None
-}
-
 /// The process id of the pi that runs this extension.
 pub fn pi_pid() -> u32 {
-    pi_process().map_or_else(sys::parent_pid, |(pid, _)| *pid)
+    pi_process::host().map_or_else(sys::parent_pid, |pi| pi.pid)
+}
+
+/// Whether the pi that runs this extension runs its extensions on Node.
+fn pi_runs_node() -> bool {
+    is_extension() && pi_process::host().is_some_and(|pi| pi.on_node)
 }
 
 /// The pi that started this program: from its environment, else from its process. The pi of an
-/// extension can have any file name.
+/// extension can have any file name; the parent of a command counts only when it is `pi`.
 pub fn pi_file() -> Option<PathBuf> {
-    from_env(PI_CLI_PROGRAM).or_else(|| {
-        let (_, Process { exe, .. }) = pi_process()?;
+    if let Some(pi) = from_env(PI_CLI_PROGRAM) {
+        return Some(pi);
+    }
+    let exe = if is_extension() {
+        pi_process::host()?.exe.clone()
+    } else {
+        let exe = sys::process(sys::parent_pid())?.exe;
         let name = exe.file_stem()?.to_str()?.to_ascii_lowercase();
-        let is_pi = name == "pi" || HOST_RUNS_COMMANDS.get().is_some();
-        (is_pi && exe.is_absolute() && exe.is_file()).then(|| exe.clone())
-    })
+        (name == "pi").then_some(exe)?
+    };
+    (exe.is_absolute() && exe.is_file()).then_some(exe)
 }
 
 /// The pi for the login service, which needs one that runs `pi daemon`. The `pi` on `PATH` is
@@ -107,36 +105,52 @@ pub fn pi_program(config: &Config) -> Option<String> {
     Some(pi.to_string_lossy().into_owned())
 }
 
+/// `args` for a new agent, with `--extension-runtime node` first when this pi runs its extensions
+/// on Node. An agent keeps its arguments each time it starts but takes the environment of whoever
+/// starts it, and neither holds this pi's own `--extension-runtime`.
+pub fn agent_args(args: Vec<String>) -> Vec<String> {
+    with_node_runtime(args, pi_runs_node())
+}
+
+fn with_node_runtime(mut args: Vec<String>, on_node: bool) -> Vec<String> {
+    let chosen = args
+        .iter()
+        .take_while(|arg| arg.as_str() != "--")
+        .any(|arg| arg.split('=').next() == Some(RUNTIME_FLAG));
+    if on_node && !chosen {
+        args.splice(0..0, [RUNTIME_FLAG.to_owned(), "node".to_owned()]);
+    }
+    args
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The pid that [`past_node`] finds from process 1, each started by the next one.
-    fn found(exes: &[&str]) -> Option<u32> {
-        let process = |pid: u32| {
-            Some(Process {
-                parent: pid + 1,
-                exe: PathBuf::from(exes.get(pid as usize - 1)?),
-            })
-        };
-        past_node(1, process).map(|(pid, _)| pid)
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|arg| (*arg).to_owned()).collect()
     }
 
     #[test]
-    fn pi_is_the_first_process_above_node() {
-        assert_eq!(found(&["/bin/pi", "/bin/zsh"]), Some(1));
-        assert_eq!(found(&["/nvm/bin/node", "/bin/pi", "/bin/zsh"]), Some(2));
-        assert_eq!(found(&["/bin/node", "/shims/node", "/opt/pi-dev"]), Some(3));
-        assert_eq!(found(&["/usr/bin/node"]), None);
-    }
-
-    #[test]
-    fn this_process_and_its_parent_are_found() {
-        let me = sys::process(std::process::id()).unwrap();
-        assert_eq!(me.parent, sys::parent_pid());
+    fn an_agent_of_pi_on_node_runs_its_extensions_on_node() {
+        let session = args(&["--session", "/s.jsonl"]);
         assert_eq!(
-            me.exe.file_name(),
-            std::env::current_exe().unwrap().file_name()
+            with_node_runtime(session.clone(), true),
+            args(&["--extension-runtime", "node", "--session", "/s.jsonl"])
+        );
+        assert_eq!(with_node_runtime(session.clone(), false), session);
+    }
+
+    #[test]
+    fn the_engine_in_the_arguments_stays() {
+        let chosen = args(&["--extension-runtime", "quickjs"]);
+        assert_eq!(with_node_runtime(chosen.clone(), true), chosen);
+        let joined = args(&["--extension-runtime=auto"]);
+        assert_eq!(with_node_runtime(joined.clone(), true), joined);
+        let prompt = args(&["--", "--extension-runtime"]);
+        assert_eq!(
+            with_node_runtime(prompt, true),
+            args(&["--extension-runtime", "node", "--", "--extension-runtime"])
         );
     }
 }

@@ -1,4 +1,5 @@
 use std::io::{self, Read};
+use std::path::PathBuf;
 
 pub fn fill_random(out: &mut [u8]) -> io::Result<()> {
     std::fs::File::open("/dev/urandom")?.read_exact(out)
@@ -13,9 +14,12 @@ pub fn process(pid: u32) -> Option<super::Process> {
     if std::path::Path::new("/proc/self/exe").exists() {
         let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
         let parent = status.lines().find_map(|l| l.strip_prefix("PPid:"))?;
+        let exe = std::fs::read_link(format!("/proc/{pid}/exe")).ok()?;
+        // An update that replaced the file leaves ` (deleted)` after the path.
+        let replaced = exe.to_str().and_then(|p| p.strip_suffix(" (deleted)"));
         return Some(super::Process {
             parent: parent.trim().parse().ok()?,
-            exe: std::fs::read_link(format!("/proc/{pid}/exe")).ok()?,
+            exe: replaced.map(PathBuf::from).unwrap_or(exe),
         });
     }
     let output = std::process::Command::new("ps")

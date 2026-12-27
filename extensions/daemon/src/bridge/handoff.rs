@@ -7,7 +7,9 @@ use pi_ext_sdk::Host;
 use serde_json::json;
 
 use super::Bridge;
-use crate::cli::{agents_hint, pi_file, pi_pid, pi_program, session_env, started_by_pi};
+use crate::cli::{
+    agent_args, agents_hint, pi_file, pi_pid, pi_program, session_env, started_by_pi,
+};
 use crate::client::Client;
 use crate::config::Config;
 use crate::proto::{CreateRequest, SessionInfo, methods as m};
@@ -178,6 +180,7 @@ async fn create(
         request.args = vec!["--session".into(), file];
         request.wait_pid = Some(pi_pid());
     }
+    request.args = agent_args(request.args);
     let client = Client::connect_or_start(&paths, "background")
         .await
         .map_err(|err| format!("Cannot start the daemon: {err}"))?;
