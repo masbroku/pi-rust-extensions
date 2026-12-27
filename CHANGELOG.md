@@ -2,6 +2,33 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.49] - 2026-12-27
+
+### Added
+
+- **statusline:** Redesign statusline presets ([e0c9912](https://github.com/yannelli/pi-rust-extensions/commit/e0c9912472688daf773a70eed6066a27a12c34b4))
+- **rtk:** Port RTK optimizer ([97738a9](https://github.com/yannelli/pi-rust-extensions/commit/97738a9a5c6ce08b44ef0d988bafe2e228c63db7))
+- **statusline:** Expand statusline color schemes ([5fa700c](https://github.com/yannelli/pi-rust-extensions/commit/5fa700c9f38691c37ec9ee4f37cf8f81a21f5389))
+- **zentui:** port ZenTUI to Rust ([b804aa7](https://github.com/yannelli/pi-rust-extensions/commit/b804aa74284dbccf266a70fcc509d48f43071299))
+- **statusline:** Join badges and align rows ([4866c46](https://github.com/yannelli/pi-rust-extensions/commit/4866c46ad0c360a6a26f677b9b5a655b57b75047))
+- **statusline:** Expand statusline customization ([ebfd2b9](https://github.com/yannelli/pi-rust-extensions/commit/ebfd2b9e0d2ea407e908759e544a23f6a0314118))
+
+### Changed
+
+- **statusline:** reduce footer allocations ([ee67bf8](https://github.com/yannelli/pi-rust-extensions/commit/ee67bf8a2ef75767a2f144d4a7eb0554b55c438b))
+- **sdk:** share event payloads ([cc3bcfa](https://github.com/yannelli/pi-rust-extensions/commit/cc3bcfa4b8feea00d8afe797a084acb71ebd465f))
+
+### Fixed
+
+- **rtk:** preserve search output ([dd2b2e0](https://github.com/yannelli/pi-rust-extensions/commit/dd2b2e0ffc27724442f5f9760d0ff3f9eb212578))
+- **zentui:** limit background refreshes ([fdc9727](https://github.com/yannelli/pi-rust-extensions/commit/fdc9727119cc47c597989a23975a340df2d70e74))
+- **statusline:** preserve settings and labels ([802228f](https://github.com/yannelli/pi-rust-extensions/commit/802228fe1e1c2b1257998f8333c63987147b6903))
+- **rtk:** Set RTK catalog version ([32c07fa](https://github.com/yannelli/pi-rust-extensions/commit/32c07faa96568c98da19fca24d9f1a2c25e4476e))
+- **statusline:** Space context meter dots ([295d656](https://github.com/yannelli/pi-rust-extensions/commit/295d6567b8218de6f951f1a93f8cc4d855cbc9d7))
+- **statusline:** Handle partial context updates ([85f42db](https://github.com/yannelli/pi-rust-extensions/commit/85f42dbe1b41452a189940ed4e0108b2ff181726))
+- **statusline:** Preview badges and reset overrides ([ef2c37e](https://github.com/yannelli/pi-rust-extensions/commit/ef2c37ef6e985e3d0de1ee203e5b5eb2660a0f7b))
+- **statusline:** Validate project preset resets ([5d8f6c9](https://github.com/yannelli/pi-rust-extensions/commit/5d8f6c993338728f0384c979df50de8c5d9ca6b5))
+
 ## [0.5.48] - 2026-12-27
 
 ### Added
