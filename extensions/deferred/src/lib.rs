@@ -206,12 +206,30 @@ async fn before_agent_start(state: Shared, ev: EventCtx) -> Result<EventReply> {
             removed: &session.removed,
         })
     };
+    let mut search_available = ev.selects_any(&[catalog::TOOL]);
     if tools.is_some() && plan.active != active {
+        let api = ev.snapshot().model.as_ref().and_then(|m| m.api.as_deref());
+        let has_search = |names: &[String]| names.iter().any(|name| name == catalog::TOOL);
         if let Err(err) = host.set_active_tools(&plan.active).await {
             pi_ext_sdk::warn!("tools.setActive failed: {}", err.message());
+        } else if !search_available
+            && api != Some("acp")
+            && !has_search(&active)
+            && has_search(&plan.active)
+        {
+            // pi can ignore an activation. ACP exposure is fixed by piTools, not the live loadout.
+            search_available = host
+                .active_tools()
+                .await
+                .is_ok_and(|names| has_search(&names));
         }
     }
-    let mut reply = EventReply::none().with_section(SECTION, fmt::index(&plan.items));
+    let index = if search_available {
+        fmt::index(&plan.items)
+    } else {
+        None
+    };
+    let mut reply = EventReply::none().with_section(SECTION, index);
     if let Some(skills) = &plan.skills {
         reply = reply.with_patch(json!({ "systemPromptOptions": { "skills": skills } }));
     }

@@ -29,7 +29,7 @@ A schedule sends a `schedule` custom message (`display: true`, `deliverAs: follo
 
 One-shot schedules are removed after they fire. Repeating ones stop after `max_runs` runs.
 
-`before_agent_start` adds the system prompt section `pi_timers_policy`, which says when to use each tool.
+`before_agent_start` adds `pi_timers_policy` with instructions for each selected timer tool. It omits the section when no timer tool is selected.
 
 ## Command
 

@@ -355,3 +355,51 @@ async fn user_skills_leave_the_prompt_and_off_skills_block_their_command() {
         json!({})
     );
 }
+
+#[tokio::test]
+async fn search_index_requires_selection_or_confirmed_native_activation() {
+    for (api, options, allow_activation, visible) in [
+        ("faux", json!({ "selectedTools": ["read"] }), true, true),
+        ("faux", json!({ "selectedTools": ["read"] }), false, false),
+        ("acp", json!({}), true, true),
+        ("acp", json!({ "selectedTools": [] }), true, false),
+        ("acp", json!({ "selectedTools": ["read"] }), true, false),
+        (
+            "acp",
+            json!({ "selectedTools": ["read", "deferred_search"] }),
+            true,
+            true,
+        ),
+    ] {
+        let setting = json!({ "tools": { "mcp__*": "names" } });
+        let fake = Fake::new(setting, &["read", "mcp__gh__pr"]);
+        let mut host = TestHost::start(extension());
+        host.initialize().await;
+        let start = json!({ "type": "session_start", "reason": "startup" });
+        event(&mut host, &fake, 1, "session_start", start, "/work").await;
+
+        let mut ctx = ctx("/work");
+        ctx["model"]["api"] = json!(api);
+        let event = json!({ "type": "before_agent_start", "systemPromptOptions": options });
+        let params = json!({ "name": "before_agent_start", "event": event, "ctx": ctx });
+        let reply = host
+            .drive(2, "event", params, |m, p| match m {
+                "tools.setActive" if !allow_activation => Value::Null,
+                _ => fake.answer(m, p),
+            })
+            .await;
+        if allow_activation {
+            assert_eq!(fake.active(), ["read", "deferred_search"]);
+        }
+        let sections = &reply["result"]["patch"]["systemPromptOptions"]["sections"];
+        let index = sections.get("deferred").unwrap();
+        if visible {
+            assert!(
+                index.as_str().unwrap().contains("deferred_search"),
+                "{api} {options}"
+            );
+        } else {
+            assert_eq!(index, &Value::Null, "{api} {options}");
+        }
+    }
+}

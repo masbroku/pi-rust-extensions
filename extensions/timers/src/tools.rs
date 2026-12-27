@@ -13,6 +13,10 @@ use crate::ensure;
 use crate::runtime::{Runtime, WAKE_CHANNEL};
 use crate::state::{Heartbeat, Schedule, Trigger, new_id};
 
+pub const SLEEP: &str = "sleep";
+pub const HEARTBEAT: &str = "heartbeat";
+pub const SCHEDULE: &str = "schedule";
+
 pub const DEFAULT_HEARTBEAT: &str = "15m";
 /// The shortest interval of a repeating schedule.
 pub const MIN_SCHEDULE_SECS: u64 = 60;
@@ -150,7 +154,7 @@ pub fn new_schedule(args: ScheduleArgs, now: i64) -> Result<Schedule, String> {
 
 fn sleep_spec() -> ToolSpec {
     ToolSpec::new(
-        "sleep",
+        SLEEP,
         "Wait a fixed number of seconds, then return. Background tasks, subagents, agent messages, scheduled prompts, and steering messages from the user end the sleep early; queued follow-ups do not. Prefer ending the turn when a notification will wake you anyway; use sleep only to wait a fixed time, such as for a rate limit or a service to come up.",
     )
     .label("Sleep")
@@ -168,7 +172,7 @@ fn sleep_spec() -> ToolSpec {
 
 fn heartbeat_spec() -> ToolSpec {
     ToolSpec::new(
-        "heartbeat",
+        HEARTBEAT,
         "Session watchdog. While a heartbeat is active, each interval in which the agent is idle sends a heartbeat message that starts a turn, stating the reason and how to stop it. Pulses are skipped while the agent is working. Start one to keep long, unattended work moving; ack it once the work is finished.",
     )
     .label("Heartbeat")
@@ -190,7 +194,7 @@ fn heartbeat_spec() -> ToolSpec {
 
 fn schedule_spec() -> ToolSpec {
     ToolSpec::new(
-        "schedule",
+        SCHEDULE,
         "Create, list, or cancel scheduled prompts. A schedule delivers its prompt as a message that starts a turn at a time (at), after a delay (in), repeatedly (every), or on a 5-field cron expression in local time (cron). It is queued when the agent is busy.",
     )
     .label("Schedule")

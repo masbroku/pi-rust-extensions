@@ -36,7 +36,29 @@ use registry::Registry;
 /// The extension's name, and its first argument of `pi-rust-ext`.
 pub const NAME: &str = "background-tasks";
 const POLICY_SECTION: &str = "pi_background_shell_policy";
-const POLICY: &str = "Use bg_run for long commands. Continue independent work or end the turn; <background-task-notification> reports terminal state. Do not sleep or poll bg_status/bg_logs to wait. Tasks stop on session switch, and on quit outside RPC mode; in RPC mode they outlive pi restarts.";
+
+fn policy(ev: &EventCtx) -> Option<String> {
+    let run = ev.selects_any(&[tools::RUN]);
+    let checks: Vec<&str> = [tools::STATUS, tools::LOGS]
+        .into_iter()
+        .filter(|name| ev.selects_any(&[name]))
+        .collect();
+    if !run && checks.is_empty() && !ev.selects_any(&[tools::KILL]) {
+        return None;
+    }
+
+    let mut text = String::new();
+    if run {
+        text.push_str("Use bg_run for long commands. ");
+    }
+    text.push_str("Continue independent work or end the turn; <background-task-notification> reports terminal state. Do not sleep");
+    if !checks.is_empty() {
+        text.push_str(" or poll ");
+        text.push_str(&checks.join("/"));
+    }
+    text.push_str(" to wait. Tasks stop on session switch, and on quit outside RPC mode; in RPC mode they outlive pi restarts.");
+    Some(text)
+}
 
 /// `pi-rust-ext background-tasks`: the extension, whose tasks start through `--launch`, outside
 /// pi's process tree; `--launch <task dir> <cwd> <command>` starts one task and exits.
@@ -89,8 +111,8 @@ fn build(registry: Registry) -> Extension {
     let ext = command::register(ext, registry.clone());
     let sync = registry.clone();
     let (start, shutdown, surface) = (registry.clone(), registry.clone(), registry);
-    ext.on("before_agent_start", |_ev: EventCtx| async move {
-        Ok(EventReply::section(POLICY_SECTION, POLICY))
+    ext.on("before_agent_start", |ev: EventCtx| async move {
+        Ok(EventReply::none().with_section(POLICY_SECTION, policy(&ev)))
     })
     .on("session_shutdown", move |ev: EventCtx| {
         let registry = shutdown.clone();

@@ -17,7 +17,7 @@ Tool and parameter names match upstream, so prompts written for it keep working.
 
 When a task completes, fails, times out or is lost, the extension sends a `background-task-notification` custom message (`deliverAs: followUp`). It starts a turn when `triggerOnCompletion` is true; then the extension also emits `agent:wake` on `pi.events`, which ends a running `sleep` of the `timers` extension. Tasks stopped by `bg_kill`, `/kill`, `/tasks` or session shutdown do not send a notification. Any other task with `notifyOnCompletion` gets one notification, also across pi restarts ([pi restarts](#pi-restarts)).
 
-`before_agent_start` adds the compact `pi_background_shell_policy` section: use `bg_run` for long commands, continue independent work or end the turn, wait for notifications without sleeping or polling, and when tasks stop. Tool registrations omit duplicate snippets and guidelines; defaults and the log byte cap are in the schemas.
+`before_agent_start` adds `pi_background_shell_policy` when at least one background tool is selected. It names only selected tools and explains how to wait for notifications and when tasks stop. Tool registrations omit duplicate snippets and guidelines; defaults and the log byte cap are in the schemas.
 
 ## Commands
 

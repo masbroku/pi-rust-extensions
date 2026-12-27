@@ -78,6 +78,31 @@ async fn retained_event_keeps_its_pre_patch_payload() {
 }
 
 #[tokio::test]
+async fn selects_any_matches_exact_tool_names() {
+    let ext = Extension::new("selection").on("before_agent_start", |ev: EventCtx| async move {
+        assert!(!ev.selects_any(&[]));
+        Ok(EventReply::result(json!(
+            ev.selects_any(&["read", "write"])
+        )))
+    });
+    let mut host = TestHost::start(ext);
+    host.initialize().await;
+    for (id, options, expected) in [
+        (1, json!({}), true),
+        (2, json!({"selectedTools": []}), false),
+        (3, json!({"selectedTools": ["read_file", "rewrite"]}), false),
+        (4, json!({"selectedTools": ["bash", "write"]}), true),
+    ] {
+        let event = json!({"type": "before_agent_start", "systemPromptOptions": options});
+        let params = json!({"name": "before_agent_start", "event": event, "ctx": ctx()});
+        host.request(id, "event", params).await;
+        let response = host.expect_response(id).await;
+        assert_eq!(response["result"]["result"], expected, "{options}");
+    }
+    host.finish().await.unwrap();
+}
+
+#[tokio::test]
 async fn single_handler_section_patch() {
     let ext = Extension::new("hello").on("before_agent_start", |_| async move {
         Ok(EventReply::section("hello", "Greet people by name."))
