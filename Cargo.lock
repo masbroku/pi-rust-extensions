@@ -1010,7 +1010,7 @@ dependencies = [
 
 [[package]]
 name = "pi-ext-rtk"
-version = "0.5.44"
+version = "0.5.48"
 dependencies = [
  "pi-ext-e2e",
  "pi-ext-sdk",
@@ -1193,7 +1193,7 @@ dependencies = [
 
 [[package]]
 name = "pi-ext-zentui"
-version = "0.5.44"
+version = "0.5.48"
 dependencies = [
  "chrono",
  "pi-ext-sdk",
