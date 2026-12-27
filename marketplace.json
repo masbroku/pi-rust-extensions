@@ -488,7 +488,7 @@
     {
       "name": "turn-stats",
       "displayName": "Turn Stats",
-      "description": "Tokens per second, time to first token, stalls, tokens, and cost after each turn, as a banner in five styles with optional icons, with export to JSONL and an event for other extensions.",
+      "description": "View speed, time to first token, stalls, token usage, and cost per turn or run. Export session data as JSONL.",
       "version": "0.5.49",
       "args": [
         "turn-stats"

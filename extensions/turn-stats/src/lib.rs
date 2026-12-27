@@ -21,9 +21,9 @@ use pi_ext_sdk::prelude::*;
 use crate::app::App;
 
 pub const COMMAND: &str = "turn-stats";
-const HELP: &str = "Show the stats of the last turn, or change the settings";
+const HELP: &str = "Show stats for the last turn or edit settings";
 const SETTINGS: &str = "settings";
-const SETTINGS_HELP: &str = "When, where, and how banners show";
+const SETTINGS_HELP: &str = "Configure turn stats";
 
 pub fn main() -> ExitCode {
     extension().run()

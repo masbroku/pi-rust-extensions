@@ -30,7 +30,7 @@ fn view(schema: Schema, remote: bool) -> Schema {
             "show",
             choice(&SHOW)
                 .title("Show")
-                .describe("When a banner shows.")
+                .describe("When to display stats.")
                 .default(if remote { "idle" } else { "turns" }),
         )
         .prop(
@@ -39,21 +39,21 @@ fn view(schema: Schema, remote: bool) -> Schema {
                 .min(1)
                 .max(1_000)
                 .title("Every N turns")
-                .describe("With show set to turns: one banner for this many turns.")
+                .describe("Combine this many turns into one banner.")
                 .default(defaults.every),
         )
         .prop(
             "style",
             choice(&STYLES)
                 .title("Style")
-                .describe("How a banner looks.")
+                .describe("Banner format.")
                 .default("line"),
         )
         .prop(
             "icons",
             choice(&ICONS)
                 .title("Icons")
-                .describe("Icons in place of the labels. The ascii style shows none.")
+                .describe("Replace labels with icons. ASCII ignores this setting.")
                 .default("none"),
         )
         .prop(
@@ -61,22 +61,22 @@ fn view(schema: Schema, remote: bool) -> Schema {
             Schema::array(choice(&FIELDS))
                 .min_items(1)
                 .unique()
-                .title("Numbers")
-                .describe("The numbers of a banner, in this order. Unknown values are left out.")
+                .title("Fields")
+                .describe("Fields in display order. The banner skips missing values.")
                 .default(json!(fields)),
         )
         .prop(
             "placement",
             choice(&PLACEMENTS)
-                .title("Place")
-                .describe("Where a banner shows.")
+                .title("Placement")
+                .describe("Where to display stats.")
                 .default("chat"),
         )
         .prop(
             "done",
             flag(
                 "Done notice",
-                "Add done and the time when the agent has finished.",
+                "Append 'done' and the local time to completed runs.",
                 defaults.done,
             ),
         )
@@ -92,14 +92,14 @@ fn view(schema: Schema, remote: bool) -> Schema {
             "clock",
             choice(&CLOCKS)
                 .title("Clock")
-                .describe("How times look.")
+                .describe("12-hour or 24-hour time.")
                 .default("24h"),
         )
         .prop(
             "restore",
             flag(
-                "Show again after a resume",
-                "Show the last stats after a resume and after /tree.",
+                "Restore last stats",
+                "Show the last turn's stats on resume or after /tree.",
                 !remote,
             ),
         )
@@ -112,30 +112,30 @@ pub fn schema() -> Schema {
             Schema::integer()
                 .min(1)
                 .max(3_600)
-                .title("Popup time")
-                .describe("Seconds a popup stays above the editor.")
+                .title("Popup duration")
+                .describe("How long the popup stays visible, in seconds.")
                 .default(DEFAULT_POPUP_SECONDS),
         )
         .prop(
             "stallMs",
             Schema::integer()
                 .min(MIN_STALL_MS)
-                .title("Stall time")
-                .describe("A pause of at least this many milliseconds is a stall.")
+                .title("Stall threshold")
+                .describe("Minimum pause in milliseconds to count as a stall.")
                 .default(DEFAULT_STALL_MS),
         )
         .prop(
             "measure",
             choice(&MEASURE)
                 .title("Measure")
-                .describe("Which responses are timed chunk by chunk.")
+                .describe("Track speed, time to first token, and stalls.")
                 .default("models"),
         )
         .prop(
             REMOTE,
             view(Schema::object(), true)
                 .title("RPC and ACP clients")
-                .describe("Keys that differ in clients such as Paseo and Zed. Without a key, the value above applies, except for show, icons, and restore."),
+                .describe("Overrides for RPC and ACP clients. Defaults to one banner per run, no icons, and no restore."),
         )
 }
 
@@ -143,13 +143,13 @@ pub fn schema() -> Schema {
 pub fn description() -> Description {
     let settings = Settings::file("settings", FILE, schema())
         .title("turn-stats.json")
-        .describe("Project keys win. A change applies from the next prompt on.")
+        .describe("Project settings override global settings. Changes apply on the next prompt.")
         .project();
     let show = Usage::new().sub(SETTINGS, SETTINGS_HELP, Usage::new().panel().changes());
     let export = Usage::new()
         .arg(
             Arg::string("type")
-                .describe("Only entries of this type, such as tps")
+                .describe("Filter by entry type, such as tps")
                 .optional(),
         )
         .opt(Opt::flag(export::FULL, export::FULL_HELP));

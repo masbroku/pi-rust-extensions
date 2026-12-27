@@ -12,9 +12,9 @@ use crate::config::NAME;
 use crate::stats::ENTRY;
 
 pub const COMMAND: &str = "turn-export";
-pub const HELP: &str = "Export the turn stats of this session as JSONL";
+pub const HELP: &str = "Export session entries as JSONL";
 pub const FULL: &str = "--full";
-pub const FULL_HELP: &str = "All branches, not only the current one";
+pub const FULL_HELP: &str = "Include all branches";
 
 pub fn completions(prefix: &str) -> Option<Vec<CompletionItem>> {
     let word = prefix.rsplit(' ').next().unwrap_or(prefix);
@@ -39,12 +39,12 @@ pub async fn run(args: &str, ctx: &CommandCtx) -> Result<()> {
     if let Some(flag) = flags.iter().find(|flag| **flag != FULL) {
         return host
             .notify_warning(format!(
-                "Unknown option {flag}. {FULL} exports all branches."
+                "Unknown option: {flag}. Usage: /{COMMAND} [type] [{FULL}]"
             ))
             .await;
     }
     if types.len() > 1 {
-        return host.notify_warning("Name one entry type.").await;
+        return host.notify_warning("Specify a single entry type.").await;
     }
     let (full, kind) = (!flags.is_empty(), types.first().copied());
     let entries = if full {
@@ -54,10 +54,10 @@ pub async fn run(args: &str, ctx: &CommandCtx) -> Result<()> {
     };
     let picked = select(&entries, kind);
     if !picked.iter().any(|entry| !is_structure(entry)) {
-        let what = kind.map_or("stats".into(), |kind| format!("{kind} entries"));
+        let what = kind.map_or("custom entries".into(), |kind| format!("{kind} entries"));
         let place = if full { "session" } else { "branch" };
         return host
-            .notify_warning(format!("This {place} has no {what} to export."))
+            .notify_warning(format!("No {what} found in this {place}."))
             .await;
     }
     let session = ctx.snapshot().session_id.clone().unwrap_or_default();

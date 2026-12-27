@@ -44,7 +44,7 @@ fn every_label(every: u32) -> String {
 fn show_label(view: &View) -> String {
     match view.show {
         Show::Turns => every_label(view.every),
-        Show::Idle => "once, when the agent is done".into(),
+        Show::Idle => "once per run".into(),
         Show::Off => "off".into(),
     }
 }
@@ -56,24 +56,16 @@ fn items(config: &Config, view: &View) -> Vec<(String, Item)> {
         line("Show", &show_label(view), Item::Show),
         line("Style", name_of(&STYLES, view.style), Item::Style),
         line("Icons", name_of(&ICONS, view.icons), Item::Icons),
-        line("Numbers", &fields.join(", "), Item::Fields),
+        line("Fields", &fields.join(", "), Item::Fields),
         line(
-            "Place",
+            "Placement",
             name_of(&PLACEMENTS, view.placement),
             Item::Placement,
         ),
         line("Done notice", on_off(view.done), Item::Done),
-        line(
-            "Date and time on each banner",
-            on_off(view.timestamps),
-            Item::Timestamps,
-        ),
+        line("Date and time", on_off(view.timestamps), Item::Timestamps),
         line("Clock", name_of(&CLOCKS, view.clock), Item::Clock),
-        line(
-            "Show again after a resume",
-            on_off(view.restore),
-            Item::Restore,
-        ),
+        line("Restore last stats", on_off(view.restore), Item::Restore),
         line("Measure", name_of(&MEASURE, config.measure), Item::Measure),
     ]
 }
@@ -126,7 +118,7 @@ pub async fn run(app: &App, host: &Host) -> Result<()> {
             Item::Icons => pick_icons(host, view).await?,
             Item::Fields => pick_field(host, view).await?,
             Item::Placement => {
-                let picked = pick(host, "Where do banners show?", &PLACEMENTS, |place| {
+                let picked = pick(host, "Banner placement", &PLACEMENTS, |place| {
                     tui || place != Placement::Popup
                 });
                 let picked = picked.await?;
@@ -141,7 +133,7 @@ pub async fn run(app: &App, host: &Host) -> Result<()> {
             Item::Done => Some(vec![("done", json!(!view.done))]),
             Item::Timestamps => Some(vec![("timestamps", json!(!view.timestamps))]),
             Item::Restore => Some(vec![("restore", json!(!view.restore))]),
-            Item::Measure => pick(host, "What is timed?", &MEASURE, |_| true)
+            Item::Measure => pick(host, "Stream timing", &MEASURE, |_| true)
                 .await?
                 .map(|name| vec![("measure", name)]),
         };
@@ -159,10 +151,10 @@ pub async fn run(app: &App, host: &Host) -> Result<()> {
 type Changes = Option<Vec<(&'static str, Value)>>;
 
 async fn pick_show(host: &Host) -> Result<Changes> {
-    let idle = "Once, when the agent is done";
+    let idle = "Once per run";
     let mut options: Vec<String> = EVERY.iter().map(|n| every_label(*n)).collect();
     options.extend([idle.to_owned(), "Off".to_owned()]);
-    let Some(answer) = host.select("When do banners show?", &options).await? else {
+    let Some(answer) = host.select("Banner frequency", &options).await? else {
         return Ok(None);
     };
     Ok(Some(
@@ -206,8 +198,8 @@ async fn pick_icons(host: &Host, view: &View) -> Result<Changes> {
         format!("{name}: {}", preview(view))
     });
     let title = match view.style {
-        Style::Ascii => "Icons (the ascii style shows none)",
-        _ => "Icons (the nerd sets need a Nerd Font)",
+        Style::Ascii => "Icons (disabled in ASCII)",
+        _ => "Icons (nerd sets require a Nerd Font)",
     };
     let answer = host.select(title, &options).await?;
     Ok(answer.and_then(|answer| Some(vec![("icons", json!(answer.split_once(':')?.0))])))
@@ -219,7 +211,7 @@ async fn pick_style(host: &Host, view: &View, tui: bool) -> Result<Changes> {
         .filter(|(style, _, _)| tui || *style != Style::Color);
     let options: Vec<String> = styles
         .map(|(style, name, _)| match style {
-            Style::Color => format!("{name}: line in the colors of the theme"),
+            Style::Color => format!("{name}: line with TUI theme colors"),
             style => {
                 let view = View {
                     style: *style,
@@ -246,7 +238,7 @@ async fn pick_field(host: &Host, view: &View) -> Result<Changes> {
         .iter()
         .map(|(field, _, help)| label(*field, help))
         .collect();
-    let Some(answer) = host.select("Show or hide a number", &options).await? else {
+    let Some(answer) = host.select("Show or hide fields", &options).await? else {
         return Ok(None);
     };
     let picked = FIELDS

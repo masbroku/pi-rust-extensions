@@ -2,7 +2,7 @@
 
 Created 2026-12-27. Last updated 2026-12-27.
 
-Shows how fast the model was and what it cost, after each turn:
+Shows generation speed, token usage, and cost after each turn or run:
 
 ```text
 TPS 42.5 tok/s · TTFT 1.2s · 29.7s · in 567 · out 1.2K · stall 4.3s×1 · $3.60/M
@@ -12,54 +12,58 @@ TPS 42.5 tok/s · TTFT 1.2s · 29.7s · in 567 · out 1.2K · stall 4.3s×1 · $
 pi install marketplace:turn-stats
 ```
 
-A turn is one model response and the tools it calls. A run is all turns from your prompt until the agent is done. When a run has several turns, the last banner adds them up: `… · 4 turns · done 15:42`.
+A **turn** includes one model response and its tool calls. A **run** includes all turns for one prompt. The final banner shows the run totals, for example `… · 4 turns · done 15:42`.
 
 | Field | Shows |
 | --- | --- |
-| `tps` | Tokens per second while the model generates. `—` when the chunks do not show it, for example when they arrive all at once. |
-| `ttft` | Time from the request to the first token |
-| `time` | Total time, with tools |
+| `tps` | Tokens per second. `—` means the stream was too short or too bursty to measure. |
+| `ttft` | Time to first token |
+| `time` | Total time including tool calls |
 | `in`, `out` | Input and output tokens: `567`, `1.2K`, `1.5M`, `1.2B` |
 | `cache` | Tokens read from and written to the cache |
-| `stall` | Time and number of pauses of 500 ms or more |
-| `rate` | USD per million tokens, over all tokens of the turn. `~` marks an estimate. |
-| `cost` | USD of the turn (off by default) |
-| `model` | Model id (off by default) |
+| `stall` | Number and total duration of pauses (500 ms or longer by default) |
+| `rate` | USD per million tokens, including cached tokens. `~` marks an estimate. |
+| `cost` | Total cost in USD (off by default) |
+| `model` | Model ID (off by default) |
 
-A field without a value is left out, for example `cache` without cache use, or `tps` when nothing was timed.
+The banner skips fields with no data, such as `cache` when the model didn't use the cache.
 
 ## Commands
 
 | Command | Action |
 | --- | --- |
-| `/turn-stats` | Shows every number of the last turn. |
-| `/turn-stats settings` | Opens a menu for the settings. It uses only select dialogs, so it works in the TUI, Paseo, and ACP clients. Outside the TUI it changes the `remote` keys. |
-| `/turn-export [type] [--full]` | Writes the session's custom entries as JSONL to `~/.cache/pi-turn-stats/` (or `$XDG_CACHE_HOME`). |
+| `/turn-stats` | Show all available stats for the last turn. |
+| `/turn-stats settings` | Edit banner settings in the TUI, Paseo, or an ACP client. |
+| `/turn-export [type] [--full]` | Export custom entries from the current branch as JSONL. |
 
-`/turn-export` covers the current branch, and with `--full` all branches. `type` picks one entry type: `tps` for the stats, the type of another extension, or a type of pi such as `message`. Model changes and branch summaries are always included. Each entry points to its closest exported ancestor, so the file is a complete tree and opens in viewers such as [pi-tps-web](https://github.com/monotykamary/pi-tps-web). On macOS and Linux, only you can read the file.
+`/turn-export tps` exports just the turn stats. Other filters include `message` and custom entry types from other extensions. Add `--full` to include all branches.
+
+Exports include model changes and branch summaries. Each entry links to its nearest exported ancestor so [pi-tps-web](https://github.com/monotykamary/pi-tps-web) can open the tree without the original session. Files go to `$XDG_CACHE_HOME/pi-turn-stats/` or `~/.cache/pi-turn-stats/` with mode `0600` on macOS and Linux.
 
 ## Settings
 
-`<agentDir>/ext/turn-stats.json`, then `<cwd>/.pi/ext/turn-stats.json` (project keys win). A change applies from the next prompt on.
+Project settings in `<cwd>/.pi/ext/turn-stats.json` override `<agentDir>/ext/turn-stats.json`. Changes apply on the next prompt.
 
 | Key | Default | Use |
 | --- | --- | --- |
-| `show` | `"turns"` | `"turns"`, `"idle"` (once per run, when the agent is done), or `"off"`. Stats are recorded in every case. |
-| `every` | `1` | With `"turns"`: one banner for this many turns, with their sum |
-| `style` | `"line"` | See below |
-| `icons` | `"none"` | `"none"` or an icon set, see below |
-| `fields` | `["tps", "ttft", "time", "in", "out", "cache", "stall", "rate"]` | The fields and their order |
-| `placement` | `"chat"` | `"chat"` (a notification), `"popup"` (a line above the editor that goes away, TUI only), or `"status"` (the status line) |
-| `popupSeconds` | `8` | How long a popup stays |
-| `done` | `true` | Add `done` and the local time when the agent is done. Cancelled runs do not get it. |
-| `timestamps` | `false` | Start every banner with the date and time, also those of cancelled runs |
+| `show` | `"turns"` | `"turns"` for turn totals, `"idle"` for run totals, or `"off"` to record stats without a banner |
+| `every` | `1` | Number of turns to combine per banner when `show` is `"turns"` |
+| `style` | `"line"` | [Banner style](#banner-styles) |
+| `icons` | `"none"` | [Icon set](#icon-sets) |
+| `fields` | `["tps", "ttft", "time", "in", "out", "cache", "stall", "rate"]` | Fields in display order |
+| `placement` | `"chat"` | `"chat"`, `"popup"` above the editor (TUI only), or `"status"` in the status line |
+| `popupSeconds` | `8` | Popup duration in seconds |
+| `done` | `true` | Append `done` and the local time to completed runs. Cancelled runs skip this label. |
+| `timestamps` | `false` | Prefix each banner with the date and time |
 | `clock` | `"24h"` | `"24h"` or `"12h"` |
-| `restore` | `true` | Show the last stats again after a resume and after `/tree` |
-| `stallMs` | `500` | A pause of at least this many milliseconds is a stall; 100 or more |
-| `measure` | `"models"` | What is timed chunk by chunk: `"models"`, `"all"` (also ACP agents), or `"off"` (no speed, first token, or stalls). See [What it costs](#what-it-costs). |
-| `remote` | `{}` | The keys from `show` to `restore`, except `popupSeconds`, for RPC and ACP clients |
+| `restore` | `true` | Restore the last stats on resume or after `/tree` |
+| `stallMs` | `500` | Stall threshold in milliseconds (minimum 100) |
+| `measure` | `"models"` | Time model streams (`"models"`), include ACP agents (`"all"`), or disable stream timing (`"off"`). See [Performance](#performance). |
+| `remote` | `{}` | RPC and ACP overrides for the settings from `show` through `restore`, except `popupSeconds` |
 
-A client such as Paseo or Zed keeps every notification in its timeline. So `remote.show` is `"idle"` and `remote.restore` is `false` unless you set them. `remote.icons` is `"none"` unless you set it, because a client may not have the fonts of your terminal. The other `remote` keys start from the values above. pi does not tell an extension whether the client uses RPC or ACP, so both share these keys. ACP clients show `"chat"` as a message and ignore `"status"`.
+RPC and ACP clients share `remote` settings. They default to one banner per run (`show: "idle"`), no icons, and no restore. Other settings inherit the top-level values. The settings menu in remote clients edits `remote` except for `measure`, which applies to all clients.
+
+Remote clients display popups as chat notifications. ACP clients ignore `"status"`.
 
 ```json
 {
@@ -69,15 +73,19 @@ A client such as Paseo or Zed keeps every notification in its timeline. So `remo
 }
 ```
 
+## Banner styles
+
 | Style | Example |
 | --- | --- |
 | `line` | `TPS 42.5 tok/s · TTFT 1.2s · 29.7s · in 567 · out 1.2K · $3.60/M` |
-| `color` | `line` in the colors of your theme. Without the TUI it is `line`. |
+| `color` | `line` with TUI theme colors. Falls back to `line` in remote clients. |
 | `compact` | `42.5 t/s  ⇥1.2s  29.7s  ↑567  ↓1.2K  $3.60/M` |
 | `words` | `42.5 tokens/s, first token after 1.2s, total 29.7s, 567 in, 1.2K out, $3.60 per million tokens` |
 | `ascii` | `TPS 42.5 tok/s \| TTFT 1.2s \| 29.7s \| in 567 \| out 1.2K \| $3.60/M` |
 
-`icons` puts icons in place of the labels, in every style except `ascii`. `words` keeps its words after the icon. With `none`, `compact` still has its own signs.
+## Icon sets
+
+Icons replace labels in `line`, `color`, and `compact`. The `words` style keeps the labels alongside the icons. `ascii` ignores icons. With icons off, `compact` still uses its built-in symbols.
 
 | Icons | Example with `line` |
 | --- | --- |
@@ -88,7 +96,7 @@ A client such as Paseo or Zed keeps every notification in its timeline. So `remo
 | `emoji-bold` | `🔥 42.5 tok/s · 🚦 1.2s · 🕒 29.7s · 🔼 567 · 🔽 1.2K · 📦 r 12.3K · 🛑 4.3s×1 · 💵 $3.60/M · 🎯 done 15:42` |
 | `emoji-fun` | `🐇 42.5 tok/s · 🐣 1.2s · 🐢 29.7s · 👂 567 · 💬 1.2K · 🐘 r 12.3K · 🐌 4.3s×1 · 💸 $3.60/M · 🎉 done 15:42` |
 
-These sets need a [Nerd Font](https://www.nerdfonts.com) in your terminal. The settings menu shows a preview of every set.
+The following 3 sets require a [Nerd Font](https://www.nerdfonts.com). `/turn-stats settings` previews all 9 sets.
 
 | Icons | Speed | First token | Time | In | Out | Cache | Stall | Done |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -96,46 +104,47 @@ These sets need a [Nerd Font](https://www.nerdfonts.com) in your terminal. The s
 | `nerd-outline` | flash | stopwatch | clock | circled arrow up | circled arrow down | database | circled pause | circled check |
 | `nerd-code` (from VS Code) | dashboard | watch | history | arrow up | arrow down | database | pause | check |
 
-## How the numbers are made
+## Timing and cost
 
-**Speed.** The extension notes the time of each chunk that carries tokens. The speed is the tokens divided by the time between chunks. Time to first token, tools, and stalls are not part of it.
+**Speed** uses the time between chunks that contain tokens. It excludes time to first token, tool execution, stalls, and background requests such as cache warming.
 
-- The first chunk, and the first one after a stall, came from time that is not measured. Their share of the tokens is left out.
-- Only the response counts, not other requests of pi in the same turn, such as cache warming while a tool runs.
-- When most gaps are longer than `stallMs`, the model is slow and nothing counts as a stall.
-- When the provider reports reasoning tokens, only the answer is measured, because providers hide or shorten the thinking. If the answer is too short, the whole stream gives a lower bound.
-- The speed is `—` with fewer than 5 chunks, with less than 200 ms of generation, above 10,000 tokens per second, or when chunks arrive about as fast as pi can pass them on. That last limit is measured at the start of the session, and is between 1 and 10 ms.
+- The first chunk and the first chunk after each stall have no measured generation time. The calculation excludes their estimated share of tokens.
+- If most gaps reach `stallMs`, they count as generation time instead of stalls.
+- When the provider reports reasoning tokens, speed uses the answer alone. If the answer is too short and reasoning streamed, the full stream provides a fallback estimate.
+- TPS shows `—` for fewer than 5 chunks, less than 200 ms of generation, or rates above 10,000 tokens per second. It also shows `—` when the average gap falls below pi's delivery threshold (1 to 10 ms, measured at session start).
 
-**Cost.** The first source that has a cost counts:
+**Cost** uses the first available source in this order:
 
 | `cost.source` | Source |
 | --- | --- |
-| `billed` | Another extension reported the bill, see [For other extensions](#for-other-extensions) |
-| `provider` | The provider sent the cost with the response |
-| `list` | pi's list price of the model |
-| `estimate` | For a model without a price, such as one of an ACP agent: the list price of the model in pi's catalog with the same vendor, version, and tier in its name. `opus` alone takes the newest Opus. |
+| `billed` | Actual charge reported by [another extension](#for-other-extensions) |
+| `provider` | Cost reported by the provider |
+| `list` | Model price in pi's catalog |
+| `estimate` | Catalog price for a matching vendor, version, and tier. A family name like `opus` matches the latest Opus. |
 
-Local models and `:free` models get no estimate. Some ACP agents do not report token counts. Their turns have no rate and no estimate.
+Local and `:free` models skip estimates. Without token counts, ACP turns have no rate or estimate.
 
-## What it costs
+## Performance
 
-pi sends each chunk to the extension and waits for the reply. The extension keeps no text and stores nothing per chunk. Measured with pi 0.13.35 on `x86_64` Linux:
+pi waits for the extension to process each chunk. The extension tracks timing without storing the response text. Measurements on `x86_64` Linux with pi 0.13.35:
 
-| | |
+| Metric | Result |
 | --- | --- |
-| Memory of the extension | 0.9 MB private, 6 MB with the shared binary |
+| Memory | 0.9 MB private, 6 MB with the shared binary |
 | CPU per chunk | About 0.2 ms in the extension and 0.8 ms in pi |
 | 30 chunks per second | About 3% of one core while the model streams |
-| Time | None in a normal stream, because the work fits between the chunks. A reply that arrives all at once takes about 0.45 ms longer for each chunk. |
-| Idle | None: no timers and no polling |
+| Latency | No measurable delay during normal streaming. About 0.45 ms per chunk when the entire response arrives at once. |
+| Idle | No polling or background sampling |
 
-Most of this is pi's work to pass on each chunk. With `"measure": "off"`, pi sends no chunks, and the banner has the total time, tokens, and cost. If chunks were already on in a session, the change needs `/reload`.
+`"measure": "off"` keeps total time, token usage, and cost. Run `/reload` if the session already subscribed to stream events.
 
-Providers without `provider_stream_event` can only be timed with `message_update`. With that event, pi sends the whole reply so far with each chunk, so long replies get slow. The extension uses it for Cursor and for custom providers, from the second turn on. ACP agents write a whole run into one long reply, so they are not timed unless `measure` is `"all"`. Then pauses are left out of the speed but not shown as stalls, because the agent runs its tools in them.
+`provider_stream_event` sends only the new chunk. Cursor and custom providers without raw events use `message_update`, which resends the response so far with every chunk. This slows down long replies. For custom providers, the fallback starts on the second turn.
+
+ACP agents can include an entire run in one response. Setting `measure` to `"all"` enables timing for those responses. Pauses can include tool calls, so the banner omits ACP stall counts and durations.
 
 ## For other extensions
 
-After each turn, the extension sends `turn:telemetry` on `pi.events`, also when banners are off. The session entry has the same data:
+After each turn, `turn-stats` emits `turn:telemetry` on `pi.events` and saves the same data in the session, even with banners off:
 
 ```json
 {
@@ -151,14 +160,16 @@ After each turn, the extension sends `turn:telemetry` on `pi.events`, also when 
 
 `tps`, `timing.ttftMs`, `timing.streamMs`, `cost`, and `rateUsdPerMTokens` can be `null`. `generationMs` is the time of the whole request.
 
-An extension that knows the real bill sends `turn:billed-cost` with `{ "turnIndex": 0, "costUsd": 0.0123 }` from its `turn_end` handler, with the `turnIndex` of the event. `neuralwatt:turn-energy` of [pi-neuralwatt-provider](https://github.com/monotykamary/pi-neuralwatt-provider) works too. If the bill arrives after the turn was recorded, the extension writes and sends the turn again with the same `timestamp`, and exports keep the last one.
+To report the actual charge, emit `turn:billed-cost` from your `turn_end` handler with the event's `turnIndex`, for example `{ "turnIndex": 0, "costUsd": 0.0123 }`. The extension also accepts `neuralwatt:turn-energy` from [pi-neuralwatt-provider](https://github.com/monotykamary/pi-neuralwatt-provider).
 
-## Compared to pi-tps
+If the charge arrives after the turn is recorded, `turn-stats` saves and emits an updated entry with the same `timestamp`. Exports keep the latest entry.
 
-The banner and the data follow [`@monotykamary/pi-tps`](https://github.com/monotykamary/pi-tps) 1.3.21 (MIT). No code was copied. Entries have the same type, `tps`, and the same fields, so sessions of one restore in the other, also those of old pi-tps versions that hold only the text. Use one of the two, or each turn is recorded twice.
+## pi-tps compatibility
 
-These parts differ: the names of the commands and the event, `—` where pi-tps shows a rate that includes the first token, no speed cap for tool calls, no `/session-export`, and an export that does not open the folder.
+`turn-stats` and [`@monotykamary/pi-tps`](https://github.com/monotykamary/pi-tps) 1.3.21 (MIT) share the `tps` session format. Both can restore each other's entries. `turn-stats` also reads older text-only entries. Running both extensions records each turn twice.
+
+`turn-stats` uses different commands and event names, excludes the first token from speed calculations, and doesn't cap tool call speed. `/turn-export` writes the file without opening the folder. There is no `/session-export` command.
 
 ## Tests
 
-`cargo test -p pi-ext-turn-stats` runs unit tests (timing of even, stalled, slow, and bursty streams, the raw events of each API, prices, styles, exports, settings), protocol tests against an in-memory host, and two tests under the real pi binary.
+`cargo test -p pi-ext-turn-stats` runs unit and protocol tests. Set `PI_BIN` to the pi executable to run both end-to-end tests against that version.

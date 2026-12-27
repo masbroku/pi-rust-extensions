@@ -589,8 +589,8 @@ async fn the_menu_writes_the_settings_of_its_client() {
         "compact:",
         "Icons:",
         "unicode: ↯ 42.5 t/s",
-        "Numbers:",
-        "Model id",
+        "Fields:",
+        "Model ID",
         "Close",
     ];
     pi.command("turn-stats", "settings").await;

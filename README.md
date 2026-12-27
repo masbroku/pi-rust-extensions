@@ -81,7 +81,7 @@ For example, `pi install marketplace:todo`. You can also open `/extensions` in t
 | [`statusline`](extensions/statusline/README.md) | Custom footer with live thinking levels, Fast Mode, usage limits, and a `/statusline` editor. Supports command scripts and Claude Code, Cursor, and Codex layouts. |
 | [`zentui`](extensions/zentui/README.md) | Configure the footer, editor, working line, and tool display with `/zentui`. |
 | [`compact-tui`](extensions/compact-tui/README.md) | Compact animated rows for the built-in tools, a working indicator that names each step, a busy title, and a run summary. |
-| [`turn-stats`](extensions/turn-stats/README.md) | Tokens per second, time to first token, stalls, tokens, and cost after each turn or run, as a banner in five styles with optional icons for the TUI, Paseo, and ACP clients. `/turn-export` writes JSONL, and `turn:telemetry` gives other extensions the data. |
+| [`turn-stats`](extensions/turn-stats/README.md) | Shows speed, time to first token, stalls, token usage, and cost per turn or run. Export session data as JSONL with `/turn-export`. |
 | [`iterm2`](extensions/iterm2/README.md) | iTerm2 integration: tab color follows the agent state with themes and per-state colors (`/iterm2`), session badge, status bar user variables, attention requests, and `/terminal-setup`. |
 
 ## Layout

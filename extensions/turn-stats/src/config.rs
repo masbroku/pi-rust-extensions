@@ -86,17 +86,13 @@ pub enum Measure {
 pub type Choices<T, const N: usize> = [(T, &'static str, &'static str); N];
 
 pub const SHOW: Choices<Show, 3> = [
-    (Show::Turns, "turns", "After every turn, or every N turns"),
-    (Show::Idle, "idle", "Once, when the agent is done"),
-    (Show::Off, "off", "Never; the stats are still recorded"),
+    (Show::Turns, "turns", "Every turn or every N turns"),
+    (Show::Idle, "idle", "Once per run"),
+    (Show::Off, "off", "Record stats without a banner"),
 ];
 pub const STYLES: Choices<Style, 5> = [
     (Style::Line, "line", "TPS 42.5 tok/s · TTFT 1.2s"),
-    (
-        Style::Color,
-        "color",
-        "line in the colors of the theme (TUI)",
-    ),
+    (Style::Color, "color", "Line with TUI theme colors"),
     (Style::Compact, "compact", "42.5 t/s  ⇥1.2s"),
     (
         Style::Words,
@@ -106,7 +102,7 @@ pub const STYLES: Choices<Style, 5> = [
     (Style::Ascii, "ascii", "TPS 42.5 tok/s | TTFT 1.2s"),
 ];
 pub const ICONS: Choices<Icons, 10> = [
-    (Icons::None, "none", "The labels of the style"),
+    (Icons::None, "none", "Default labels"),
     (Icons::Unicode, "unicode", "↯ 42.5 tok/s · ⇥ 1.2s"),
     (
         Icons::UnicodeShapes,
@@ -118,56 +114,44 @@ pub const ICONS: Choices<Icons, 10> = [
         "unicode-light",
         "» 42.5 tok/s · ⇢ 1.2s",
     ),
-    (Icons::Nerd, "nerd", "Solid icons; needs a Nerd Font"),
+    (Icons::Nerd, "nerd", "Solid icons (Nerd Font)"),
     (
         Icons::NerdOutline,
         "nerd-outline",
-        "Outlined icons; needs a Nerd Font",
+        "Outlined icons (Nerd Font)",
     ),
-    (
-        Icons::NerdCode,
-        "nerd-code",
-        "The icons of VS Code; needs a Nerd Font",
-    ),
+    (Icons::NerdCode, "nerd-code", "VS Code icons (Nerd Font)"),
     (Icons::Emoji, "emoji", "⚡ 42.5 tok/s · 🎬 1.2s"),
     (Icons::EmojiBold, "emoji-bold", "🔥 42.5 tok/s · 🚦 1.2s"),
     (Icons::EmojiFun, "emoji-fun", "🐇 42.5 tok/s · 🐣 1.2s"),
 ];
 pub const PLACEMENTS: Choices<Placement, 3> = [
-    (Placement::Chat, "chat", "A notification in the chat"),
+    (Placement::Chat, "chat", "Chat notification"),
     (
         Placement::Popup,
         "popup",
-        "A line above the editor that goes away (TUI)",
+        "Temporary popup above the editor (TUI)",
     ),
-    (Placement::Status, "status", "The status line"),
+    (Placement::Status, "status", "Status line"),
 ];
 pub const MEASURE: Choices<Measure, 3> = [
-    (Measure::Models, "models", "Responses of models"),
-    (
-        Measure::All,
-        "all",
-        "Also ACP agents; pi then sends the whole reply with each chunk",
-    ),
-    (
-        Measure::Off,
-        "off",
-        "Nothing: no speed, first token, or stalls, and no work per chunk",
-    ),
+    (Measure::Models, "models", "Models only"),
+    (Measure::All, "all", "Models and ACP agents"),
+    (Measure::Off, "off", "Skip stream timing"),
 ];
 pub const CLOCKS: Choices<Clock, 2> =
     [(Clock::H24, "24h", "15:42"), (Clock::H12, "12h", "3:42 PM")];
 pub const FIELDS: Choices<Field, 10> = [
     (Field::Tps, "tps", "Tokens per second"),
     (Field::Ttft, "ttft", "Time to first token"),
-    (Field::Time, "time", "Total time, with tools"),
+    (Field::Time, "time", "Total time including tools"),
     (Field::In, "in", "Input tokens"),
     (Field::Out, "out", "Output tokens"),
     (Field::Cache, "cache", "Cache read and write tokens"),
     (Field::Stall, "stall", "Stall time and count"),
     (Field::Rate, "rate", "USD per million tokens"),
-    (Field::Cost, "cost", "USD"),
-    (Field::Model, "model", "Model id"),
+    (Field::Cost, "cost", "Total cost in USD"),
+    (Field::Model, "model", "Model ID"),
 ];
 pub const DEFAULT_FIELDS: [Field; 8] = [
     Field::Tps,
