@@ -9,6 +9,8 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[cfg(any(windows, test))]
+mod cmdline;
 mod pipes;
 #[cfg(unix)]
 pub mod pump;
