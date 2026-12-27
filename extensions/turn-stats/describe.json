@@ -1,0 +1,366 @@
+{
+  "usages": [
+    [
+      "turn-stats",
+      {
+        "subcommands": [
+          {
+            "name": "settings",
+            "description": "When, where, and how banners show",
+            "panel": true,
+            "changes": true
+          }
+        ]
+      }
+    ],
+    [
+      "turn-export",
+      {
+        "args": [
+          {
+            "name": "type",
+            "description": "Only entries of this type, such as tps",
+            "type": "string",
+            "required": false
+          }
+        ],
+        "options": [
+          {
+            "name": "--full",
+            "description": "All branches, not only the current one"
+          }
+        ]
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "turn-stats.json",
+      "description": "Project keys win. A change applies from the next prompt on.",
+      "location": {
+        "kind": "file",
+        "path": "ext/turn-stats.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "show": {
+            "type": "string",
+            "enum": [
+              "turns",
+              "idle",
+              "off"
+            ],
+            "x-enumDescriptions": [
+              "After every turn, or every N turns",
+              "Once, when the agent is done",
+              "Never; the stats are still recorded"
+            ],
+            "title": "Show",
+            "description": "When a banner shows.",
+            "default": "turns"
+          },
+          "every": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "title": "Every N turns",
+            "description": "With show set to turns: one banner for this many turns.",
+            "default": 1
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "line",
+              "color",
+              "compact",
+              "words",
+              "ascii"
+            ],
+            "x-enumDescriptions": [
+              "TPS 42.5 tok/s · TTFT 1.2s",
+              "line in the colors of the theme (TUI)",
+              "42.5 t/s  ⇥1.2s",
+              "42.5 tokens/s, first token after 1.2s",
+              "TPS 42.5 tok/s | TTFT 1.2s"
+            ],
+            "title": "Style",
+            "description": "How a banner looks.",
+            "default": "line"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "tps",
+                "ttft",
+                "time",
+                "in",
+                "out",
+                "cache",
+                "stall",
+                "rate",
+                "cost",
+                "model"
+              ],
+              "x-enumDescriptions": [
+                "Tokens per second",
+                "Time to first token",
+                "Total time, with tools",
+                "Input tokens",
+                "Output tokens",
+                "Cache read and write tokens",
+                "Stall time and count",
+                "USD per million tokens",
+                "USD",
+                "Model id"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "title": "Numbers",
+            "description": "The numbers of a banner, in this order. Unknown values are left out.",
+            "default": [
+              "tps",
+              "ttft",
+              "time",
+              "in",
+              "out",
+              "cache",
+              "stall",
+              "rate"
+            ]
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "popup",
+              "status"
+            ],
+            "x-enumDescriptions": [
+              "A notification in the chat",
+              "A line above the editor that goes away (TUI)",
+              "The status line"
+            ],
+            "title": "Place",
+            "description": "Where a banner shows.",
+            "default": "chat"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done notice",
+            "description": "Add done and the time when the agent has finished.",
+            "default": true
+          },
+          "timestamps": {
+            "type": "boolean",
+            "title": "Date and time",
+            "description": "Start each banner with the date and time.",
+            "default": false
+          },
+          "clock": {
+            "type": "string",
+            "enum": [
+              "24h",
+              "12h"
+            ],
+            "x-enumDescriptions": [
+              "15:42",
+              "3:42 PM"
+            ],
+            "title": "Clock",
+            "description": "How times look.",
+            "default": "24h"
+          },
+          "restore": {
+            "type": "boolean",
+            "title": "Show again after a resume",
+            "description": "Show the last stats after a resume and after /tree.",
+            "default": true
+          },
+          "popupSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600,
+            "title": "Popup time",
+            "description": "Seconds a popup stays above the editor.",
+            "default": 8
+          },
+          "stallMs": {
+            "type": "integer",
+            "minimum": 100,
+            "title": "Stall time",
+            "description": "A pause of at least this many milliseconds is a stall.",
+            "default": 500
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "models",
+              "all",
+              "off"
+            ],
+            "x-enumDescriptions": [
+              "Responses of models",
+              "Also ACP agents; pi then sends the whole reply with each chunk",
+              "Nothing: no speed, first token, or stalls, and no work per chunk"
+            ],
+            "title": "Measure",
+            "description": "Which responses are timed chunk by chunk.",
+            "default": "models"
+          },
+          "remote": {
+            "type": "object",
+            "properties": {
+              "show": {
+                "type": "string",
+                "enum": [
+                  "turns",
+                  "idle",
+                  "off"
+                ],
+                "x-enumDescriptions": [
+                  "After every turn, or every N turns",
+                  "Once, when the agent is done",
+                  "Never; the stats are still recorded"
+                ],
+                "title": "Show",
+                "description": "When a banner shows.",
+                "default": "idle"
+              },
+              "every": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "title": "Every N turns",
+                "description": "With show set to turns: one banner for this many turns.",
+                "default": 1
+              },
+              "style": {
+                "type": "string",
+                "enum": [
+                  "line",
+                  "color",
+                  "compact",
+                  "words",
+                  "ascii"
+                ],
+                "x-enumDescriptions": [
+                  "TPS 42.5 tok/s · TTFT 1.2s",
+                  "line in the colors of the theme (TUI)",
+                  "42.5 t/s  ⇥1.2s",
+                  "42.5 tokens/s, first token after 1.2s",
+                  "TPS 42.5 tok/s | TTFT 1.2s"
+                ],
+                "title": "Style",
+                "description": "How a banner looks.",
+                "default": "line"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "tps",
+                    "ttft",
+                    "time",
+                    "in",
+                    "out",
+                    "cache",
+                    "stall",
+                    "rate",
+                    "cost",
+                    "model"
+                  ],
+                  "x-enumDescriptions": [
+                    "Tokens per second",
+                    "Time to first token",
+                    "Total time, with tools",
+                    "Input tokens",
+                    "Output tokens",
+                    "Cache read and write tokens",
+                    "Stall time and count",
+                    "USD per million tokens",
+                    "USD",
+                    "Model id"
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true,
+                "title": "Numbers",
+                "description": "The numbers of a banner, in this order. Unknown values are left out.",
+                "default": [
+                  "tps",
+                  "ttft",
+                  "time",
+                  "in",
+                  "out",
+                  "cache",
+                  "stall",
+                  "rate"
+                ]
+              },
+              "placement": {
+                "type": "string",
+                "enum": [
+                  "chat",
+                  "popup",
+                  "status"
+                ],
+                "x-enumDescriptions": [
+                  "A notification in the chat",
+                  "A line above the editor that goes away (TUI)",
+                  "The status line"
+                ],
+                "title": "Place",
+                "description": "Where a banner shows.",
+                "default": "chat"
+              },
+              "done": {
+                "type": "boolean",
+                "title": "Done notice",
+                "description": "Add done and the time when the agent has finished.",
+                "default": true
+              },
+              "timestamps": {
+                "type": "boolean",
+                "title": "Date and time",
+                "description": "Start each banner with the date and time.",
+                "default": false
+              },
+              "clock": {
+                "type": "string",
+                "enum": [
+                  "24h",
+                  "12h"
+                ],
+                "x-enumDescriptions": [
+                  "15:42",
+                  "3:42 PM"
+                ],
+                "title": "Clock",
+                "description": "How times look.",
+                "default": "24h"
+              },
+              "restore": {
+                "type": "boolean",
+                "title": "Show again after a resume",
+                "description": "Show the last stats after a resume and after /tree.",
+                "default": false
+              }
+            },
+            "title": "RPC and ACP clients",
+            "description": "Keys that differ in clients such as Paseo and Zed. Without a key, the value above applies, except for show and restore."
+          }
+        }
+      }
+    }
+  ]
+}

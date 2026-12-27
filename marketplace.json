@@ -486,6 +486,19 @@
       ]
     },
     {
+      "name": "turn-stats",
+      "displayName": "Turn Stats",
+      "description": "Tokens per second, time to first token, stalls, tokens, and cost after each turn, as a banner in five styles, with export to JSONL and an event for other extensions.",
+      "version": "0.5.49",
+      "args": [
+        "turn-stats"
+      ],
+      "tags": [
+        "tui",
+        "usage"
+      ]
+    },
+    {
       "name": "typesafe",
       "binary": "pi-rust-ext-extra",
       "displayName": "TypeSafe",
