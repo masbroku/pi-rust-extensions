@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.47] - 2026-12-26
+
+### Fixed
+
+- **deferred:** keep undeclared tools out of wildcard rules ([74a0ad2](https://github.com/yannelli/pi-rust-extensions/commit/74a0ad29af4df93872f85b505d0b206bf7c216e6))
+
 ## [0.5.46] - 2026-12-26
 
 ### Fixed
