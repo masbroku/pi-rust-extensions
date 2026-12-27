@@ -540,7 +540,7 @@ impl App {
                     self.state().last.get_or_insert_with(|| stats.clone());
                     return Ok(Some(Last::Stats(Box::new(stats))));
                 }
-                // Entries of old pi-tps versions hold the banner itself.
+                // Older entries store just the banner text.
                 if let Some(text) = data["message"].as_str() {
                     return Ok(Some(Last::Text(text.to_owned())));
                 }

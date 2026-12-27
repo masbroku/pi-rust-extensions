@@ -38,7 +38,7 @@ The banner skips fields with no data, such as `cache` when the model didn't use 
 
 `/turn-export tps` exports just the turn stats. Other filters include `message` and custom entry types from other extensions. Add `--full` to include all branches.
 
-Exports include model changes and branch summaries. Each entry links to its nearest exported ancestor so [pi-tps-web](https://github.com/monotykamary/pi-tps-web) can open the tree without the original session. Files go to `$XDG_CACHE_HOME/pi-turn-stats/` or `~/.cache/pi-turn-stats/` with mode `0600` on macOS and Linux.
+Exports include model changes and branch summaries. Each entry links to its nearest exported ancestor, so the JSONL file contains the full tree for the selected entries. Files go to `$XDG_CACHE_HOME/pi-turn-stats/` or `~/.cache/pi-turn-stats/` with mode `0600` on macOS and Linux.
 
 ## Settings
 
@@ -96,13 +96,13 @@ Icons replace labels in `line`, `color`, and `compact`. The `words` style keeps 
 | `emoji-bold` | `🔥 42.5 tok/s · 🚦 1.2s · 🕒 29.7s · 🔼 567 · 🔽 1.2K · 📦 r 12.3K · 🛑 4.3s×1 · 💵 $3.60/M · 🎯 done 15:42` |
 | `emoji-fun` | `🐇 42.5 tok/s · 🐣 1.2s · 🐢 29.7s · 👂 567 · 💬 1.2K · 🐘 r 12.3K · 🐌 4.3s×1 · 💸 $3.60/M · 🎉 done 15:42` |
 
-The following 3 sets require a [Nerd Font](https://www.nerdfonts.com). `/turn-stats settings` previews all 9 sets.
+The following 3 sets require a Nerd Font. `/turn-stats settings` previews all 9 sets.
 
 | Icons | Speed | First token | Time | In | Out | Cache | Stall | Done |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `nerd` | speedometer | hourglass | clock | arrow up | arrow down | database | pause | check |
 | `nerd-outline` | flash | stopwatch | clock | circled arrow up | circled arrow down | database | circled pause | circled check |
-| `nerd-code` (from VS Code) | dashboard | watch | history | arrow up | arrow down | database | pause | check |
+| `nerd-code` | dashboard | watch | history | arrow up | arrow down | database | pause | check |
 
 ## Timing and cost
 
@@ -160,15 +160,13 @@ After each turn, `turn-stats` emits `turn:telemetry` on `pi.events` and saves th
 
 `tps`, `timing.ttftMs`, `timing.streamMs`, `cost`, and `rateUsdPerMTokens` can be `null`. `generationMs` is the time of the whole request.
 
-To report the actual charge, emit `turn:billed-cost` from your `turn_end` handler with the event's `turnIndex`, for example `{ "turnIndex": 0, "costUsd": 0.0123 }`. The extension also accepts `neuralwatt:turn-energy` from [pi-neuralwatt-provider](https://github.com/monotykamary/pi-neuralwatt-provider).
+To report the actual charge, emit `turn:billed-cost` from your `turn_end` handler with the event's `turnIndex`, for example `{ "turnIndex": 0, "costUsd": 0.0123 }`.
 
 If the charge arrives after the turn is recorded, `turn-stats` saves and emits an updated entry with the same `timestamp`. Exports keep the latest entry.
 
-## pi-tps compatibility
+## Session entries
 
-`turn-stats` and [`@monotykamary/pi-tps`](https://github.com/monotykamary/pi-tps) 1.3.21 (MIT) share the `tps` session format. Both can restore each other's entries. `turn-stats` also reads older text-only entries. Running both extensions records each turn twice.
-
-`turn-stats` uses different commands and event names, excludes the first token from speed calculations, and doesn't cap tool call speed. `/turn-export` writes the file without opening the folder. There is no `/session-export` command.
+`turn-stats` stores each turn as a `tps` entry. On resume or after `/tree`, it restores the latest stats on the current branch. Older entries with only a `message` field display the saved banner text.
 
 ## Tests
 

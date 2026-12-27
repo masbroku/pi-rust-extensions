@@ -120,7 +120,7 @@ pub const ICONS: Choices<Icons, 10> = [
         "nerd-outline",
         "Outlined icons (Nerd Font)",
     ),
-    (Icons::NerdCode, "nerd-code", "VS Code icons (Nerd Font)"),
+    (Icons::NerdCode, "nerd-code", "Editor icons (Nerd Font)"),
     (Icons::Emoji, "emoji", "⚡ 42.5 tok/s · 🎬 1.2s"),
     (Icons::EmojiBold, "emoji-bold", "🔥 42.5 tok/s · 🚦 1.2s"),
     (Icons::EmojiFun, "emoji-fun", "🐇 42.5 tok/s · 🐣 1.2s"),

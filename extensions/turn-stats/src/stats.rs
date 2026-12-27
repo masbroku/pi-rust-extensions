@@ -1,7 +1,4 @@
-//! The numbers of one turn, their sum over several turns, and their JSON form.
-//!
-//! The JSON is a superset of what `@monotykamary/pi-tps` stores under the same entry type, so its
-//! sessions restore here, ours restore there, and its web viewers open the exports of both.
+//! Turn stats, run totals, and the `tps` session format.
 
 use pi_ext_sdk::serde_json::{Value, json};
 
@@ -200,12 +197,12 @@ impl Stats {
         })
     }
 
-    /// Reads a stored entry, also one of pi-tps. `None` without a model.
+    /// Reads a structured `tps` entry. Text-only entries have no model.
     pub fn from_json(data: &Value) -> Option<Self> {
         let text = |path: &str| data.pointer(path).and_then(Value::as_str);
         let number = |path: &str| data.pointer(path).and_then(Value::as_f64);
         let tokens = Tokens::read(&data["tokens"]);
-        // pi-tps applies a bill to the rate only, so the rate decides what the tokens cost.
+        // Older entries may reflect the final charge only in the rate.
         let paid = number("/rateUsdPerMTokens")
             .map(|rate| rate * tokens.total() as f64 / 1_000_000.0)
             .or_else(|| number("/cost/total"));
@@ -324,9 +321,9 @@ mod tests {
     }
 
     #[test]
-    fn reads_entries_of_pi_tps() {
+    fn restores_cost_from_rate_without_total() {
         let data = json!({
-            "model": { "provider": "neuralwatt", "modelId": "kimi" },
+            "model": { "provider": "test", "modelId": "model" },
             "tokens": { "input": 291, "output": 46, "cacheRead": 0, "cacheWrite": 0, "total": 337 },
             "timing": { "ttftMs": null, "totalMs": 1300, "generationMs": 900, "streamMs": null,
                 "stallMs": 0, "stallCount": 0, "messageCount": 1 },
