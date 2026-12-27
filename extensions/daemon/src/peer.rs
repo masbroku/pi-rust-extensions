@@ -481,7 +481,10 @@ pub async fn read_message<R: AsyncBufRead + Unpin>(
     reader: &mut R,
 ) -> std::io::Result<Option<Value>> {
     let mut line = Vec::new();
-    let read = reader.read_until(b'\n', &mut line).await?;
+    let read = (&mut *reader)
+        .take(MAX_LINE as u64 + 1)
+        .read_until(b'\n', &mut line)
+        .await?;
     if read == 0 {
         return Ok(None);
     }
@@ -527,3 +530,7 @@ pub fn into_result(mut message: Value) -> Result<Value, RpcError> {
         .map(Value::take)
         .unwrap_or(Value::Null))
 }
+
+#[cfg(test)]
+#[path = "peer_tests.rs"]
+mod tests;
