@@ -4,13 +4,15 @@ Created 2026-12-24. Last updated 2026-12-26.
 
 ## Agent sessions
 
-[pi-agent-bench](https://github.com/yannelli/pi-agent-bench) is the standard benchmark for these extensions. It runs real Pi RPC sessions against a loopback provider that replays fixed OpenAI and Anthropic streams. It compares builds in nested tiers: no extensions, the 5 most common features, 10, 15 and all 34. Its methodology and research are in that repository.
+[pi-agent-bench](https://github.com/yannelli/pi-agent-bench) is the standard benchmark for these extensions. It runs real Pi RPC sessions against a loopback provider that replays fixed OpenAI and Anthropic streams. It compares builds in nested tiers: no extensions, the 5 most common features, 10, 15 and all 35. Its methodology and research are in that repository.
 
 Compare a change with its base on Linux:
 
 ```bash
 git clone https://github.com/yannelli/pi-agent-bench ../pi-agent-bench
 cd ../pi-agent-bench
+git checkout --detach ed82b54f0c305f560dfc7b1f890e924520d59069
+git apply ../pi-rust-extensions/scripts/bench-tiers.patch
 python3 -m pi_agent_bench fetch-pi target/pi
 # Build both revisions with `cargo build --release --locked -p pi-rust-ext --bins`, then:
 python3 -m pi_agent_bench stage ../pi-rust-extensions-base builds/base
@@ -19,6 +21,8 @@ mkdir -p results
 python3 -m pi_agent_bench run --pi target/pi/pi builds/base builds/change > results/run.jsonl
 python3 -m pi_agent_bench report results/run.jsonl --baseline base --fail-on-regression
 ```
+
+The pinned benchmark predates RTK and ZenTUI. The patch adds both to `all` and `solo` without changing the smaller tiers or relaxing catalog validation. Compare builds with the same catalog.
 
 Use `--tiers solo` to measure each extension alone. A change that slows any tier needs a fix before it ships.
 

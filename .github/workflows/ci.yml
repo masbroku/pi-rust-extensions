@@ -88,7 +88,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: yannelli/pi-agent-bench
-          ref: 41b9edeee9458caf907cce06d84ff20889c22e18
+          ref: ed82b54f0c305f560dfc7b1f890e924520d59069
           path: pi-agent-bench
           persist-credentials: false
       # One round of every tier and suite: each scripted turn must complete. No timing gate.
@@ -97,6 +97,7 @@ jobs:
         timeout-minutes: 10
         working-directory: pi-agent-bench
         run: |
+          git apply "$GITHUB_WORKSPACE/scripts/bench-tiers.patch"
           cargo build --locked -p pi-rust-ext --bins --manifest-path "$GITHUB_WORKSPACE/Cargo.toml"
           python3 -B -m pi_agent_bench stage "$GITHUB_WORKSPACE" "$RUNNER_TEMP/builds/debug" --profile debug
           python3 -B -m pi_agent_bench run --pi "$PI_BIN" --rounds 1 --warmup 0 "$RUNNER_TEMP/builds/debug" > "$RUNNER_TEMP/agent.jsonl"
