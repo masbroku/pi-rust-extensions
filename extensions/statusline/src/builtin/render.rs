@@ -143,14 +143,14 @@ impl BuiltinStatusLine {
                 .iter()
                 .any(|i| i.kind == ItemKind::Segment(Segment::ModelName))
             {
-                &m.name
+                crate::labels::plain(m.name.clone())
             } else {
-                &m.id
+                crate::labels::plain(m.id.clone())
             }
         });
         if suffix.is_empty() {
             return model_label
-                .map(|name| truncate(name, width))
+                .map(|name| truncate(&name, width))
                 .unwrap_or_default();
         }
         let space = width.saturating_sub(visible_width(&suffix) + 1);
@@ -158,7 +158,7 @@ impl BuiltinStatusLine {
             && items.iter().any(model)
             && let Some(name) = model_label
         {
-            return format!("{} {suffix}", truncate(name, space));
+            return format!("{} {suffix}", truncate(&name, space));
         }
         suffix
     }

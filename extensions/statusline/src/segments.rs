@@ -140,6 +140,10 @@ impl Segment {
 
 /// What a segment shows, without its icon; `None` when it has nothing to show.
 pub fn segment_text(segment: Segment, snapshot: &StatusSnapshot) -> Option<String> {
+    segment_value(segment, snapshot).map(crate::labels::plain)
+}
+
+fn segment_value(segment: Segment, snapshot: &StatusSnapshot) -> Option<String> {
     let totals = &snapshot.totals;
     let percent = snapshot.context_percent();
     let join = |parts: Vec<Option<String>>| {

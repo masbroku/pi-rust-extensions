@@ -17,6 +17,7 @@ pub mod external;
 pub mod footer;
 pub mod icons;
 pub mod items;
+mod labels;
 pub mod layout;
 pub mod list;
 pub mod model;

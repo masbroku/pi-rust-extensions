@@ -21,7 +21,11 @@ pub struct StatusLineSettings {
     pub command: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub padding: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "right_padding",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub right_padding: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_bar_style: Option<String>,
@@ -54,6 +58,13 @@ pub struct StatusLineSettings {
     /// Segment name to a theme color token or `#rrggbb`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colors: Option<BTreeMap<String, String>>,
+}
+
+// Ignore a malformed appearance override without discarding an unrelated command or preset.
+fn right_padding<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<u8>, D::Error> {
+    Ok(Value::deserialize(input)?
+        .as_f64()
+        .map(|n| n.clamp(0.0, 40.0) as u8))
 }
 
 #[derive(Clone, Debug, PartialEq)]

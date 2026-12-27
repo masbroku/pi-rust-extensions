@@ -40,7 +40,7 @@ Choose **Modules / order** to place these individually:
 | --- | --- |
 | `modelName` | Model display name, or its ID when no name is available |
 | `routedModel` | Destination model and its thinking level when routed |
-| `activeTools` | One running tool name and the count of additional calls, such as `read +2`. No arguments or results. |
+| `activeTools` | The earliest running tool name and the count of additional calls, such as `read +2`. No arguments or results. |
 | `contextRatio` | Context tokens and window size, such as `32k / 128k` |
 | `cacheRead` | Tokens read from cache, hidden at zero |
 | `cacheWrite` | Tokens written to cache, hidden at zero |
@@ -182,7 +182,7 @@ When pi reports the login of its latest request for the model (footer data `sess
 - Hidden for other providers, for a provider without a login or with a fetch error, and under pi versions without `usage.get` (pi-rust 0.8.2 and older).
 - The extension checks for visible usage modules every two seconds and redraws when the reply arrives. It asks pi for the usage once a minute at most after runs and after a window resets, and every 15 minutes otherwise. It does not ask before a `retry-after` time (at most an hour), and a run does not make it ask for a login without usage data. It never bypasses pi's cache, which keeps each result for 60 seconds (5 minutes for `google-antigravity`), so other extensions' reads count too.
 
-`contextBar` fills ten cells from left to right in steps of 5%. Presets that include the meter use `line` by default, with a lighter stroke for the unused track (`━━━━╾───── 45%`). Adding the meter to a preset without one keeps the `braille` default (`⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀ 65%`). Set `contextBarStyle` to override either default.
+`contextBar` fills ten cells from left to right in steps of 5%. Presets that include the meter use `line` by default, with a lighter stroke for the unused track (`━━━━╾───── 45%`). Adding the meter to a preset without one keeps the `braille` default (`⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀ 65%`). Set `contextBarStyle` to override either default. Use `"contextBarStyle": "ascii"` on terminals that display line-drawing characters at double width.
 
 - Parts: under pi-rust hosts with `ctx.getContextBreakdown`, the cells are split by part of the context: system prompt, built-in tools, extension tools, MCP tools, context files, skills, user messages, assistant messages, and tool results. Each part has a mild shade of the segment color, and a cell has the shade of the part that fills its left half.
 - The extension asks pi for the breakdown only while a line shows `contextBar`: at the session start and after each turn, a compaction, a tree move, or a model change.

@@ -16,7 +16,8 @@ async fn active_tools_follow_parallel_calls_and_clear_on_interrupt_or_switch() {
     for (index,(session,name,event,expected)) in [
         ("a","session_start",json!({}),"gpt-5"),
         ("a",start,json!({"toolCallId":"1","toolName":"\u{1b}[31mread\u{1b}[0m","args":{"path":"private"}}),"gpt-5 • read"),
-        ("a",start,json!({"toolCallId":"2","toolName":"bash","args":{"command":"private"}}),"gpt-5 • read +1"),
+        ("a",start,json!({"toolCallId":"0","toolName":"bash","args":{"command":"private"}}),"gpt-5 • read +1"),
+        ("a",start,json!({"toolCallId":"1","toolName":"read"}),"gpt-5 • read +1"),
         ("a",end,json!({"toolCallId":"1","result":"private"}),"gpt-5 • bash"),
         ("a","agent_end",json!({"aborted":true}),"gpt-5"),
         ("a",start,json!({"toolCallId":"3","toolName":"edit"}),"gpt-5 • edit"),

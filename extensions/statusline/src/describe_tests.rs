@@ -200,6 +200,30 @@ fn values_the_parser_rejects_are_invalid() {
 }
 
 #[test]
+fn malformed_right_padding_does_not_reset_the_status_line() {
+    let schema = schema().into_value();
+    for (value, columns) in [
+        (json!(1.5), 1),
+        (json!(-1), 0),
+        (json!(300), 40),
+        (json!("2"), 0),
+    ] {
+        let input = json!({"rightPadding":value,"preset":"focus"});
+        assert!(!validate(&schema, &input).is_empty(), "{input}");
+        let line = builtin(&input);
+        assert_eq!(line.right_padding, columns);
+        assert_eq!(line.lines, builtin(&json!({"preset":"focus"})).lines);
+        let command =
+            settings(&json!({"rightPadding":value,"type":"command","command":"my-footer"}))
+                .unwrap();
+        assert!(
+            matches!(StatusLineConfig::from_settings(&command, Path::new(".")),
+            Some(StatusLineConfig::Command(config)) if config.command == "my-footer")
+        );
+    }
+}
+
+#[test]
 fn project_preset_resets_are_valid_settings() {
     let mut project = json!({"preset":"powerline"});
     for key in crate::config::PRESET_OVERRIDES {

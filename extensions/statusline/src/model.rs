@@ -111,7 +111,7 @@ pub struct StatusSnapshot {
 /// What the extension tracks beside the ctx snapshot.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Extras {
-    pub active_tools: BTreeMap<String, String>,
+    pub active_tools: Vec<(String, String)>,
     pub activity: BTreeMap<String, String>,
     pub home: Option<PathBuf>,
     pub project: Option<String>,
@@ -231,7 +231,11 @@ impl StatusSnapshot {
             version: extras.version.clone(),
             context_parts: extras.context_parts.clone(),
             activity: extras.activity.clone(),
-            active_tools: extras.active_tools.values().cloned().collect(),
+            active_tools: extras
+                .active_tools
+                .iter()
+                .map(|(_, name)| name.clone())
+                .collect(),
         }
     }
 

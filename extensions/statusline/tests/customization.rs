@@ -25,6 +25,21 @@ fn modules_report_their_own_values_and_omit_unavailable_data() {
 }
 
 #[test]
+fn host_labels_cannot_add_terminal_controls_even_in_compact_mode() {
+    let mut state = snapshot();
+    state.model.as_mut().unwrap().name = "\x1b[2Jlong\nmodel".into();
+    state.routed = Some(("edge\u{202e}name".into(), Some("high".into())));
+    let config = builtin(json!({"icons":"none","segments":["modelName","routedModel"]}));
+    for width in [2, 80] {
+        let rows = config.render(&state, width);
+        assert_eq!(rows.len(), 1);
+        assert!(!rows[0].contains("\x1b[2J"));
+        assert!(!rows[0].contains(['\n', '\u{202e}']));
+        assert!(visible_width(&rows[0]) <= width);
+    }
+}
+
+#[test]
 fn vivid_restores_role_colors_without_changing_explicit_badges() {
     let theme = Palette::named("catppuccin").unwrap();
     let draw = |style: &str| {
