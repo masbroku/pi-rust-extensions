@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
+use crate::labels::clean;
 use pi_ext_sdk::activity::{CHANNEL, SYNC};
 use pi_ext_sdk::prelude::*;
-use pi_ext_sdk::style::strip;
 
 use super::Footer;
 
@@ -62,20 +62,26 @@ impl Footer {
     }
 }
 
-/// Extension text is not trusted terminal markup.
-fn clean(text: &str) -> String {
-    strip(text)
-        .chars()
-        .take(160)
-        .map(|c| {
-            if c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+/// Keep only sanitized names. Arguments and results never enter the activity display.
+pub(super) fn observe_tools(tools: &mut Vec<(String, String)>, ev: &EventCtx) {
+    if ev.name() == "agent_end" {
+        tools.clear();
+        return;
+    }
+    let Some(id) = ev.event()["toolCallId"].as_str() else {
+        return;
+    };
+    if ev.name() == "tool_execution_end" {
+        tools.retain(|(key, _)| key != id);
+    } else if let Some(name) = ev.event()["toolName"]
+        .as_str()
+        .map(clean)
+        .filter(|name| !name.is_empty())
+    {
+        if let Some((_, current)) = tools.iter_mut().find(|(key, _)| key == id) {
+            *current = name;
+        } else {
+            tools.push((id.to_owned(), name));
+        }
+    }
 }

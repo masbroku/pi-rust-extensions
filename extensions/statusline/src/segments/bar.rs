@@ -23,15 +23,32 @@ pub fn bar_cell_parts(percent: f64, parts: &[u64]) -> Vec<Option<usize>> {
         .collect()
 }
 
-/// A braille bar in half-cell steps: `⣿` full, `⡇` half, and the blank braille cell
-/// (U+2800) for empty, which keeps the bar width fixed.
-pub(super) fn braille_bar(percent: f64) -> String {
+pub(crate) const STYLES: &[&str] = &["line", "braille", "blocks", "dots", "ascii"];
+
+pub(crate) fn context_bar(snapshot: &crate::model::StatusSnapshot, style: &str) -> Option<String> {
+    snapshot.context_window?;
+    let Some(percent) = snapshot.context_percent() else {
+        return Some("context ?".into());
+    };
+    let percent = percent.clamp(0.0, 100.0);
+    Some(format!("{} {percent:.0}%", meter(percent, style)))
+}
+
+pub(crate) fn meter(percent: f64, style: &str) -> String {
+    let (filled, partial, empty) = match style {
+        "line" => ("━", "╾", "─"),
+        "blocks" => ("█", "▌", "░"),
+        // Full-cell circles touch in common terminal fonts.
+        "dots" => ("•", "◦", "·"),
+        "ascii" => ("#", "+", "-"),
+        _ => ("⣿", "⡇", "\u{2800}"),
+    };
     let halves = ((percent / 100.0) * (BAR_CELLS * 2) as f64).round() as usize;
     let (full, half) = (halves / 2, halves % 2);
     format!(
         "{}{}{}",
-        "⣿".repeat(full),
-        "⡇".repeat(half),
-        "\u{2800}".repeat(BAR_CELLS - full - half)
+        filled.repeat(full),
+        partial.repeat(half),
+        empty.repeat(BAR_CELLS - full - half)
     )
 }

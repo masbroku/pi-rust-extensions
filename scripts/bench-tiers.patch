@@ -1,0 +1,8 @@
+diff --git a/pi_agent_bench/catalog.py b/pi_agent_bench/catalog.py
+--- a/pi_agent_bench/catalog.py
++++ b/pi_agent_bench/catalog.py
+@@ -15,3 +15,3 @@ RANKING = (
+     "simple-goal", "ollama", "hybrid-router", "subscription-router", "chrome",
+-    "computer-use", "todo-tree", "daemon",
++    "computer-use", "todo-tree", "daemon", "rtk", "zentui",
+ )

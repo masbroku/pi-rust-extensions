@@ -10,6 +10,21 @@
             "panel": true
           },
           {
+            "name": "focus",
+            "description": "The focus preset",
+            "changes": true
+          },
+          {
+            "name": "monitor",
+            "description": "The monitor preset",
+            "changes": true
+          },
+          {
+            "name": "ledger",
+            "description": "The ledger preset",
+            "changes": true
+          },
+          {
             "name": "compact",
             "description": "The compact preset",
             "changes": true
@@ -165,6 +180,9 @@
           "preset": {
             "type": "string",
             "enum": [
+              "focus",
+              "monitor",
+              "ledger",
               "compact",
               "stacked",
               "minimal",
@@ -188,92 +206,207 @@
             "default": "minimal"
           },
           "chip": {
-            "type": "string",
-            "enum": [
-              "plain",
-              "block",
-              "rounded",
-              "powerline",
-              "slanted",
-              "brackets",
-              "dot",
-              "pills"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "block",
+                  "rounded",
+                  "powerline",
+                  "slanted",
+                  "brackets",
+                  "dot",
+                  "rail",
+                  "underline",
+                  "pills"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Pill shape",
             "description": "Rounded, slanted, and powerline need a Nerd Font; the preset's without it."
           },
           "style": {
-            "type": "string",
-            "enum": [
-              "plain",
-              "block",
-              "rounded",
-              "powerline",
-              "slanted",
-              "brackets",
-              "dot",
-              "pills"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "block",
+                  "rounded",
+                  "powerline",
+                  "slanted",
+                  "brackets",
+                  "dot",
+                  "rail",
+                  "underline",
+                  "pills"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Pill shape",
             "description": "Old name of chip, read when chip is absent.",
             "deprecated": true
           },
           "theme": {
-            "type": "string",
-            "enum": [
-              "terminal",
-              "pi-rust",
-              "pi",
-              "claude",
-              "codex",
-              "cursor",
-              "dracula",
-              "ghostty",
-              "darcula-islands",
-              "nord",
-              "catppuccin",
-              "gruvbox",
-              "tokyo-night",
-              "solarized",
-              "rose-pine",
-              "monokai",
-              "one-dark",
-              "mono",
-              "ocean",
-              "forest",
-              "sunset",
-              "pastel",
-              "high-contrast",
-              "paper"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "terminal",
+                  "pi-rust",
+                  "pi",
+                  "claude",
+                  "codex",
+                  "cursor",
+                  "dracula",
+                  "ghostty",
+                  "darcula-islands",
+                  "nord",
+                  "catppuccin",
+                  "gruvbox",
+                  "tokyo-night",
+                  "solarized",
+                  "rose-pine",
+                  "monokai",
+                  "one-dark",
+                  "mono",
+                  "ocean",
+                  "forest",
+                  "sunset",
+                  "pastel",
+                  "high-contrast",
+                  "paper",
+                  "aurora",
+                  "graphite",
+                  "citrus",
+                  "orchid",
+                  "tidepool",
+                  "ember",
+                  "carbon",
+                  "midnight",
+                  "everforest",
+                  "velvet",
+                  "espresso",
+                  "kanagawa",
+                  "catppuccin-latte",
+                  "rose-pine-dawn",
+                  "frost",
+                  "synthwave",
+                  "signal",
+                  "cobalt"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Palette",
             "description": "terminal follows the pi theme; the preset's without it."
           },
+          "colorStyle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "tonal",
+                  "vivid"
+                ],
+                "x-enumDescriptions": [
+                  "Highlight the model and alerts",
+                  "Use the palette color for every role"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
+            ],
+            "title": "Color style",
+            "default": "tonal"
+          },
           "icons": {
-            "type": "string",
-            "enum": [
-              "unicode",
-              "nerd",
-              "emoji",
-              "none"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unicode",
+                  "nerd",
+                  "emoji",
+                  "none"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Icons",
             "description": "nerd needs a Nerd Font; the preset's without it."
           },
           "layout": {
-            "type": "string",
-            "enum": [
-              "spread",
-              "compact",
-              "stacked"
-            ],
-            "x-enumDescriptions": [
-              "fill pushes the rest to the right",
-              "No flexible gaps",
-              "fill starts a new line"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "spread",
+                  "compact",
+                  "center",
+                  "right",
+                  "stacked"
+                ],
+                "x-enumDescriptions": [
+                  "fill pushes the rest to the right",
+                  "No flexible gaps",
+                  "Center each row without flexible gaps",
+                  "Align each row to the right",
+                  "fill starts a new line"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Alignment",
             "default": "spread"
+          },
+          "contextBarStyle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "line",
+                  "braille",
+                  "blocks",
+                  "dots",
+                  "ascii"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
+            ],
+            "title": "Context meter",
+            "description": "Presets with a meter use line. Other layouts use braille."
+          },
+          "rightPadding": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 40,
+            "title": "Right padding",
+            "description": "Reserved columns after builtin rows.",
+            "default": 0
           },
           "fastModeDisplay": {
             "type": "string",
@@ -355,6 +488,12 @@
                               "user",
                               "host",
                               "logo",
+                              "modelName",
+                              "routedModel",
+                              "cacheRead",
+                              "cacheWrite",
+                              "contextRatio",
+                              "activeTools",
                               "fill"
                             ]
                           },
@@ -433,6 +572,12 @@
                                   "user",
                                   "host",
                                   "logo",
+                                  "modelName",
+                                  "routedModel",
+                                  "cacheRead",
+                                  "cacheWrite",
+                                  "contextRatio",
+                                  "activeTools",
                                   "fill"
                                 ]
                               },
@@ -504,6 +649,12 @@
                             "examples": [
                               "◆"
                             ]
+                          },
+                          "minWidth": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "title": "Minimum width",
+                            "description": "Hide this module in narrower terminals. Width includes the margins."
                           },
                           "foreground": {
                             "anyOf": [
@@ -619,6 +770,12 @@
                             "examples": [
                               "◆"
                             ]
+                          },
+                          "minWidth": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "title": "Minimum width",
+                            "description": "Hide this module in narrower terminals. Width includes the margins."
                           },
                           "foreground": {
                             "anyOf": [
@@ -737,6 +894,12 @@
                             "user",
                             "host",
                             "logo",
+                            "modelName",
+                            "routedModel",
+                            "cacheRead",
+                            "cacheWrite",
+                            "contextRatio",
+                            "activeTools",
                             "fill"
                           ]
                         },
@@ -815,6 +978,12 @@
                                 "user",
                                 "host",
                                 "logo",
+                                "modelName",
+                                "routedModel",
+                                "cacheRead",
+                                "cacheWrite",
+                                "contextRatio",
+                                "activeTools",
                                 "fill"
                               ]
                             },
@@ -886,6 +1055,12 @@
                           "examples": [
                             "◆"
                           ]
+                        },
+                        "minWidth": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "title": "Minimum width",
+                          "description": "Hide this module in narrower terminals. Width includes the margins."
                         },
                         "foreground": {
                           "anyOf": [
@@ -1002,6 +1177,12 @@
                             "◆"
                           ]
                         },
+                        "minWidth": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "title": "Minimum width",
+                          "description": "Hide this module in narrower terminals. Width includes the margins."
+                        },
                         "foreground": {
                           "anyOf": [
                             {
@@ -1071,6 +1252,10 @@
                   ]
                 },
                 "title": "One row"
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
               }
             ],
             "title": "Modules",
@@ -1099,7 +1284,15 @@
             ]
           },
           "separator": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
+            ],
             "title": "Separator",
             "description": "Text between segments; the preset's or the shape's without it.",
             "examples": [
@@ -1214,6 +1407,9 @@
           "preset": {
             "type": "string",
             "enum": [
+              "focus",
+              "monitor",
+              "ledger",
               "compact",
               "stacked",
               "minimal",
@@ -1237,92 +1433,207 @@
             "default": "minimal"
           },
           "chip": {
-            "type": "string",
-            "enum": [
-              "plain",
-              "block",
-              "rounded",
-              "powerline",
-              "slanted",
-              "brackets",
-              "dot",
-              "pills"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "block",
+                  "rounded",
+                  "powerline",
+                  "slanted",
+                  "brackets",
+                  "dot",
+                  "rail",
+                  "underline",
+                  "pills"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Pill shape",
             "description": "Rounded, slanted, and powerline need a Nerd Font; the preset's without it."
           },
           "style": {
-            "type": "string",
-            "enum": [
-              "plain",
-              "block",
-              "rounded",
-              "powerline",
-              "slanted",
-              "brackets",
-              "dot",
-              "pills"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "block",
+                  "rounded",
+                  "powerline",
+                  "slanted",
+                  "brackets",
+                  "dot",
+                  "rail",
+                  "underline",
+                  "pills"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Pill shape",
             "description": "Old name of chip, read when chip is absent.",
             "deprecated": true
           },
           "theme": {
-            "type": "string",
-            "enum": [
-              "terminal",
-              "pi-rust",
-              "pi",
-              "claude",
-              "codex",
-              "cursor",
-              "dracula",
-              "ghostty",
-              "darcula-islands",
-              "nord",
-              "catppuccin",
-              "gruvbox",
-              "tokyo-night",
-              "solarized",
-              "rose-pine",
-              "monokai",
-              "one-dark",
-              "mono",
-              "ocean",
-              "forest",
-              "sunset",
-              "pastel",
-              "high-contrast",
-              "paper"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "terminal",
+                  "pi-rust",
+                  "pi",
+                  "claude",
+                  "codex",
+                  "cursor",
+                  "dracula",
+                  "ghostty",
+                  "darcula-islands",
+                  "nord",
+                  "catppuccin",
+                  "gruvbox",
+                  "tokyo-night",
+                  "solarized",
+                  "rose-pine",
+                  "monokai",
+                  "one-dark",
+                  "mono",
+                  "ocean",
+                  "forest",
+                  "sunset",
+                  "pastel",
+                  "high-contrast",
+                  "paper",
+                  "aurora",
+                  "graphite",
+                  "citrus",
+                  "orchid",
+                  "tidepool",
+                  "ember",
+                  "carbon",
+                  "midnight",
+                  "everforest",
+                  "velvet",
+                  "espresso",
+                  "kanagawa",
+                  "catppuccin-latte",
+                  "rose-pine-dawn",
+                  "frost",
+                  "synthwave",
+                  "signal",
+                  "cobalt"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Palette",
             "description": "terminal follows the pi theme; the preset's without it."
           },
+          "colorStyle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "tonal",
+                  "vivid"
+                ],
+                "x-enumDescriptions": [
+                  "Highlight the model and alerts",
+                  "Use the palette color for every role"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
+            ],
+            "title": "Color style",
+            "default": "tonal"
+          },
           "icons": {
-            "type": "string",
-            "enum": [
-              "unicode",
-              "nerd",
-              "emoji",
-              "none"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unicode",
+                  "nerd",
+                  "emoji",
+                  "none"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Icons",
             "description": "nerd needs a Nerd Font; the preset's without it."
           },
           "layout": {
-            "type": "string",
-            "enum": [
-              "spread",
-              "compact",
-              "stacked"
-            ],
-            "x-enumDescriptions": [
-              "fill pushes the rest to the right",
-              "No flexible gaps",
-              "fill starts a new line"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "spread",
+                  "compact",
+                  "center",
+                  "right",
+                  "stacked"
+                ],
+                "x-enumDescriptions": [
+                  "fill pushes the rest to the right",
+                  "No flexible gaps",
+                  "Center each row without flexible gaps",
+                  "Align each row to the right",
+                  "fill starts a new line"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
             ],
             "title": "Alignment",
             "default": "spread"
+          },
+          "contextBarStyle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "line",
+                  "braille",
+                  "blocks",
+                  "dots",
+                  "ascii"
+                ]
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
+            ],
+            "title": "Context meter",
+            "description": "Presets with a meter use line. Other layouts use braille."
+          },
+          "rightPadding": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 40,
+            "title": "Right padding",
+            "description": "Reserved columns after builtin rows.",
+            "default": 0
           },
           "fastModeDisplay": {
             "type": "string",
@@ -1404,6 +1715,12 @@
                               "user",
                               "host",
                               "logo",
+                              "modelName",
+                              "routedModel",
+                              "cacheRead",
+                              "cacheWrite",
+                              "contextRatio",
+                              "activeTools",
                               "fill"
                             ]
                           },
@@ -1482,6 +1799,12 @@
                                   "user",
                                   "host",
                                   "logo",
+                                  "modelName",
+                                  "routedModel",
+                                  "cacheRead",
+                                  "cacheWrite",
+                                  "contextRatio",
+                                  "activeTools",
                                   "fill"
                                 ]
                               },
@@ -1553,6 +1876,12 @@
                             "examples": [
                               "◆"
                             ]
+                          },
+                          "minWidth": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "title": "Minimum width",
+                            "description": "Hide this module in narrower terminals. Width includes the margins."
                           },
                           "foreground": {
                             "anyOf": [
@@ -1668,6 +1997,12 @@
                             "examples": [
                               "◆"
                             ]
+                          },
+                          "minWidth": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "title": "Minimum width",
+                            "description": "Hide this module in narrower terminals. Width includes the margins."
                           },
                           "foreground": {
                             "anyOf": [
@@ -1786,6 +2121,12 @@
                             "user",
                             "host",
                             "logo",
+                            "modelName",
+                            "routedModel",
+                            "cacheRead",
+                            "cacheWrite",
+                            "contextRatio",
+                            "activeTools",
                             "fill"
                           ]
                         },
@@ -1864,6 +2205,12 @@
                                 "user",
                                 "host",
                                 "logo",
+                                "modelName",
+                                "routedModel",
+                                "cacheRead",
+                                "cacheWrite",
+                                "contextRatio",
+                                "activeTools",
                                 "fill"
                               ]
                             },
@@ -1935,6 +2282,12 @@
                           "examples": [
                             "◆"
                           ]
+                        },
+                        "minWidth": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "title": "Minimum width",
+                          "description": "Hide this module in narrower terminals. Width includes the margins."
                         },
                         "foreground": {
                           "anyOf": [
@@ -2051,6 +2404,12 @@
                             "◆"
                           ]
                         },
+                        "minWidth": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "title": "Minimum width",
+                          "description": "Hide this module in narrower terminals. Width includes the margins."
+                        },
                         "foreground": {
                           "anyOf": [
                             {
@@ -2120,6 +2479,10 @@
                   ]
                 },
                 "title": "One row"
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
               }
             ],
             "title": "Modules",
@@ -2148,7 +2511,15 @@
             ]
           },
           "separator": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null",
+                "title": "Use preset"
+              }
+            ],
             "title": "Separator",
             "description": "Text between segments; the preset's or the shape's without it.",
             "examples": [

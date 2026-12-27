@@ -1,0 +1,350 @@
+{
+  "projectRefreshIntervalMs": 30000,
+  "components": {
+    "toolDisplay": {
+      "enabled": false,
+      "style": "opencode",
+      "registerToolOverrides": {
+        "read": true,
+        "write": true,
+        "edit": true,
+        "bash": true,
+        "grep": true,
+        "find": true,
+        "ls": true
+      },
+      "builtinRendererOverrides": {},
+      "compatibleToolSources": {},
+      "customToolOverrides": {},
+      "readOutputMode": "hidden",
+      "searchOutputMode": "hidden",
+      "mcpOutputMode": "hidden",
+      "bashOutputMode": "opencode",
+      "bashSyntax": "semantic",
+      "bashCommandPreviewLines": 1,
+      "previewLines": 8,
+      "expandedPreviewMaxLines": 4000,
+      "bashCollapsedLines": 10,
+      "diffViewMode": "auto",
+      "diffIndicatorMode": "bars",
+      "diffSplitMinWidth": 120,
+      "diffCollapsedLines": 24,
+      "diffWordWrap": true,
+      "showTruncationHints": false
+    },
+    "extensionStatuses": {
+      "defaultVisibility": "show",
+      "visibility": {}
+    },
+    "editor": {
+      "codexQuota": false,
+      "enabled": true,
+      "style": "opencode",
+      "colorSource": "terminal",
+      "borderColorMode": "static",
+      "modelLabel": "id",
+      "viewportIndicators": true,
+      "styles": {
+        "opencode": {
+          "metadataFormat": "$model  $provider(  $thinking)(  $fast_mode)(  $codex_quota)",
+          "completionMenu": "palette"
+        },
+        "opencode-copy-friendly": {
+          "metadataFormat": "$model  $provider(  $thinking)(  $fast_mode)(  $codex_quota)",
+          "completionMenu": "palette"
+        },
+        "accent-rail": {
+          "rail": "▎",
+          "asciiRail": "|",
+          "transparent": false
+        },
+        "minimalist": {
+          "formats": {
+            "bottomLeft": "$session_name$join_sep($git_branch)"
+          },
+          "pathDisplay": "compact",
+          "contextFormat": "percent-total",
+          "contextGauge": false,
+          "showSessionName": false,
+          "showTimer": false,
+          "showCost": true,
+          "showCacheHit": false,
+          "showGit": true,
+          "contextThresholds": {
+            "warning": 70,
+            "error": 90
+          },
+          "separator": "dash"
+        }
+      }
+    },
+    "userMessages": {
+      "enabled": true,
+      "style": "framed",
+      "colorSource": "terminal",
+      "styles": {
+        "framed": {},
+        "framed-copy-friendly": {},
+        "compact": {},
+        "labeled": {}
+      }
+    },
+    "thinkingSteps": {
+      "enabled": false,
+      "mode": "tree"
+    },
+    "workingLine": {
+      "enabled": true,
+      "turnSummary": true,
+      "turnSummaryFormat": "Turn took $turn_duration$join_sep(thought for $thought_duration)$join_sep(↑$input_tokens ↓$output_tokens)$join_sep$token_rate$join_sep(cache hit $cache_hit)",
+      "spinner": "star-bloom",
+      "spinnerIntervalMs": 100,
+      "animateSpinnerColor": false,
+      "textIntervalMs": 60,
+      "textAnimation": "classic",
+      "placement": "border",
+      "colorSource": "terminal",
+      "messages": {
+        "custom": true,
+        "values": [
+          "Sautéing…",
+          "Cooking…",
+          "Ionizing…",
+          "Zigzagging…",
+          "Razzle-dazzling…",
+          "Photosynthesizing…",
+          "Nucleating…",
+          "Brewing…",
+          "Combobulating…",
+          "Boogieing…",
+          "Befuddling…",
+          "Alchemizing…",
+          "Conjuring…",
+          "Baking…",
+          "Simmering…",
+          "Blanching…"
+        ]
+      },
+      "segments": {
+        "tokenRate": true,
+        "tool": true,
+        "elapsed": true,
+        "thought": true,
+        "tokens": true
+      }
+    },
+    "selectorBorders": {
+      "enabled": true,
+      "style": "zentui",
+      "colorSource": "terminal"
+    },
+    "footer": {
+      "codexQuota": false,
+      "style": "starship",
+      "colorSource": "terminal",
+      "modelLabel": "id",
+      "styles": {
+        "starship": {
+          "format": "",
+          "responsive": true,
+          "compactFormat": "$cwd$wrap(in $session_name)$wrap(on $git_branch) $git_status$wrap$context$wrap_sep$tokens$wrap_sep($codex_quota)",
+          "compactMaxLines": 2,
+          "separator": "pipe",
+          "contextStyle": "text",
+          "contextThresholds": {
+            "warning": 70,
+            "error": 90
+          },
+          "pathDisplay": {
+            "mode": "basename",
+            "depth": 0
+          },
+          "segments": {
+            "cwd": true,
+            "sessionName": true,
+            "gitBranch": true,
+            "gitStatus": true,
+            "gitCounts": false,
+            "gitCommit": false,
+            "gitMetrics": false,
+            "runtime": true,
+            "modelInfo": false,
+            "context": true,
+            "tokens": true,
+            "cost": true,
+            "sessionDuration": false,
+            "username": false,
+            "time": false,
+            "os": false,
+            "packageVersion": false
+          },
+          "gitBranch": {
+            "maxLength": "full"
+          },
+          "gitCommit": {
+            "hashLength": 7,
+            "onlyDetached": true,
+            "showTag": true
+          },
+          "gitMetrics": {
+            "onlyNonzero": true,
+            "ignoreSubmodules": false
+          },
+          "extensionStatuses": {
+            "defaultPlacement": "right",
+            "placements": {},
+            "colorModes": {}
+          }
+        }
+      }
+    }
+  },
+  "colors": {
+    "cwd": "bold cyan",
+    "sessionName": "bold green",
+    "gitBranch": "bold purple",
+    "gitStatus": "bold red",
+    "contextNormal": "bright-black",
+    "contextWarning": "bold yellow",
+    "contextError": "bold red",
+    "tokens": "bright-black",
+    "cost": "bold green",
+    "separator": "bright-black",
+    "runtimePrefix": "",
+    "extensionStatus": "bright-black",
+    "sessionDuration": "yellow",
+    "packageVersion": "208",
+    "gitCommit": "bold green",
+    "gitMetricsAdded": "bold green",
+    "gitMetricsDeleted": "bold red",
+    "username": "bold yellow",
+    "time": "bold yellow",
+    "os": "bold white"
+  },
+  "ascii": {
+    "cwd": "",
+    "git": "*",
+    "ahead": "^",
+    "behind": "v",
+    "diverged": "^v",
+    "conflicted": "=",
+    "untracked": "?",
+    "stashed": "$",
+    "modified": "!",
+    "staged": "+",
+    "renamed": ">",
+    "deleted": "x",
+    "typechanged": "T",
+    "cacheHit": "c",
+    "editorPrompt": "",
+    "rail": "|",
+    "username": "@",
+    "time": "t",
+    "os": "o",
+    "package": "pkg"
+  },
+  "nerd": {
+    "cwd": "",
+    "git": "",
+    "ahead": "↑",
+    "behind": "↓",
+    "diverged": "⇕",
+    "conflicted": "=",
+    "untracked": "?",
+    "stashed": "$",
+    "modified": "!",
+    "staged": "+",
+    "renamed": "»",
+    "deleted": "✘",
+    "typechanged": "T",
+    "cacheHit": "󰆼",
+    "editorPrompt": "",
+    "rail": "│",
+    "username": "",
+    "time": "",
+    "os": "",
+    "package": ""
+  },
+  "presets": {
+    "opencode": {
+      "editor": {
+        "enabled": true,
+        "style": "opencode"
+      },
+      "footer": {
+        "style": "starship"
+      },
+      "userMessages": {
+        "enabled": true,
+        "style": "framed"
+      }
+    },
+    "opencode-copy-friendly": {
+      "editor": {
+        "enabled": true,
+        "style": "opencode-copy-friendly"
+      },
+      "footer": {
+        "style": "starship"
+      },
+      "userMessages": {
+        "enabled": true,
+        "style": "framed-copy-friendly"
+      }
+    },
+    "rail": {
+      "editor": {
+        "enabled": true,
+        "style": "accent-rail"
+      },
+      "footer": {
+        "style": "starship"
+      },
+      "userMessages": {
+        "enabled": true,
+        "style": "compact"
+      }
+    },
+    "minimalist": {
+      "editor": {
+        "enabled": true,
+        "style": "minimalist"
+      },
+      "footer": {
+        "style": "hidden"
+      },
+      "userMessages": {
+        "enabled": false
+      }
+    }
+  },
+  "toolPresets": {
+    "opencode": {
+      "style": "opencode",
+      "readOutputMode": "hidden",
+      "searchOutputMode": "hidden",
+      "mcpOutputMode": "hidden",
+      "bashOutputMode": "opencode",
+      "previewLines": 8,
+      "bashCollapsedLines": 10
+    },
+    "balanced": {
+      "style": "balanced",
+      "readOutputMode": "summary",
+      "searchOutputMode": "count",
+      "mcpOutputMode": "summary",
+      "bashOutputMode": "summary",
+      "previewLines": 8,
+      "bashCollapsedLines": 10
+    },
+    "verbose": {
+      "style": "verbose",
+      "readOutputMode": "preview",
+      "searchOutputMode": "preview",
+      "mcpOutputMode": "preview",
+      "bashOutputMode": "preview",
+      "previewLines": 12,
+      "bashCollapsedLines": 20
+    }
+  }
+}

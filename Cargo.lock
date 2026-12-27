@@ -1009,6 +1009,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "pi-ext-rtk"
+version = "0.5.48"
+dependencies = [
+ "pi-ext-e2e",
+ "pi-ext-sdk",
+ "pi-ext-tool-results",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "pi-ext-script"
 version = "0.5.48"
 dependencies = [
@@ -1179,6 +1192,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pi-ext-zentui"
+version = "0.5.48"
+dependencies = [
+ "chrono",
+ "pi-ext-sdk",
+ "regex",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "pi-rust-ext"
 version = "0.5.48"
 dependencies = [
@@ -1204,6 +1228,7 @@ dependencies = [
  "pi-ext-plan-mode",
  "pi-ext-recap",
  "pi-ext-rewind",
+ "pi-ext-rtk",
  "pi-ext-sdk",
  "pi-ext-simple-goal",
  "pi-ext-ssh",
@@ -1216,6 +1241,7 @@ dependencies = [
  "pi-ext-typesafe",
  "pi-ext-web-search",
  "pi-ext-workflows",
+ "pi-ext-zentui",
  "serde_json",
 ]
 

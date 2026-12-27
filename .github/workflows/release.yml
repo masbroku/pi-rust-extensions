@@ -191,8 +191,15 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           mkdir -p stage dist
-          cp README.md LICENSE stage/
+          cp README.md stage/
           for binary in pi-rust-ext pi-rust-ext-extra; do
+            cp LICENSE stage/
+            if [ "$binary" = pi-rust-ext-extra ]; then
+              printf '\nRTK\n\n' >> stage/LICENSE
+              cat extensions/rtk/LICENSE >> stage/LICENSE
+              printf '\nZenTUI\n\n' >> stage/LICENSE
+              cat extensions/zentui/LICENSE extensions/zentui/NOTICE >> stage/LICENSE
+            fi
             if [ "$RUNNER_OS" = Windows ]; then
               cp "target/$TARGET/release/$binary.exe" stage/
               (cd stage && 7z a -tzip -bso0 "../dist/$binary-$TARGET.zip" "$binary.exe" LICENSE README.md)

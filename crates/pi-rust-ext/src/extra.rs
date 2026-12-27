@@ -16,6 +16,8 @@ const EXTENSIONS: &[dispatch::Extension] = &[
     ("tool-results", pi_ext_tool_results::main),
     ("timers", pi_ext_timers::main),
     ("recap", pi_ext_recap::main),
+    ("rtk", pi_ext_rtk::main),
+    ("zentui", pi_ext_zentui::main),
 ];
 
 fn main() -> ExitCode {

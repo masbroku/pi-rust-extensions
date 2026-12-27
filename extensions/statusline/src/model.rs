@@ -100,6 +100,7 @@ pub struct StatusSnapshot {
     pub auth_provider: Option<String>,
     pub subscription: bool,
     pub run_state: RunState,
+    pub active_tools: Vec<String>,
     pub activity: BTreeMap<String, String>,
     pub version: String,
     /// Estimated tokens of each part of the context, from `ctx.getContextBreakdown`; empty when
@@ -110,6 +111,7 @@ pub struct StatusSnapshot {
 /// What the extension tracks beside the ctx snapshot.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Extras {
+    pub active_tools: Vec<(String, String)>,
     pub activity: BTreeMap<String, String>,
     pub home: Option<PathBuf>,
     pub project: Option<String>,
@@ -162,31 +164,33 @@ impl StatusSnapshot {
         let model = ctx.model.as_ref().map(|model| StatusModel {
             provider: model.provider.clone(),
             id: model.id.clone(),
-            name: model.name.clone().unwrap_or_else(|| model.id.clone()),
+            name: model
+                .name
+                .clone()
+                .filter(|name| !name.trim().is_empty())
+                .unwrap_or_else(|| model.id.clone()),
             reasoning: model.reasoning.unwrap_or(false),
         });
         let usage = ctx.context_usage.as_ref().unwrap_or(&Value::Null);
-        let context_window = u64_at(stats, "contextWindow")
-            .or_else(|| ctx.model.as_ref().and_then(|model| model.context_window))
-            .or_else(|| u64_at(usage, "contextWindow"))
-            .filter(|window| *window > 0);
-        let context = if usage.is_object() {
-            Some(ContextUsage {
-                tokens: u64_at(usage, "tokens"),
-                context_window: u64_at(usage, "contextWindow")
-                    .or(context_window)
-                    .unwrap_or(0),
-                percent: usage.get("percent").and_then(Value::as_f64),
-            })
-        } else if stats.is_object() {
-            Some(ContextUsage {
-                tokens: u64_at(stats, "contextTokens"),
-                context_window: context_window.unwrap_or(0),
-                percent: f64_at("contextPercent"),
-            })
-        } else {
-            None
-        };
+        let context_window = [
+            u64_at(stats, "contextWindow"),
+            u64_at(usage, "contextWindow"),
+            ctx.model.as_ref().and_then(|model| model.context_window),
+        ]
+        .into_iter()
+        .flatten()
+        .find(|window| *window > 0);
+        // Some hosts send just the percentage in contextUsage and totals in sessionStats.
+        let tokens = u64_at(usage, "tokens").or_else(|| u64_at(stats, "contextTokens"));
+        let percent = usage["percent"]
+            .as_f64()
+            .or_else(|| f64_at("contextPercent"))
+            .or_else(|| Some(tokens? as f64 * 100.0 / context_window? as f64));
+        let context = (tokens.is_some() || percent.is_some()).then_some(ContextUsage {
+            tokens,
+            context_window: context_window.unwrap_or(0),
+            percent,
+        });
         let run_state = footer
             .get("runState")
             .and_then(Value::as_str)
@@ -208,7 +212,7 @@ impl StatusSnapshot {
                 .get("cacheHitRate")
                 .map(Value::as_f64)
                 .unwrap_or(extras.cache_hit_rate),
-            context: context.filter(|c| c.tokens.is_some() || c.percent.is_some()),
+            context,
             context_window,
             auto_compact: stats["autoCompact"]
                 .as_bool()
@@ -227,6 +231,11 @@ impl StatusSnapshot {
             version: extras.version.clone(),
             context_parts: extras.context_parts.clone(),
             activity: extras.activity.clone(),
+            active_tools: extras
+                .active_tools
+                .iter()
+                .map(|(_, name)| name.clone())
+                .collect(),
         }
     }
 

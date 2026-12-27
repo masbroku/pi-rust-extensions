@@ -189,7 +189,10 @@ fn layout_modes_remove_gaps_and_keep_narrow_lines_bounded() {
     no_branch.branch = None;
     let line =
         builtin(json!({"segments": ["branch", "fill", {"text": ""}, "model"], "icons": "none"}));
-    assert_eq!(plain(&line.render(&no_branch, 120)), ["gpt-6.1-sol"]);
+    assert_eq!(
+        plain(&line.render(&no_branch, 120)),
+        [format!("{:>120}", "gpt-6.1-sol")]
+    );
     assert!(
         builtin(json!({"segments": []}))
             .render(&snapshot(), 120)

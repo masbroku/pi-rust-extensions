@@ -227,6 +227,7 @@ impl State {
         };
         let style = ChatStyle {
             user_prefix: marker("›"),
+            user_message_style: None,
             assistant_prefix: marker("●"),
             collapse_thinking: config.thinking,
             rounded_editor: config.editor,
@@ -235,6 +236,7 @@ impl State {
                 .then(|| paint.border_color(&config.border_color))
                 .flatten(),
             prompt_layout: config.editor.then_some(config.prompt_layout),
+            prompt_metadata: None,
         };
         host.set_chat_style(&style).await?;
         if config.thinking {

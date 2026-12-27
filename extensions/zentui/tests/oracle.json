@@ -1,0 +1,632 @@
+{
+  "presets": {
+    "opencode": {
+      "futureField": true,
+      "components": {
+        "editor": {
+          "styles": {
+            "polished": {}
+          },
+          "enabled": true,
+          "style": "opencode"
+        },
+        "footer": {
+          "style": "starship"
+        },
+        "userMessages": {
+          "style": "framed",
+          "styles": {
+            "framed": {}
+          },
+          "enabled": true
+        }
+      }
+    },
+    "opencode-copy-friendly": {
+      "futureField": true,
+      "components": {
+        "editor": {
+          "styles": {
+            "polished": {}
+          },
+          "enabled": true,
+          "style": "opencode-copy-friendly"
+        },
+        "footer": {
+          "style": "starship"
+        },
+        "userMessages": {
+          "style": "framed-copy-friendly",
+          "styles": {
+            "framed": {}
+          },
+          "enabled": true
+        }
+      }
+    },
+    "rail": {
+      "futureField": true,
+      "components": {
+        "editor": {
+          "styles": {
+            "polished": {}
+          },
+          "enabled": true,
+          "style": "accent-rail"
+        },
+        "footer": {
+          "style": "starship"
+        },
+        "userMessages": {
+          "style": "compact",
+          "styles": {
+            "framed": {}
+          },
+          "enabled": true
+        }
+      }
+    },
+    "minimalist": {
+      "futureField": true,
+      "components": {
+        "editor": {
+          "styles": {
+            "polished": {}
+          },
+          "enabled": true,
+          "style": "minimalist"
+        },
+        "footer": {
+          "style": "hidden"
+        },
+        "userMessages": {
+          "style": "future",
+          "styles": {
+            "framed": {
+              "copyFriendly": true
+            }
+          },
+          "enabled": false
+        }
+      }
+    }
+  },
+  "footer": [
+    {
+      "star": {},
+      "sizes": {
+        "11": [
+          " pi ",
+          " in Revi…… "
+        ],
+        "25": [
+          " pi in Review on * main ",
+          " 72.5%/128k… "
+        ],
+        "35": [
+          " pi in Review on * main 72.5%/128k ",
+          " ↑1.5k ↓192 c 37.5% "
+        ],
+        "70": [
+          " pi in Review on * main ",
+          " 72.5%/128k (auto) | ↑1.5k ↓192 c 37.5% R200 W10 | $0.123 (sub) "
+        ],
+        "125": [
+          " pi in Review on * main                                       72.5%/128k (auto) | ↑1.5k ↓192 c 37.5% R200 W10 | $0.123 (sub) "
+        ]
+      }
+    },
+    {
+      "star": {
+        "format": "$directory( in $session_name)($join_sep$unknown)($sep$branch)$fill$model$join_sep$provider$join_sep$thinkingLevel$fill$cost"
+      },
+      "sizes": {
+        "11": [
+          " pi ",
+          " in Revi…… "
+        ],
+        "25": [
+          " pi in Review on * main ",
+          " 72.5%/128k… "
+        ],
+        "35": [
+          " pi in Review | * main ",
+          "      gpt-5 | OpenAI | high $0.123 "
+        ],
+        "70": [
+          " pi in Review | * main          gpt-5 | OpenAI | high          $0.123 "
+        ],
+        "125": [
+          " pi in Review | * main                                     gpt-5 | OpenAI | high                                      $0.123 "
+        ]
+      }
+    },
+    {
+      "star": {
+        "format": "$context$join_sep$cache_read$join_sep$cache_write$join_sep$subscription$join_sep$auto_compaction",
+        "contextStyle": "text+gauge"
+      },
+      "sizes": {
+        "11": [
+          " pi ",
+          " in Revi…… "
+        ],
+        "25": [
+          " pi in Review on * main ",
+          " [#######---] 72.5%/128… "
+        ],
+        "35": [
+          " pi in Review on * main ",
+          " [#######---] 72.5%/128k… "
+        ],
+        "70": [
+          " [#######---] 72.5%/128k | R200 | W10 | (sub) | (auto)                "
+        ],
+        "125": [
+          " [#######---] 72.5%/128k | R200 | W10 | (sub) | (auto)                                                                       "
+        ]
+      }
+    },
+    {
+      "star": {
+        "format": "$cwd$fill(hello $unknown)$fill$context( / $missing)"
+      },
+      "sizes": {
+        "11": [
+          " pi ",
+          " in Revi…… "
+        ],
+        "25": [
+          " pi           72.5%/128k "
+        ],
+        "35": [
+          " pi                     72.5%/128k "
+        ],
+        "70": [
+          " pi                                                        72.5%/128k "
+        ],
+        "125": [
+          " pi                                                                                                               72.5%/128k "
+        ]
+      }
+    },
+    {
+      "star": {
+        "format": "this much longer format should not fit a short row here $cwd",
+        "compactFormat": "$cwd$wrap$branch$fill$context$wrap_sep$tokens"
+      },
+      "sizes": {
+        "11": [
+          " 72.5%/12… ",
+          " ↑1.5k ↓1… "
+        ],
+        "25": [
+          " pi * main    72.5%/128k ",
+          "      ↑1.5k ↓192 c 37.5% "
+        ],
+        "35": [
+          " … 72.5%/128k | ↑1.5k ↓192 c 37.5% ",
+          " * main "
+        ],
+        "70": [
+          " this much longer format should not fit a short row here pi           "
+        ],
+        "125": [
+          " this much longer format should not fit a short row here pi                                                                  "
+        ]
+      }
+    }
+  ],
+  "ansi": [
+    " \u001b[1;36mpi\u001b[0m in \u001b[1;32mReview\u001b[0m on \u001b[1;35m*\u001b[0m \u001b[1;35mmain\u001b[0m                                       \u001b[1;33m72.5%/128k\u001b[0m \u001b[1;33m(auto)\u001b[0m\u001b[90m | \u001b[0m\u001b[90m↑1.5k ↓192 c 37.5%\u001b[0m \u001b[90mR200\u001b[0m \u001b[90mW10\u001b[0m\u001b[90m | \u001b[0m\u001b[1;32m$0.123\u001b[0m \u001b[1;32m(sub)\u001b[0m "
+  ],
+  "summary": {
+    "metrics": {
+      "durationMs": 65000,
+      "thoughtDurationMs": 1500,
+      "input": 1432,
+      "output": 58,
+      "averageTokenRate": 32.9,
+      "cacheHitRate": 19.5
+    },
+    "format": "Turn took $turn_duration$join_sep(thought for $thought_duration)$join_sep(↑$input_tokens ↓$output_tokens)$join_sep$token_rate$join_sep(cache hit $cache_hit)",
+    "rendered": " Turn took 1m 5s · thought for 1s · ↑1.4k ↓58 · 33 tok/s avg · cache hit 19.5%"
+  },
+  "working": "Working… · read · 0s · ↑0 ↓0",
+  "tools": {
+    "opencode": {
+      "read": {
+        "args": {
+          "path": "src/lib.rs",
+          "offset": 5,
+          "limit": 3
+        },
+        "call": [
+          "read src/lib.rs:5-7"
+        ],
+        "body": [],
+        "expanded": []
+      },
+      "grep": {
+        "args": {
+          "pattern": "foo",
+          "path": "src",
+          "glob": "*.rs",
+          "limit": 2
+        },
+        "call": [
+          "grep /foo/ in src (*.rs) limit 2"
+        ],
+        "body": [],
+        "expanded": []
+      },
+      "find": {
+        "args": {
+          "pattern": "*.rs",
+          "path": "src",
+          "limit": 5
+        },
+        "call": [
+          "find *.rs in src (limit 5)"
+        ],
+        "body": [],
+        "expanded": []
+      },
+      "ls": {
+        "args": {
+          "path": "src",
+          "limit": 2
+        },
+        "call": [
+          "ls src (limit 2)"
+        ],
+        "body": [],
+        "expanded": []
+      },
+      "bash": {
+        "args": {
+          "command": "echo hello"
+        },
+        "call": [
+          "$ echo hello"
+        ],
+        "body": [
+          "one",
+          "two"
+        ],
+        "expanded": [
+          "one",
+          "two"
+        ]
+      },
+      "write": {
+        "args": {
+          "path": "a.rs",
+          "content": "one\ntwo\n"
+        },
+        "call": [
+          "write a.rs (2 lines • 8B)"
+        ],
+        "body": [
+          "↳ written",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  2 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ],
+        "expanded": [
+          "↳ written",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  2 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ]
+      },
+      "edit": {
+        "args": {
+          "path": "a.rs",
+          "oldText": "one",
+          "newText": "two"
+        },
+        "call": [
+          "edit a.rs (1 line)"
+        ],
+        "body": [
+          "↳ diff • +1 • -1 • 1 hunk • 1 file • unified [━━━━━━━━]",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  1 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ],
+        "expanded": [
+          "↳ diff • +1 • -1 • 1 hunk • 1 file • unified [━━━━━━━━]",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  1 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ]
+      }
+    },
+    "balanced": {
+      "read": {
+        "args": {
+          "path": "src/lib.rs",
+          "offset": 5,
+          "limit": 3
+        },
+        "call": [
+          "read src/lib.rs:5-7"
+        ],
+        "body": [
+          "↳ loaded 2 lines • Ctrl+O to expand"
+        ],
+        "expanded": [
+          "one",
+          "two"
+        ]
+      },
+      "grep": {
+        "args": {
+          "pattern": "foo",
+          "path": "src",
+          "glob": "*.rs",
+          "limit": 2
+        },
+        "call": [
+          "grep /foo/ in src (*.rs) limit 2"
+        ],
+        "body": [
+          "",
+          "↳ 2 matches returned • Ctrl+O to expand"
+        ],
+        "expanded": [
+          "",
+          "one",
+          "two"
+        ]
+      },
+      "find": {
+        "args": {
+          "pattern": "*.rs",
+          "path": "src",
+          "limit": 5
+        },
+        "call": [
+          "find *.rs in src (limit 5)"
+        ],
+        "body": [
+          "",
+          "↳ 2 results returned • Ctrl+O to expand"
+        ],
+        "expanded": [
+          "",
+          "one",
+          "two"
+        ]
+      },
+      "ls": {
+        "args": {
+          "path": "src",
+          "limit": 2
+        },
+        "call": [
+          "ls src (limit 2)"
+        ],
+        "body": [
+          "",
+          "↳ 2 entries returned • Ctrl+O to expand"
+        ],
+        "expanded": [
+          "",
+          "one",
+          "two"
+        ]
+      },
+      "bash": {
+        "args": {
+          "command": "echo hello"
+        },
+        "call": [
+          "$ echo hello"
+        ],
+        "body": [
+          "↳ 2 lines returned • Ctrl+O to expand"
+        ],
+        "expanded": [
+          "one",
+          "two"
+        ]
+      },
+      "write": {
+        "args": {
+          "path": "a.rs",
+          "content": "one\ntwo\n"
+        },
+        "call": [
+          "write a.rs (2 lines • 8B)"
+        ],
+        "body": [
+          "↳ written",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  2 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ],
+        "expanded": [
+          "↳ written",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  2 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ]
+      },
+      "edit": {
+        "args": {
+          "path": "a.rs",
+          "oldText": "one",
+          "newText": "two"
+        },
+        "call": [
+          "edit a.rs (1 line)"
+        ],
+        "body": [
+          "↳ diff • +1 • -1 • 1 hunk • 1 file • unified [━━━━━━━━]",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  1 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ],
+        "expanded": [
+          "↳ diff • +1 • -1 • 1 hunk • 1 file • unified [━━━━━━━━]",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  1 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ]
+      }
+    },
+    "verbose": {
+      "read": {
+        "args": {
+          "path": "src/lib.rs",
+          "offset": 5,
+          "limit": 3
+        },
+        "call": [
+          "read src/lib.rs:5-7"
+        ],
+        "body": [
+          "one",
+          "two"
+        ],
+        "expanded": [
+          "one",
+          "two"
+        ]
+      },
+      "grep": {
+        "args": {
+          "pattern": "foo",
+          "path": "src",
+          "glob": "*.rs",
+          "limit": 2
+        },
+        "call": [
+          "grep /foo/ in src (*.rs) limit 2"
+        ],
+        "body": [
+          "",
+          "one",
+          "two"
+        ],
+        "expanded": [
+          "",
+          "one",
+          "two"
+        ]
+      },
+      "find": {
+        "args": {
+          "pattern": "*.rs",
+          "path": "src",
+          "limit": 5
+        },
+        "call": [
+          "find *.rs in src (limit 5)"
+        ],
+        "body": [
+          "",
+          "one",
+          "two"
+        ],
+        "expanded": [
+          "",
+          "one",
+          "two"
+        ]
+      },
+      "ls": {
+        "args": {
+          "path": "src",
+          "limit": 2
+        },
+        "call": [
+          "ls src (limit 2)"
+        ],
+        "body": [
+          "",
+          "one",
+          "two"
+        ],
+        "expanded": [
+          "",
+          "one",
+          "two"
+        ]
+      },
+      "bash": {
+        "args": {
+          "command": "echo hello"
+        },
+        "call": [
+          "$ echo hello"
+        ],
+        "body": [
+          "one",
+          "two"
+        ],
+        "expanded": [
+          "one",
+          "two"
+        ]
+      },
+      "write": {
+        "args": {
+          "path": "a.rs",
+          "content": "one\ntwo\n"
+        },
+        "call": [
+          "write a.rs (2 lines • 8B)"
+        ],
+        "body": [
+          "↳ written",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  2 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ],
+        "expanded": [
+          "↳ written",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  2 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ]
+      },
+      "edit": {
+        "args": {
+          "path": "a.rs",
+          "oldText": "one",
+          "newText": "two"
+        },
+        "call": [
+          "edit a.rs (1 line)"
+        ],
+        "body": [
+          "↳ diff • +1 • -1 • 1 hunk • 1 file • unified [━━━━━━━━]",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  1 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ],
+        "expanded": [
+          "↳ diff • +1 • -1 • 1 hunk • 1 file • unified [━━━━━━━━]",
+          "──────────────────────────────────────────────────────────────────────────────────────────",
+          "▌  1 │ one",
+          "▌  1 │ two",
+          "──────────────────────────────────────────────────────────────────────────────────────────"
+        ]
+      }
+    }
+  }
+}

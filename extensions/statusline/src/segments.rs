@@ -3,7 +3,8 @@
 
 pub mod usage;
 
-use std::sync::OnceLock;
+mod environment;
+use environment::{dir_name, user_and_host};
 
 use crate::model::{RunState, StatusSnapshot, format_cwd, format_tokens};
 use crate::themes::Role;
@@ -11,8 +12,8 @@ use crate::themes::Role;
 pub use crate::items::{Item, ItemKind};
 
 mod bar;
-use bar::braille_bar;
 pub use bar::{BAR_CELLS, bar_cell_parts};
+pub(crate) use bar::{STYLES as METER_STYLES, context_bar, meter};
 
 macro_rules! segments {
     ($($variant:ident => $name:literal $(| $alias:literal)*),* $(,)?) => {
@@ -21,6 +22,9 @@ macro_rules! segments {
 
         impl Segment {
             pub const ALL: &[Segment] = &[$(Segment::$variant),*];
+            pub const NAMES: &[&str] = &[$($name),*];
+            #[cfg(test)]
+            pub const ALIASES: &[&str] = &[$($($alias,)*)*];
 
             /// The name used in `statusLine.segments` and `statusLine.colors`.
             pub fn name(self) -> &'static str {
@@ -73,6 +77,12 @@ segments! {
     User => "user",
     Host => "host",
     Logo => "logo",
+    ModelName => "modelName",
+    RoutedModel => "routedModel",
+    CacheRead => "cacheRead",
+    CacheWrite => "cacheWrite",
+    ContextRatio => "contextRatio",
+    ActiveTools => "activeTools",
     Fill => "fill",
 }
 
@@ -83,9 +93,12 @@ impl Segment {
             Segment::Cwd | Segment::Dir | Segment::Project => Role::Path,
             Segment::Branch => Role::Git,
             Segment::Session | Segment::SessionId => Role::Session,
-            Segment::Model | Segment::ModelWithReasoning | Segment::Provider | Segment::Logo => {
-                Role::Model
-            }
+            Segment::Model
+            | Segment::ModelName
+            | Segment::RoutedModel
+            | Segment::ModelWithReasoning
+            | Segment::Provider
+            | Segment::Logo => Role::Model,
             Segment::Thinking => Role::Thinking,
             Segment::FastMode if snapshot.fast_mode.is_some_and(|mode| mode.active) => {
                 Role::ContextWarn
@@ -94,9 +107,12 @@ impl Segment {
             Segment::Tokens | Segment::TokensIn | Segment::TokensOut | Segment::TokensUsed => {
                 Role::Tokens
             }
-            Segment::Cache | Segment::CacheHit => Role::Cache,
+            Segment::Cache | Segment::CacheRead | Segment::CacheWrite | Segment::CacheHit => {
+                Role::Cache
+            }
             Segment::Cost => Role::Cost,
             Segment::Context
+            | Segment::ContextRatio
             | Segment::ContextUsed
             | Segment::ContextRemaining
             | Segment::ContextWindow
@@ -113,7 +129,7 @@ impl Segment {
             }
             Segment::Usage | Segment::UsageReset => usage::segment_role(snapshot),
             Segment::Version | Segment::User | Segment::Host | Segment::Fill => Role::Meta,
-            Segment::RunState | Segment::Extensions => Role::State,
+            Segment::RunState | Segment::ActiveTools | Segment::Extensions => Role::State,
             Segment::Subagents => Role::Model,
             Segment::BackgroundTasks => Role::Tokens,
             Segment::Daemon => Role::Session,
@@ -122,39 +138,12 @@ impl Segment {
     }
 }
 
-fn dir_name(path: &std::path::Path, home: Option<&std::path::Path>) -> String {
-    if home.is_some_and(|home| home == path) {
-        return "~".to_string();
-    }
-    path.file_name().map_or_else(
-        || path.display().to_string(),
-        |name| name.to_string_lossy().into_owned(),
-    )
-}
-
-fn user_and_host() -> &'static (Option<String>, Option<String>) {
-    static CELL: OnceLock<(Option<String>, Option<String>)> = OnceLock::new();
-    CELL.get_or_init(|| {
-        let env = |names: &[&str]| {
-            names
-                .iter()
-                .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()))
-        };
-        let host = env(&["HOSTNAME", "COMPUTERNAME"]).or_else(|| {
-            std::fs::read_to_string("/etc/hostname")
-                .ok()
-                .map(|name| name.trim().to_string())
-                .filter(|n| !n.is_empty())
-        });
-        (
-            env(&["USER", "USERNAME"]),
-            host.map(|host| host.split('.').next().unwrap_or(&host).to_string()),
-        )
-    })
-}
-
 /// What a segment shows, without its icon; `None` when it has nothing to show.
 pub fn segment_text(segment: Segment, snapshot: &StatusSnapshot) -> Option<String> {
+    segment_value(segment, snapshot).map(crate::labels::plain)
+}
+
+fn segment_value(segment: Segment, snapshot: &StatusSnapshot) -> Option<String> {
     let totals = &snapshot.totals;
     let percent = snapshot.context_percent();
     let join = |parts: Vec<Option<String>>| {
@@ -205,6 +194,16 @@ pub fn segment_text(segment: Segment, snapshot: &StatusSnapshot) -> Option<Strin
             mode.available
                 .then(|| if mode.active { "FAST" } else { "Fast off" }.into())
         }
+        Segment::ModelName => snapshot.model.as_ref().map(|m| m.name.clone()),
+        Segment::RoutedModel => snapshot.routed.as_ref().map(|(id, level)| match level {
+            Some(level) => format!("→ {id} {level}"),
+            None => format!("→ {id}"),
+        }),
+        Segment::ActiveTools => match snapshot.active_tools.as_slice() {
+            [] => None,
+            [name] => Some(name.clone()),
+            [name, rest @ ..] => Some(format!("{name} +{}", rest.len())),
+        },
         Segment::Provider => snapshot.model.as_ref().map(|model| model.provider.clone()),
         Segment::Thinking => level(),
         Segment::Tokens => join(vec![
@@ -222,6 +221,11 @@ pub fn segment_text(segment: Segment, snapshot: &StatusSnapshot) -> Option<Strin
             (totals.cache_write > 0).then(|| format!("W{}", format_tokens(totals.cache_write))),
             segment_text(Segment::CacheHit, snapshot),
         ]),
+        Segment::CacheRead => {
+            (totals.cache_read > 0).then(|| format!("{} read", format_tokens(totals.cache_read)))
+        }
+        Segment::CacheWrite => (totals.cache_write > 0)
+            .then(|| format!("{} written", format_tokens(totals.cache_write))),
         Segment::CacheHit => snapshot
             .cache_hit_rate
             .filter(|_| totals.cache_read > 0 || totals.cache_write > 0)
@@ -256,14 +260,12 @@ pub fn segment_text(segment: Segment, snapshot: &StatusSnapshot) -> Option<Strin
         Segment::ContextHeadroom => snapshot
             .context_headroom()
             .map(|tokens| format!("{} tokens left", format_tokens(tokens))),
-        Segment::ContextBar => {
-            snapshot.context_window?;
-            let Some(percent) = percent else {
-                return Some("context ?".into());
-            };
-            let percent = percent.clamp(0.0, 100.0);
-            Some(format!("{} {percent:.0}%", braille_bar(percent)))
-        }
+        Segment::ContextRatio => Some(format!(
+            "{} / {}",
+            format_tokens(snapshot.context.as_ref()?.tokens?),
+            format_tokens(snapshot.context_window?)
+        )),
+        Segment::ContextBar => context_bar(snapshot, "braille"),
         Segment::Usage => usage::segment_text(snapshot, false),
         Segment::UsageReset => usage::segment_text(snapshot, true),
         Segment::Version => {

@@ -74,7 +74,7 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
         choice(
             "preset",
             "Preset",
-            "Resets layout, shape, palette, icons and separator.",
+            "Resets the layout and its appearance.",
             field("preset", "minimal"),
             &presets,
         ),
@@ -103,10 +103,18 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
                 "contextRemaining",
                 "contextWindow",
                 "contextBar",
+                "contextRatio",
                 "contextTokens",
                 "contextHeadroom",
                 "hidden",
             ],
+        ),
+        choice(
+            "contextBarStyle",
+            "Context meter",
+            "Style of the contextBar module.",
+            &builtin.context_bar_style,
+            crate::segments::METER_STYLES,
         ),
         SettingItem {
             id: "segments".into(),
@@ -127,9 +135,16 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
         choice(
             "theme",
             "Palette",
-            "Terminal follows your Pi theme.",
+            "Search by name, color or style.",
             field("theme", "preset"),
             &themes,
+        ),
+        choice(
+            "colorStyle",
+            "Color style",
+            "Highlight the model or color every module.",
+            field("colorStyle", "tonal"),
+            &["tonal", "vivid"],
         ),
         choice(
             "chip",
@@ -145,6 +160,8 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
                 "slanted",
                 "brackets",
                 "dot",
+                "rail",
+                "underline",
             ],
         ),
         choice(
@@ -157,14 +174,14 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
         choice(
             "layout",
             "Alignment",
-            "Spread honors fill; compact removes flexible gaps; stacked breaks at fill.",
+            "How to position each row.",
             field("layout", "spread"),
-            &["spread", "compact", "stacked"],
+            &["spread", "compact", "center", "right", "stacked"],
         ),
         choice(
             "separator",
             "Separator",
-            "Spacing between pills. Block shapes already include inner padding.",
+            "Filled badges touch unless you add a separator.",
             field("separator", "preset"),
             &["preset", "", " ", "  ", " · ", " | "],
         ),
@@ -175,9 +192,21 @@ pub fn build_items(value: &Value) -> Vec<SettingItem> {
             &settings.padding.unwrap_or(0.0).to_string(),
             &["0", "1", "2", "3"],
         ),
+        choice(
+            "rightPadding",
+            "Right padding",
+            "Reserve space at the right edge.",
+            &settings.right_padding.unwrap_or_default().to_string(),
+            &["0", "1", "2", "3"],
+        ),
     ];
     if source != "builtin" {
-        items.retain(|item| item.id != "activityDisplay");
+        items.retain(|item| {
+            !matches!(
+                item.id.as_str(),
+                "activityDisplay" | "rightPadding" | "contextBarStyle" | "colorStyle"
+            )
+        });
     }
     if !matches!(source, "builtin" | "from-codex") {
         items.retain(|item| item.id != "fastModeDisplay");

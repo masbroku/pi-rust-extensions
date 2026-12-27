@@ -43,6 +43,7 @@ For example, `pi install marketplace:todo`. You can also open `/extensions` in t
 | [`compactor`](extensions/compactor/README.md) | Zero-LLM structured compaction summaries or LLM summaries with an active-work header, plus session recall and context budget tools. |
 | [`observational-memory`](extensions/observational-memory/README.md) | Records observations and reflections during a session, uses them as the compaction summary, and adds a recall tool. |
 | [`context-include`](extensions/context-include/README.md) | Expand `@path.md` lines in `AGENTS.md` context files into an extra system prompt section. |
+| [`rtk`](extensions/rtk/README.md) | Rewrite or suggest bash commands with RTK, compact noisy results, and check session savings with `/rtk`. |
 | [`tool-results`](extensions/tool-results/README.md) | Shrink tool results before the model reads them: terminal cleanup, JSON to TOON or tables, and large results stored behind `tool_result_get`, with per-tool rules and `/tool-results`. |
 | [`deferred`](extensions/deferred/README.md) | Defer tools, MCP tools, skills, context files, and prompt sections, list them by name only, or disable them, with `deferred_search` to load them on demand. |
 
@@ -78,6 +79,7 @@ For example, `pi install marketplace:todo`. You can also open `/extensions` in t
 | Extension | Description |
 | --- | --- |
 | [`statusline`](extensions/statusline/README.md) | Custom footer with live thinking levels, Fast Mode, usage limits, and a `/statusline` editor. Supports command scripts and Claude Code, Cursor, and Codex layouts. |
+| [`zentui`](extensions/zentui/README.md) | Configure the footer, editor, working line, and tool display with `/zentui`. |
 | [`compact-tui`](extensions/compact-tui/README.md) | Compact animated rows for the built-in tools, a working indicator that names each step, a busy title, and a run summary. |
 | [`iterm2`](extensions/iterm2/README.md) | iTerm2 integration: tab color follows the agent state with themes and per-state colors (`/iterm2`), session badge, status bar user variables, attention requests, and `/terminal-setup`. |
 

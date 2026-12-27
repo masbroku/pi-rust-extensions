@@ -97,6 +97,7 @@ jobs:
         timeout-minutes: 10
         working-directory: pi-agent-bench
         run: |
+          git apply "$GITHUB_WORKSPACE/scripts/bench-tiers.patch"
           cargo build --locked -p pi-rust-ext --bins --manifest-path "$GITHUB_WORKSPACE/Cargo.toml"
           python3 -B -m pi_agent_bench stage "$GITHUB_WORKSPACE" "$RUNNER_TEMP/builds/debug" --profile debug
           python3 -B -m pi_agent_bench run --pi "$PI_BIN" --rounds 1 --warmup 0 "$RUNNER_TEMP/builds/debug" > "$RUNNER_TEMP/agent.jsonl"

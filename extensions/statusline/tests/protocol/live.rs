@@ -96,7 +96,7 @@ async fn footer_notifications_update_speed_and_context_without_a_turn() {
     let dirs = Dirs::new("speed");
     dirs.write(
         &dirs.agent().join("ext/statusline.json"),
-        json!({"segments":["modelWithReasoning","contextUsed"]}),
+        json!({"segments":["modelWithReasoning","contextUsed","contextRatio"]}),
     );
     let mut host = TestHost::start(extension(PathBuf::from("/nonexistent-home")));
     host.initialize_in(dirs.cwd().to_str().unwrap(), dirs.agent().to_str().unwrap())
@@ -116,16 +116,22 @@ async fn footer_notifications_update_speed_and_context_without_a_turn() {
     .await;
     assert_eq!(
         strip(&seen.footers.last().unwrap()[0]),
-        "gpt-5 high • 10% used"
+        "gpt-5 high • 10% used • 40k / 400k"
     );
-    for (active, expected) in [
-        (true, "gpt-5 high • ⚡ FAST • 20% used"),
-        (false, "gpt-5 high • 20% used"),
+    for (stats, expected) in [
+        (json!({"contextPercent":12.0}), "gpt-5 high • 12% used"),
+        (
+            json!({"fastMode":true,"fastModeAvailable":true,"contextPercent":20.0,"contextTokens":80000}),
+            "gpt-5 high • ⚡ FAST • 20% used • 80k / 400k",
+        ),
+        (
+            json!({"fastMode":false,"fastModeAvailable":true,"contextWindow":0,"contextTokens":100000}),
+            "gpt-5 high • 25% used • 100k / 400k",
+        ),
     ] {
         let count = seen.footers.len();
-        host.notify("footer.changed",json!({"footer":{"sessionStats":{
-            "fastMode":active,"fastModeAvailable":true,"contextPercent":20.0,"contextTokens":80000
-        }}})).await;
+        host.notify("footer.changed", json!({"footer":{"sessionStats":stats}}))
+            .await;
         pump(&mut host, &mut seen, 1, |s| s.footers.len() > count).await;
         assert_eq!(strip(&seen.footers.last().unwrap()[0]), expected);
     }

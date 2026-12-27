@@ -19,11 +19,13 @@ extra = [
     "dep:pi-ext-ollama",
     "dep:pi-ext-permissions",
     "dep:pi-ext-recap",
+    "dep:pi-ext-rtk",
     "dep:pi-ext-subscription-router",
     "dep:pi-ext-timers",
     "dep:pi-ext-tool-results",
     "dep:pi-ext-typesafe",
     "dep:pi-ext-web-search",
+    "dep:pi-ext-zentui",
 ]
 
 [[bin]]
@@ -76,6 +78,8 @@ pi-ext-timers = { path = "../../extensions/timers", optional = true }
 pi-ext-plan-mode = { path = "../../extensions/plan-mode" }
 pi-ext-daemon = { path = "../../extensions/daemon" }
 pi-ext-recap = { path = "../../extensions/recap", optional = true }
+pi-ext-rtk = { path = "../../extensions/rtk", optional = true }
+pi-ext-zentui = { path = "../../extensions/zentui", optional = true }
 
 [dev-dependencies]
 pi-ext-e2e = { path = "../pi-ext-e2e" }

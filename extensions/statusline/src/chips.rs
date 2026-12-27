@@ -19,17 +19,21 @@ pub enum Chip {
     Brackets,
     /// A colored dot before the text.
     Dot,
+    Rail,
+    Underline,
 }
 
 impl Chip {
-    pub const NAMES: &str = "plain, block, rounded, powerline, slanted, brackets, or dot";
+    pub const NAMES: &str =
+        "plain, block, rounded, powerline, slanted, brackets, dot, rail, or underline";
 
     /// The separator for this shape when the settings name none.
     pub fn default_separator(self) -> &'static str {
         match self {
             Chip::Plain => " • ",
-            Chip::Dot => "  ",
-            _ => " ",
+            Chip::Dot | Chip::Rail | Chip::Underline => "  ",
+            Chip::Brackets => " ",
+            Chip::Block | Chip::Rounded | Chip::Powerline | Chip::Slanted => "",
         }
     }
 
@@ -43,6 +47,8 @@ impl Chip {
             "slanted" => Some(Chip::Slanted),
             "brackets" => Some(Chip::Brackets),
             "dot" => Some(Chip::Dot),
+            "rail" => Some(Chip::Rail),
+            "underline" => Some(Chip::Underline),
             _ => None,
         }
     }
@@ -87,7 +93,7 @@ pub struct BarColors {
 
 /// The piece text for a piece painted in `base` (`None`: the default color). Bar cells get a
 /// shade of `base` each, and the text after them returns to `base`.
-fn body(piece: &Piece, base: Option<Fg>) -> String {
+fn body(piece: &Piece, base: Option<Fg>, fill: Option<[u8; 3]>) -> String {
     let Some(bar) = &piece.bar else {
         return piece.text.clone();
     };
@@ -99,9 +105,23 @@ fn body(piece: &Piece, base: Option<Fg>) -> String {
     };
     let mut chars = piece.text.chars();
     let mut out: String = chars.by_ref().take(bar.start).collect();
+    let mut on_track = false;
     for part in &bar.cells {
         let Some(glyph) = chars.next() else { break };
-        if let Some(part) = part {
+        if glyph == '─' && !on_track {
+            // Some terminals draw box characters at full intensity even under SGR 2.
+            let background = fill.unwrap_or_else(|| {
+                if crate::colors::light_background() {
+                    [245; 3]
+                } else {
+                    [27; 3]
+                }
+            });
+            out.push_str(&foreground(crate::colors::mix(background, rgb, 40)));
+            on_track = true;
+        } else if let Some(part) = part
+            && bar.parts > 0
+        {
             out.push_str(&foreground(shade(rgb, *part, bar.parts)));
         }
         out.push(glyph);
@@ -121,23 +141,33 @@ pub fn join(chip: Chip, pieces: &[Piece], separator: &str, right: bool) -> Strin
     };
     let colored = |piece: &Piece, wrap: &dyn Fn(String) -> String| {
         let base = piece.ink.unwrap_or(piece.fg);
-        paint(base, &wrap(body(piece, Some(base))))
+        paint(base, &wrap(body(piece, Some(base), None)))
     };
-    // Rounded caps already occupy a column on both sides.
-    let pad = if chip == Chip::Rounded { "" } else { " " };
-    let block = |piece: &Piece| match piece.ink {
-        Some(ink) => format!(
-            "{}{}",
-            bg(piece.bg),
-            paint(ink, &format!("{pad}{}{pad}", body(piece, Some(ink))))
-        ),
-        None => {
-            let ink = ink_for(piece.bg);
-            let text = body(piece, Some(Fg::Rgb(ink)));
-            format!("{}{}{pad}{text}{pad}", bg(piece.bg), fg(ink))
+    let block = |piece: &Piece, left: &str, right: &str| {
+        let ink = piece.ink.unwrap_or_else(|| Fg::Rgb(ink_for(piece.bg)));
+        let text = body(piece, Some(ink), Some(piece.bg));
+        let label = format!("{left}{text}{right}");
+        match ink {
+            Fg::Rgb(rgb) => format!("{}{}{label}", bg(piece.bg), fg(rgb)),
+            Fg::Token(token) => format!("{}{}", bg(piece.bg), token.paint(&label)),
         }
     };
-    let joined = |parts: Vec<String>| parts.join(&ThemeColor::Dim.paint(separator));
+    let joined = |parts: Vec<String>| {
+        if separator.is_empty() {
+            parts.concat()
+        } else {
+            parts.join(&ThemeColor::Dim.paint(separator))
+        }
+    };
+    // An explicit separator breaks the strip into individually capped badges.
+    if !separator.is_empty() && matches!(chip, Chip::Rounded | Chip::Powerline | Chip::Slanted) {
+        return joined(
+            pieces
+                .chunks(1)
+                .map(|one| join(chip, one, "", right))
+                .collect(),
+        );
+    }
     match chip {
         Chip::Plain => joined(
             pieces
@@ -151,63 +181,84 @@ pub fn join(chip: Chip, pieces: &[Piece], separator: &str, right: bool) -> Strin
                 .map(|piece| colored(piece, &|text| format!("[{text}]")))
                 .collect(),
         ),
-        Chip::Dot => joined(
+        Chip::Underline => joined(
+            pieces
+                .iter()
+                .map(|piece| colored(piece, &|text| pi_ext_sdk::style::underline(&text)))
+                .collect(),
+        ),
+        Chip::Dot | Chip::Rail => joined(
             pieces
                 .iter()
                 .map(|piece| {
                     let text = piece.ink.map_or_else(
-                        || body(piece, None),
-                        |ink| paint(ink, &body(piece, Some(ink))),
+                        || body(piece, None, None),
+                        |ink| paint(ink, &body(piece, Some(ink), None)),
                     );
-                    format!("{} {text}", paint(piece.fg, "●"))
+                    let mark = if chip == Chip::Rail { "▎" } else { "●" };
+                    format!("{} {text}", paint(piece.fg, mark))
                 })
                 .collect(),
         ),
         Chip::Block => joined(
             pieces
                 .iter()
-                .map(|piece| format!("{}{RESET}", block(piece)))
+                .map(|piece| format!("{}{RESET}", block(piece, " ", " ")))
                 .collect(),
         ),
-        Chip::Rounded => joined(
-            pieces
-                .iter()
-                .map(|piece| {
-                    format!(
-                        "{}\u{e0b6}{}{RESET}{}\u{e0b4}{RESET}",
-                        fg(piece.bg),
-                        block(piece),
-                        fg(piece.bg)
-                    )
-                })
-                .collect(),
-        ),
+        Chip::Rounded => {
+            let mut out = String::new();
+            for (index, piece) in pieces.iter().enumerate() {
+                let first = index == 0;
+                let last = index + 1 == pieces.len();
+                if first {
+                    out.push_str(&format!("{}\u{e0b6}", fg(piece.bg)));
+                }
+                // The caps replace the outer padding, not the inner seams.
+                out.push_str(&block(
+                    piece,
+                    if first { "" } else { " " },
+                    if last { "" } else { " " },
+                ));
+                if last {
+                    out.push_str(&format!("{RESET}{}\u{e0b4}{RESET}", fg(piece.bg)));
+                }
+            }
+            out
+        }
         Chip::Powerline | Chip::Slanted => {
-            let (left_cap, right_cap) = if chip == Chip::Powerline {
-                ('\u{e0b0}', '\u{e0b2}')
+            let (left_cap, right_cap, thin) = if chip == Chip::Powerline {
+                (
+                    '\u{e0b0}',
+                    '\u{e0b2}',
+                    if right { '\u{e0b3}' } else { '\u{e0b1}' },
+                )
             } else {
-                ('\u{e0bc}', '\u{e0ba}')
+                (
+                    '\u{e0bc}',
+                    '\u{e0ba}',
+                    if right { '\u{e0bb}' } else { '\u{e0bd}' },
+                )
             };
+            let padded = |piece| block(piece, " ", " ");
             let mut out = String::new();
             for (index, piece) in pieces.iter().enumerate() {
                 let previous = index.checked_sub(1).map(|index| pieces[index].bg);
-                if previous == Some(piece.bg) {
-                    // A cap between identical fills would look like a triple space.
-                    out.push_str(RESET);
-                    out.push(' ');
-                    out.push_str(&block(piece));
+                if previous.is_some_and(|color| crate::colors::same_fill(color, piece.bg)) {
+                    out.push_str(&format!("{}{}{thin}", fg(ink_for(piece.bg)), bg(piece.bg)));
+                    out.push_str(&padded(piece));
                 } else if right {
                     let behind = previous.map_or_else(|| "\x1b[49m".to_string(), bg);
                     out.push_str(&format!(
                         "{}{behind}{right_cap}{}",
                         fg(piece.bg),
-                        block(piece)
+                        padded(piece)
                     ));
                 } else {
                     if let Some(previous) = previous {
                         out.push_str(&format!("{}{}{left_cap}", fg(previous), bg(piece.bg)));
                     }
-                    out.push_str(&block(piece));
+                    out.push_str(&padded(piece));
                 }
             }
             match pieces.last() {

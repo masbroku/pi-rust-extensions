@@ -67,6 +67,8 @@ fn narrow_activity_row_shares_space_between_sources() {
         "block",
         "dot",
         "slanted",
+        "rail",
+        "underline",
     ] {
         let config = builtin(json!({"chip":chip,"padding":2,"segments":["dir"]}));
         for width in 0..=105 {

@@ -50,6 +50,34 @@ async fn event_handlers_patch_and_result() {
 }
 
 #[tokio::test]
+async fn retained_event_keeps_its_pre_patch_payload() {
+    let (first, saved) = std::sync::mpsc::channel();
+    let ext = Extension::new("shared")
+        .on("input", move |ev: EventCtx| {
+            first.send(ev).unwrap();
+            async { Ok(EventReply::patch(json!({"text":"second"}))) }
+        })
+        .on("input", |ev: EventCtx| async move {
+            assert_eq!(ev.event()["text"], "second");
+            Ok(EventReply::patch(json!({"text":"third"})))
+        });
+    let mut host = TestHost::start(ext);
+    host.initialize().await;
+    host.request(
+        3,
+        "event",
+        json!({"name":"input","event":{"text":"first"},"ctx":ctx()}),
+    )
+    .await;
+    assert_eq!(
+        host.expect_response(3).await["result"]["patch"]["text"],
+        "third"
+    );
+    assert_eq!(saved.try_recv().unwrap().event()["text"], "first");
+    host.finish().await.unwrap();
+}
+
+#[tokio::test]
 async fn single_handler_section_patch() {
     let ext = Extension::new("hello").on("before_agent_start", |_| async move {
         Ok(EventReply::section("hello", "Greet people by name."))
