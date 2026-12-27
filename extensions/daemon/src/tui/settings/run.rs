@@ -69,10 +69,7 @@ impl SettingsView {
                 let done = control::restart(&self.link.paths).await?;
                 self.link.ensure().await?;
                 self.refresh().await;
-                let text = format!(
-                    "Restarted. {} of {} agents run again.",
-                    done.again, done.before
-                );
+                let text = done.summary();
                 let tone = if done.problems.is_empty() {
                     Tone::Good
                 } else {

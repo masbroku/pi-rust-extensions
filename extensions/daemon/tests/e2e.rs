@@ -48,6 +48,10 @@ fn a_terminal_session_reports_through_the_bridge_and_takes_prompts() {
     assert_eq!(session["status"]["model"], "mock/mock-model");
     assert!(session["piSessionFile"].is_string(), "{session:#}");
 
+    daemon.ok(&["restart"]);
+    let after = daemon.session("e2e").unwrap();
+    assert!(bridged(&after), "{after:#}");
+    assert_eq!(after["pid"], session["pid"]);
     let out = daemon.run(&["agents", "send", "e2e", "say done", "--wait"]);
     assert!(
         out.status.success(),

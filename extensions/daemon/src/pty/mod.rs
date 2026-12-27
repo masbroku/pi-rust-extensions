@@ -1,19 +1,27 @@
 //! Programs in pseudo-terminals: `posix_openpt` on Unix, ConPTY on Windows; or with plain pipes for
-//! pi's `rpc` and `acp` modes. Reads and writes are blocking; the session runs them on small
-//! threads.
+//! pi's `rpc` and `acp` modes. On Unix, [`pump`] moves the bytes and can freeze for a handover;
+//! on Windows, small threads make blocking reads and writes.
 
 use std::collections::BTreeMap;
-use std::io::{self, Read, Write};
+use std::io;
+#[cfg(windows)]
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
 
 mod pipes;
 #[cfg(unix)]
+pub mod pump;
+#[cfg(unix)]
 mod unix;
 #[cfg(windows)]
 mod windows;
 
+#[cfg(unix)]
+pub use pipes::adopt_pipes;
 pub use pipes::spawn_pipes;
+#[cfg(unix)]
+pub use unix::adopt as adopt_pty;
 
 #[cfg(unix)]
 pub use unix::exec_main;
@@ -84,12 +92,35 @@ pub trait Control: Send + Sync {
     fn pid(&self) -> u32;
 }
 
+#[cfg(unix)]
+pub struct Spawned {
+    pub io: pump::Io,
+    pub control: Arc<dyn Control>,
+}
+
+#[cfg(windows)]
 pub struct Spawned {
     pub reader: Box<dyn Read + Send>,
     pub writer: Box<dyn Write + Send>,
     pub control: Arc<dyn Control>,
     /// Blocks until the program exits.
     pub wait: Box<dyn FnOnce() -> ExitInfo + Send>,
+}
+
+/// The input queue of a running program.
+#[cfg(unix)]
+pub use pump::Input;
+
+/// The input queue of a running program: chunks for its writer thread.
+#[cfg(windows)]
+pub struct Input(pub std::sync::mpsc::Sender<Vec<u8>>);
+
+#[cfg(windows)]
+impl Input {
+    /// Queues bytes for the program. False once it stopped reading.
+    pub fn send(&self, bytes: Vec<u8>) -> bool {
+        self.0.send(bytes).is_ok()
+    }
 }
 
 pub fn spawn(spec: &Spec, trampoline: &Trampoline) -> io::Result<Spawned> {
@@ -104,17 +135,13 @@ pub fn spawn(spec: &Spec, trampoline: &Trampoline) -> io::Result<Spawned> {
     }
 }
 
-/// Reads like `Read`, but treats `EIO` as the end: Linux returns it once the program closed the
-/// terminal.
+/// Reads like `Read`, retrying interruptions.
+#[cfg(windows)]
 pub fn read_chunk(reader: &mut dyn Read, buf: &mut [u8]) -> io::Result<usize> {
     loop {
         match reader.read(buf) {
             Ok(n) => return Ok(n),
             Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
-            #[cfg(unix)]
-            Err(err) if err.raw_os_error() == Some(rustix::io::Errno::IO.raw_os_error()) => {
-                return Ok(0);
-            }
             Err(err) => return Err(err),
         }
     }

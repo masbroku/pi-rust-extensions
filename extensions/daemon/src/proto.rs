@@ -26,6 +26,8 @@ pub mod methods {
     pub const DAEMON_INFO: &str = "daemon.info";
     pub const DAEMON_SHUTDOWN: &str = "daemon.shutdown";
     pub const DAEMON_RELOAD: &str = "daemon.reloadConfig";
+    /// Moves the daemon with its sessions and connections to another program image in place.
+    pub const DAEMON_HANDOVER: &str = "daemon.handover";
     pub const LIST: &str = "sessions.list";
     pub const GET: &str = "sessions.get";
     pub const CREATE: &str = "sessions.create";
@@ -65,6 +67,10 @@ pub mod codes {
     pub const UNAUTHORIZED: i64 = -32012;
     pub const NO_BRIDGE: i64 = -32013;
     pub const PROTOCOL: i64 = -32014;
+    /// The daemon moves to a new program image; try again in a moment.
+    pub const RESTARTING: i64 = -32015;
+    /// This daemon cannot do that here, as a handover on Windows.
+    pub const UNSUPPORTED: i64 = -32016;
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -101,6 +107,9 @@ pub struct ClientHello {
     pub host: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub term_program: Option<String>,
+    /// The client's program. A newer daemon program hands the running daemon over to itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exe: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -157,6 +166,17 @@ pub struct DaemonInfo {
     pub config_warning: Option<String>,
     /// Minutes without sessions or clients before this daemon exits; 0 never.
     pub idle_exit_minutes: u64,
+    /// The program of this daemon.
+    pub exe: String,
+    /// Whether `daemon.handover` works here (not on Windows).
+    pub handover: bool,
+    /// Handovers since the daemon started, and the time of the last one.
+    pub reloads: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reloaded_at: Option<u64>,
+    /// The version before the last handover.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reloaded_from: Option<String>,
 }
 
 /// What a session's pi does. The daemon sets `starting` and the ended states; the bridge reports
@@ -407,7 +427,8 @@ pub struct StatusUpdate {
 #[serde(rename_all = "camelCase")]
 pub struct Event {
     /// `session.created`, `session.updated`, `session.removed`, `attention`, `client.attached`,
-    /// `client.detached`, `daemon.shutdown`, or `ext.<name>...` from `events.publish`.
+    /// `client.detached`, `daemon.shutdown`, `daemon.reloaded`, `daemon.handoverFailed`,
+    /// or `ext.<name>...` from `events.publish`.
     pub topic: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
@@ -482,6 +503,13 @@ pub mod frame {
         writer.write_all(payload).await
     }
 
+    /// Appends one frame to `out`.
+    pub fn encode(kind: u8, payload: &[u8], out: &mut Vec<u8>) {
+        out.push(kind);
+        out.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        out.extend_from_slice(payload);
+    }
+
     /// Reads frames. [`Reader::next`] is cancel safe, so it can wait in `select!` beside other
     /// input without losing half a frame.
     pub struct Reader<R> {
@@ -491,10 +519,17 @@ pub mod frame {
 
     impl<R: AsyncRead + Unpin> Reader<R> {
         pub fn new(inner: R) -> Reader<R> {
-            Reader {
-                inner,
-                buf: Vec::with_capacity(16 * 1024),
-            }
+            Self::with_buffer(inner, Vec::with_capacity(16 * 1024))
+        }
+
+        /// A reader whose first bytes are `buf`, as bytes that an earlier reader took.
+        pub fn with_buffer(inner: R, buf: Vec<u8>) -> Reader<R> {
+            Reader { inner, buf }
+        }
+
+        /// The stream and the bytes read from it that no frame took yet.
+        pub fn into_parts(self) -> (R, Vec<u8>) {
+            (self.inner, self.buf)
         }
 
         /// The next frame, or `None` at a clean end of the stream.

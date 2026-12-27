@@ -1,5 +1,10 @@
 //! A JSON-RPC 2.0 peer over newline-delimited JSON. Both sides of a connection can send requests,
 //! responses, and notifications, as in the native extension protocol.
+//!
+//! For a handover the daemon suspends a peer, which then holds the requests and notifications
+//! that arrive, and stops its tasks at byte boundaries: [`ReadEnd::Frozen`] and
+//! [`WriteEnd::Frozen`] give back the stream halves with the bytes read but not handled and the
+//! bytes not written yet.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -9,9 +14,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use pi_ext_sdk::CancellationToken;
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::io::{
+    AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt,
+};
 use tokio::sync::{mpsc, oneshot, watch};
+use tokio::task::JoinHandle;
 
 /// Longest accepted line. Session lists and transcripts stay far below it.
 const MAX_LINE: usize = 16 << 20;
@@ -59,8 +68,20 @@ impl fmt::Display for RpcError {
 impl std::error::Error for RpcError {}
 
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
-/// Answers requests of the other side: `(method, params)`.
-pub type Handler = Arc<dyn Fn(String, Value) -> BoxFuture<Result<Value, RpcError>> + Send + Sync>;
+/// The handler queues its reply before releasing any resources protecting the request.
+pub type Handler = Arc<dyn Fn(String, Value, Reply) -> BoxFuture<()> + Send + Sync>;
+
+pub struct Reply {
+    id: Value,
+    out: mpsc::UnboundedSender<String>,
+}
+
+impl Reply {
+    pub fn send(self, result: Result<Value, RpcError>) {
+        let _ = self.out.send(response(&self.id, result).to_string());
+    }
+}
+
 /// Receives notifications of the other side: `(method, params)`.
 pub type Notes = mpsc::UnboundedSender<(String, Value)>;
 
@@ -76,63 +97,243 @@ struct Inner {
     out: mpsc::UnboundedSender<String>,
     pending: Pending,
     next: AtomicU64,
+    handler: Option<Handler>,
+    notes: Option<Notes>,
+    gate: Mutex<Gate>,
+}
+
+/// Requests and notifications wait here while the peer is suspended.
+#[derive(Default)]
+struct Gate {
+    suspended: bool,
+    /// Whole lines, each with its newline.
+    held: Vec<u8>,
+}
+
+/// Tokens that stop the tasks of a peer for a handover.
+#[derive(Clone, Default)]
+pub struct Stops {
+    pub read: CancellationToken,
+    pub write: CancellationToken,
+}
+
+/// What a peer carries over from a stopped one.
+#[derive(Default)]
+pub struct Carried {
+    /// Bytes read from the other side and not handled, from the start of a line.
+    pub unread: Vec<u8>,
+    /// Bytes for the other side, written before any new message.
+    pub unsent: Vec<u8>,
+    /// The id of the next request this side sends.
+    pub next_id: u64,
+}
+
+pub enum ReadEnd<R> {
+    Closed,
+    Frozen(FrozenRead<R>),
+}
+
+pub struct FrozenRead<R> {
+    pub reader: R,
+    pub unread: Vec<u8>,
+    closed_tx: watch::Sender<bool>,
+}
+
+pub enum WriteEnd<W> {
+    Closed,
+    Frozen(FrozenWrite<W>),
+}
+
+pub struct FrozenWrite<W> {
+    pub writer: W,
+    pub unsent: Vec<u8>,
+    rx: mpsc::UnboundedReceiver<String>,
+}
+
+pub struct Tasks<R, W> {
+    pub read: JoinHandle<ReadEnd<R>>,
+    pub write: JoinHandle<WriteEnd<W>>,
 }
 
 impl Peer {
     /// Starts the reader and writer tasks. Requests without a `handler` get `-32601`.
     pub fn start<R, W>(reader: R, writer: W, handler: Option<Handler>, notes: Option<Notes>) -> Peer
     where
-        R: AsyncBufRead + Send + Unpin + 'static,
+        R: AsyncRead + Send + Unpin + 'static,
         W: AsyncWrite + Send + Unpin + 'static,
     {
+        let (peer, read, write) = Self::prepare(reader, writer, Carried::default(), handler, notes);
+        peer.resume(read, write, Stops::default());
+        peer
+    }
+
+    /// Allows registration and subscription setup before any buffered requests run.
+    pub fn prepare<R, W>(
+        reader: R,
+        writer: W,
+        carried: Carried,
+        handler: Option<Handler>,
+        notes: Option<Notes>,
+    ) -> (Peer, FrozenRead<R>, FrozenWrite<W>) {
         let (out, out_rx) = mpsc::unbounded_channel::<String>();
         let (closed_tx, closed) = watch::channel(false);
         let inner = Arc::new(Inner {
             out,
             pending: Mutex::new(HashMap::new()),
-            next: AtomicU64::new(1),
+            next: AtomicU64::new(carried.next_id.max(1)),
+            handler,
+            notes,
+            gate: Mutex::new(Gate::default()),
         });
-        tokio::spawn(write_loop(writer, out_rx));
-        let reading = inner.clone();
-        tokio::spawn(async move {
-            // The reader must not keep an abandoned panel's socket and subscription alive.
-            tokio::select! {
-                _ = closed_tx.closed() => return,
-                _ = reading.read_loop(reader, handler, notes) => {}
-            }
-            let pending: Vec<_> = reading.pending.lock().unwrap().drain().collect();
-            for (_, tx) in pending {
-                let _ = tx.send(Err(RpcError::closed()));
-            }
-            let _ = closed_tx.send(true);
-        });
-        Peer { inner, closed }
+        let read = FrozenRead {
+            reader,
+            unread: carried.unread,
+            closed_tx,
+        };
+        let write = FrozenWrite {
+            writer,
+            unsent: carried.unsent,
+            rx: out_rx,
+        };
+        (Peer { inner, closed }, read, write)
     }
-}
 
-impl Inner {
-    async fn read_loop<R: AsyncBufRead + Unpin>(
+    /// Starts the tasks of a frozen peer again, as when a handover was given up.
+    pub fn resume<R, W>(
         &self,
-        mut reader: R,
-        handler: Option<Handler>,
-        notes: Option<Notes>,
-    ) {
-        let mut line = Vec::with_capacity(4096);
-        loop {
-            line.clear();
-            match reader.read_until(b'\n', &mut line).await {
-                Ok(0) | Err(_) => return,
-                Ok(_) if line.len() > MAX_LINE => return,
-                Ok(_) => {}
-            }
-            let Ok(message) = serde_json::from_slice::<Value>(&line) else {
-                continue;
-            };
-            self.dispatch(message, handler.as_ref(), notes.as_ref());
+        read: FrozenRead<R>,
+        write: FrozenWrite<W>,
+        stops: Stops,
+    ) -> Tasks<R, W>
+    where
+        R: AsyncRead + Send + Unpin + 'static,
+        W: AsyncWrite + Send + Unpin + 'static,
+    {
+        Tasks {
+            read: tokio::spawn(read_task(self.inner.clone(), read, stops.read)),
+            write: tokio::spawn(write_task(write, stops.write)),
         }
     }
 
-    fn dispatch(&self, mut message: Value, handler: Option<&Handler>, notes: Option<&Notes>) {
+    /// Holds the requests and notifications that arrive; responses still reach their callers.
+    pub fn suspend(&self) {
+        self.inner.gate.lock().unwrap().suspended = true;
+    }
+
+    /// Ends a suspension that no freeze followed, handling the held messages in order.
+    pub fn release(&self) {
+        let mut gate = self.inner.gate.lock().unwrap();
+        let held = std::mem::take(&mut gate.held);
+        for line in held.split_inclusive(|b| *b == b'\n') {
+            if let Ok(message) = serde_json::from_slice::<Value>(line) {
+                self.inner.dispatch(message);
+            }
+        }
+        gate.suspended = false;
+    }
+
+    /// The id of the next request this side sends.
+    pub fn next_id(&self) -> u64 {
+        self.inner.next.load(Ordering::Relaxed)
+    }
+}
+
+async fn read_task<R: AsyncRead + Unpin>(
+    inner: Arc<Inner>,
+    frozen: FrozenRead<R>,
+    stop: CancellationToken,
+) -> ReadEnd<R> {
+    let FrozenRead {
+        mut reader,
+        unread: mut buf,
+        closed_tx,
+    } = frozen;
+    // The reader must not keep an abandoned panel's socket and subscription alive.
+    let stopped = tokio::select! {
+        _ = closed_tx.closed() => false,
+        stopped = inner.read_lines(&mut reader, &mut buf, &stop) => stopped,
+    };
+    if stopped {
+        let mut unread = std::mem::take(&mut inner.gate.lock().unwrap().held);
+        unread.extend_from_slice(&buf);
+        return ReadEnd::Frozen(FrozenRead {
+            reader,
+            unread,
+            closed_tx,
+        });
+    }
+    let pending: Vec<_> = inner.pending.lock().unwrap().drain().collect();
+    for (_, tx) in pending {
+        let _ = tx.send(Err(RpcError::closed()));
+    }
+    let _ = closed_tx.send(true);
+    ReadEnd::Closed
+}
+
+impl Inner {
+    /// Handles the lines of `buf` and of the reader until the end of the stream (false) or until
+    /// `stop` (true). Then `buf` holds the start of a line that was not complete.
+    async fn read_lines<R: AsyncRead + Unpin>(
+        &self,
+        reader: &mut R,
+        buf: &mut Vec<u8>,
+        stop: &CancellationToken,
+    ) -> bool {
+        let mut scanned = 0;
+        loop {
+            if let Some(at) = buf[scanned..].iter().position(|b| *b == b'\n') {
+                let end = scanned + at + 1;
+                self.handle_line(&buf[..end]);
+                buf.drain(..end);
+                scanned = 0;
+                continue;
+            }
+            scanned = buf.len();
+            if scanned > MAX_LINE {
+                return false;
+            }
+            if buf.capacity() - buf.len() < 4096 {
+                buf.reserve(16 * 1024);
+            }
+            tokio::select! {
+                biased;
+                _ = stop.cancelled() => return true,
+                read = reader.read_buf(buf) => match read {
+                    Ok(0) | Err(_) => {
+                        // A last message without a newline.
+                        if !buf.is_empty() {
+                            let rest = std::mem::take(buf);
+                            self.handle_line(&rest);
+                        }
+                        return false;
+                    }
+                    Ok(_) => {}
+                },
+            }
+        }
+    }
+
+    fn handle_line(&self, line: &[u8]) {
+        let Ok(message) = serde_json::from_slice::<Value>(line) else {
+            return;
+        };
+        if message.get("method").is_none() {
+            self.dispatch(message);
+            return;
+        }
+        let mut gate = self.gate.lock().unwrap();
+        if gate.suspended {
+            gate.held.extend_from_slice(line);
+            if !line.ends_with(b"\n") {
+                gate.held.push(b'\n');
+            }
+            return;
+        }
+        // Under the gate, so a suspension that returns finds no request on its way in.
+        self.dispatch(message);
+    }
+
+    fn dispatch(&self, mut message: Value) {
         let method = message
             .get("method")
             .and_then(Value::as_str)
@@ -144,23 +345,19 @@ impl Inner {
                     .get_mut("params")
                     .map(Value::take)
                     .unwrap_or(Value::Null);
-                let out = self.out.clone();
-                let Some(handler) = handler.cloned() else {
-                    let _ = out.send(error_line(&id, &RpcError::new(-32601, method)));
-                    return;
+                let reply = Reply {
+                    id,
+                    out: self.out.clone(),
                 };
-                tokio::spawn(async move {
-                    let line = match handler(method, params).await {
-                        Ok(result) => {
-                            json!({ "jsonrpc": "2.0", "id": id, "result": result }).to_string()
-                        }
-                        Err(err) => error_line(&id, &err),
-                    };
-                    let _ = out.send(line);
-                });
+                if let Some(handler) = &self.handler {
+                    // Count work before the request leaves the gate.
+                    tokio::spawn(handler(method, params, reply));
+                } else {
+                    reply.send(Err(RpcError::new(-32601, method)));
+                }
             }
             (Some(method), None) => {
-                if let Some(notes) = notes {
+                if let Some(notes) = &self.notes {
                     let params = message
                         .get_mut("params")
                         .map(Value::take)
@@ -228,30 +425,55 @@ impl Peer {
     }
 }
 
-fn error_line(id: &Value, err: &RpcError) -> String {
-    json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "error": { "code": err.code, "message": err.message },
-    })
-    .to_string()
-}
-
-async fn write_loop<W: AsyncWrite + Unpin>(mut writer: W, mut rx: mpsc::UnboundedReceiver<String>) {
-    let mut buf = Vec::with_capacity(8192);
-    while let Some(line) = rx.recv().await {
-        buf.clear();
-        buf.extend_from_slice(line.as_bytes());
-        buf.push(b'\n');
-        while let Ok(more) = rx.try_recv() {
-            buf.extend_from_slice(more.as_bytes());
-            buf.push(b'\n');
+/// Writes the queued lines. Each write is cancel safe, so a stop knows which bytes went out.
+async fn write_task<W: AsyncWrite + Unpin>(
+    frozen: FrozenWrite<W>,
+    stop: CancellationToken,
+) -> WriteEnd<W> {
+    let FrozenWrite {
+        mut writer,
+        unsent: mut buf,
+        mut rx,
+    } = frozen;
+    let mut at = 0;
+    loop {
+        if at == buf.len() {
+            buf.clear();
+            at = 0;
+            let _ = writer.flush().await;
+            let line = tokio::select! {
+                biased;
+                _ = stop.cancelled() => break,
+                line = rx.recv() => line,
+            };
+            let Some(line) = line else {
+                let _ = writer.shutdown().await;
+                return WriteEnd::Closed;
+            };
+            push_line(&mut buf, &line);
+            while let Ok(more) = rx.try_recv() {
+                push_line(&mut buf, &more);
+            }
         }
-        if writer.write_all(&buf).await.is_err() || writer.flush().await.is_err() {
-            return;
+        tokio::select! {
+            biased;
+            _ = stop.cancelled() => break,
+            written = writer.write(&buf[at..]) => match written {
+                Ok(0) | Err(_) => return WriteEnd::Closed,
+                Ok(n) => at += n,
+            },
         }
     }
-    let _ = writer.shutdown().await;
+    let mut unsent = buf.split_off(at);
+    while let Ok(line) = rx.try_recv() {
+        push_line(&mut unsent, &line);
+    }
+    WriteEnd::Frozen(FrozenWrite { writer, unsent, rx })
+}
+
+fn push_line(buf: &mut Vec<u8>, line: &str) {
+    buf.extend_from_slice(line.as_bytes());
+    buf.push(b'\n');
 }
 
 /// Reads one JSON line before a [`Peer`] takes over the reader, as for `hello`.

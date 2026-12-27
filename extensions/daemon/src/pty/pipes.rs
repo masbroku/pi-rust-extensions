@@ -8,7 +8,9 @@ use std::sync::atomic::AtomicBool;
 #[cfg(windows)]
 use std::sync::atomic::Ordering;
 
-use super::{Control, ExitInfo, Spawned, Spec};
+#[cfg(windows)]
+use super::ExitInfo;
+use super::{Control, Spawned, Spec};
 
 struct PipeControl {
     pid: u32,
@@ -81,6 +83,48 @@ pub fn spawn_pipes(spec: &Spec) -> io::Result<Spawned> {
         let _ = child.kill();
         return Err(io::Error::other("no pipes to the program"));
     };
+    finish(child, stdin, stdout, pid)
+}
+
+#[cfg(unix)]
+fn finish(
+    child: std::process::Child,
+    stdin: std::process::ChildStdin,
+    stdout: std::process::ChildStdout,
+    pid: u32,
+) -> io::Result<Spawned> {
+    // The pump waits for pi and reaps it; std's handle does neither when it drops.
+    drop(child);
+    Ok(adopt_pipes(stdout.into(), stdin.into(), pid))
+}
+
+/// The control and descriptors of a pipe session: pi's `output` and `input`, as after a
+/// handover.
+#[cfg(unix)]
+pub fn adopt_pipes(output: std::os::fd::OwnedFd, input: std::os::fd::OwnedFd, pid: u32) -> Spawned {
+    let reaped = Arc::new(AtomicBool::new(false));
+    let control = Arc::new(PipeControl {
+        pid,
+        reaped: reaped.clone(),
+    });
+    Spawned {
+        io: super::pump::Io {
+            output: Arc::new(output),
+            input: Arc::new(input),
+            pid,
+            reaped,
+        },
+        control,
+    }
+}
+
+#[cfg(windows)]
+fn finish(
+    child: std::process::Child,
+    stdin: std::process::ChildStdin,
+    stdout: std::process::ChildStdout,
+    pid: u32,
+) -> io::Result<Spawned> {
     let reaped = Arc::new(AtomicBool::new(false));
     let control = Arc::new(PipeControl {
         pid,
@@ -92,11 +136,6 @@ pub fn spawn_pipes(spec: &Spec) -> io::Result<Spawned> {
         control,
         wait: Box::new(move || wait(child, &reaped)),
     })
-}
-
-#[cfg(unix)]
-fn wait(mut child: std::process::Child, reaped: &AtomicBool) -> ExitInfo {
-    super::unix::wait_child(&mut child, reaped)
 }
 
 #[cfg(windows)]

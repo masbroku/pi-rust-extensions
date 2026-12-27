@@ -1,6 +1,6 @@
 # daemon
 
-Created 2026-12-25. Last updated 2026-12-26.
+Created 2026-12-25. Last updated 2026-12-27.
 
 Runs pi agents in the background, so they keep working when the terminal closes or an SSH connection drops. `pi agents` shows them all, and you can open one from any terminal, over SSH, or from Paseo and ACP editors, and leave it again at any time. Other extensions and tools read the status and the events of all agents through the daemon's local RPC socket.
 
@@ -92,7 +92,7 @@ pi's command-line flags, such as `-e`, do not move with the conversation, becaus
 | `pi agents rename AGENT NAME`, `pin AGENT`, `unpin AGENT` | Renames, pins |
 | `pi daemon` | Opens the settings; without a terminal, prints the status |
 | `pi daemon status [--json]`, `logs [-n N] [-f]`, `doctor` | Shows the daemon or its log; checks the setup |
-| `pi daemon start`, `stop`, `restart`, `run` | Starts or stops the daemon; `restart` starts the running agents again; `run` keeps it in this terminal |
+| `pi daemon start`, `stop`, `restart`, `run` | Starts or stops the daemon; [`restart`](#restarting-the-daemon) applies an update; `run` keeps it in this terminal |
 | `pi daemon install`, `uninstall` | Starts the daemon at login |
 | `pi daemon config [path\|edit\|get KEY\|set KEY VALUE\|unset KEY]` | Reads or changes the settings |
 | `pi daemon events [TOPIC...]` | Prints events as JSON lines |
@@ -185,6 +185,14 @@ When systemd-run fails, the client falls back to a detached process and writes t
 
 `pi daemon install` writes a systemd user unit (`~/.config/systemd/user/pi-daemon-<hash>.service`), a launchd agent (`~/Library/LaunchAgents/dev.pi-rust.daemon.<hash>.plist`), or a Windows logon task (`pi daemon <hash>`). The service runs `pi daemon run`, and pi finds the installed extension, so updates of either do not break it. On Windows the logon task opens a console window for a moment while it starts the daemon. `pi daemon doctor` reports lingering and `KillUserProcesses`.
 
+## Restarting the daemon
+
+On Linux and macOS, `pi daemon restart` replaces the running daemon without restarting pi. The daemon and its agents keep their process IDs. Attached terminals, Paseo, editors, and event subscribers stay connected. A newer installed daemon client can also trigger this update when it connects.
+
+Check `pi daemon status --json` for `handover` (supported), `reloads`, `reloadedAt`, and `reloadedFrom`. If the daemon cannot prepare the handover or run the replacement, it resumes the current sessions and reports the error.
+
+On Windows or with a daemon too old to hand over, `restart` stops the daemon and starts it again. It reopens running, non-transient agents with their conversations. Clients disconnect and transient sessions end.
+
 ## Security
 
 The daemon listens on no network port. Connect from other machines through SSH.
@@ -192,7 +200,7 @@ The daemon listens on no network port. Connect from other machines through SSH.
 - Unix: a socket in the state directory (mode 0700; the socket 0600). The daemon accepts only peers whose user id, from the operating system, is the daemon's. Paths too long for a socket use `/tmp/pi-daemon-<uid>/<hash>.sock` in a 0700 directory.
 - Windows: a named pipe `\\.\pipe\pi-daemon-<hash>` with an owner-only ACL. Clients also present the token from `<state>/token`.
 - The bridge of each session proves itself with a session token from pi's environment and its parent pid, so a nested pi or another process cannot report for the session.
-- Session environments live in the daemon's memory, are given only to pi, and are never stored or returned.
+- Session environments are not saved in `sessions.json` or returned to clients. During a live restart the daemon passes them to its replacement through a private file unlinked before the first write.
 
 ## For extensions and tools
 
@@ -213,6 +221,7 @@ On Windows, `params.token` carries the token. In a daemon session, `PI_DAEMON_SO
 | Method | Params | Result |
 | --- | --- | --- |
 | `daemon.info`, `daemon.shutdown`, `daemon.reloadConfig` | | Daemon info |
+| `daemon.handover` | `{ exe? }` (absolute path, defaults to the running program) | `{ accepted, from, pid }`. Subscribe to `daemon.` first for `daemon.reloaded` or `daemon.handoverFailed` |
 | `sessions.list`, `sessions.get` | `{ id }` | Session info: state, attention, pid, pi session id and file, clients, status, meta |
 | `sessions.create` | `{ cwd, name?, args?, prompt?, kind?, worktree?, waitPid? }`. With `waitPid`, pi starts once that process exited | Session info |
 | `sessions.revive`, `sessions.stop`, `sessions.kill`, `sessions.remove` | `{ id, force? }` | Session info |
@@ -227,7 +236,7 @@ On Windows, `params.token` carries the token. In a daemon session, `PI_DAEMON_SO
 | `events.subscribe` | `{ topics }`: topic prefixes | Then `event` notifications |
 | `events.publish` | `{ topic, session?, data }`; topics start with `ext.` | |
 
-Within a daemon session, `id` defaults to the session itself. Topics: `session.created`, `session.updated` (with the full session info), `session.exited`, `session.removed`, `attention` (`done`, `input`, or `error`), `client.attached`, `client.detached`, `daemon.shutdown`, `events.lagged`, and `ext.*`. An `event` notification carries `{ topic, session, at, data }`.
+Within a daemon session, `id` defaults to the session itself. Topics: `session.created`, `session.updated` (with the full session info), `session.exited`, `session.removed`, `attention` (`done`, `input`, or `error`), `client.attached`, `client.detached`, `daemon.shutdown`, `daemon.reloaded`, `daemon.handoverFailed`, `events.lagged`, and `ext.*`. An `event` notification carries `{ topic, session, at, data }`.
 
 Attach connections (`mode: attach`) switch to binary frames after the `hello` answer: a kind byte (1 output, 2 input, 3 resize, 4 control JSON), a 4-byte big-endian length, then the payload.
 
@@ -248,5 +257,5 @@ Attach connections (`mode: attach`) switch to binary frames after the `hello` an
 `cargo test -p pi-ext-daemon` runs:
 
 - Unit tests: start arguments for new and respawned agents, `--daemon` argument parsing, settings edits, the leave keys in legacy, kitty, and `modifyOtherKeys` input, the terminal mode tracker, frames read across cancelled reads, the bridge's event reports, groups and names, and the keys and layout of the agents view and the settings at several widths.
-- Unix tests of the example binary with a scripted pi in a temp state directory (`launcher: detach`): `--bg` and its pi options, stop and respawn on the same conversation, a conversation that starts once its pi gave it up, a daemon restart, `--daemon` for RPC and ACP, reconnects by name and by conversation, and connection take-over.
+- Unix tests of the example binary with a scripted pi in a temp state directory (`launcher: detach`): `--bg` and its pi options, stop and respawn on the same conversation, a conversation that starts once its pi gave it up, live restarts, installed updates, failed handovers, `--daemon` for RPC and ACP, reconnects by name and by conversation, and connection take-over.
 - e2e tests with the real pi (`PI_BIN`) and the mock model: the bridge reports a terminal agent and one started with a prompt, `send --wait` reaches pi, `logs` prints the conversation, and `--daemon` serves RPC. They skip without a pi binary.

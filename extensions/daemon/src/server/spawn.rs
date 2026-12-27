@@ -1,7 +1,6 @@
 //! Starting pi for a session: `sessions.create`, `sessions.revive`, and restarts.
 
 use std::collections::BTreeMap;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -264,10 +263,9 @@ impl Daemon {
         session.lock().prompt = request.prompt;
         match request.wait_pid {
             Some(pid) if crate::sys::process_alive(pid) => {
+                session.lock().wait_pid = Some(pid);
                 self.insert(session.clone());
-                let daemon = self.clone();
-                let waiting = session.clone();
-                tokio::spawn(async move { daemon.start_after(&waiting, pid).await });
+                self.arm_start_after(session.clone(), pid);
             }
             _ => {
                 self.start(&session, true)?;
@@ -285,6 +283,11 @@ impl Daemon {
         Ok(info)
     }
 
+    pub(crate) fn arm_start_after(self: &Arc<Self>, session: Arc<Session>, pid: u32) {
+        let daemon = self.clone();
+        tokio::spawn(async move { daemon.start_after(&session, pid).await });
+    }
+
     /// Starts a new session once process `pid` gave its conversation up. A pi that hands its
     /// terminal to another program keeps its process id, so that program reports it instead.
     async fn start_after(self: &Arc<Self>, session: &Arc<Session>, pid: u32) {
@@ -300,12 +303,21 @@ impl Daemon {
             }
         };
         let limit = std::time::Duration::from_secs(15);
-        let started = match tokio::time::timeout(limit, given_up).await {
-            Ok(()) => self.start(session, true),
-            Err(_) => {
-                let message = format!("pi (pid {pid}) still has this conversation open");
-                Err(RpcError::new(codes::BAD_STATE, message))
-            }
+        let given_up = tokio::time::timeout(limit, given_up).await.is_ok();
+        let _work = self.busy.work().await;
+        // Another waiter of this session, as one that a handover started again, may be first.
+        let waiting = {
+            let mut inner = session.lock();
+            inner.live.is_none() && inner.wait_pid.take() == Some(pid)
+        };
+        if !waiting {
+            return;
+        }
+        let started = if given_up {
+            self.start(session, true)
+        } else {
+            let message = format!("pi (pid {pid}) still has this conversation open");
+            Err(RpcError::new(codes::BAD_STATE, message))
         };
         if let Err(err) = started {
             dlog!("session {}: {err}", session.id);
@@ -318,7 +330,7 @@ impl Daemon {
     }
 
     /// Starts pi again for an ended session, with the same conversation. `env` replaces the
-    /// environment, which a daemon restart forgets. `prompt` continues the conversation.
+    /// environment after a cold start. `prompt` continues the conversation.
     pub fn revive(
         self: &Arc<Self>,
         session: &Arc<Session>,
@@ -413,15 +425,24 @@ impl Daemon {
             )
         })?;
         let pid = spawned.control.pid();
-        let (input_tx, input_rx) = std::sync::mpsc::channel::<Vec<u8>>();
+        let control = spawned.control.clone();
         let generation = session.next_generation();
         {
             let mut inner = session.lock();
+            let input = self.run_io(session, spawned, generation, Vec::new());
+            let input = match input {
+                Ok(input) => input,
+                Err(err) => {
+                    drop(inner);
+                    control.kill();
+                    return Err(RpcError::internal(format!("cannot start threads: {err}")));
+                }
+            };
             let now = now_ms();
             inner.stopping = None;
             inner.live = Some(Live {
-                control: spawned.control.clone(),
-                input: input_tx,
+                control,
+                input,
                 clients: Vec::new(),
                 modes: ModeTracker::new(),
                 output_seq: 0,
@@ -441,56 +462,7 @@ impl Daemon {
             info.cols = spec.cols;
             info.rows = spec.rows;
         }
-        let mut writer = spawned.writer;
-        let writer_thread = std::thread::Builder::new()
-            .name(format!("pi-daemon-in-{}", session.id))
-            .spawn(move || {
-                while let Ok(bytes) = input_rx.recv() {
-                    if writer.write_all(&bytes).is_err() || writer.flush().is_err() {
-                        return;
-                    }
-                }
-            });
-        let mut reader = spawned.reader;
-        let reading = session.clone();
-        let (drained_tx, drained_rx) = std::sync::mpsc::channel::<()>();
-        let reader_thread = std::thread::Builder::new()
-            .name(format!("pi-daemon-out-{}", session.id))
-            .spawn(move || {
-                let mut buf = vec![0u8; 32 * 1024];
-                loop {
-                    match pty::read_chunk(reader.as_mut(), &mut buf) {
-                        Ok(0) | Err(_) => break,
-                        Ok(n) => reading.on_output(generation, &buf[..n]),
-                    }
-                }
-                let _ = drained_tx.send(());
-            });
-        let wait = spawned.wait;
-        let control = spawned.control.clone();
-        let daemon = self.clone();
-        let waiting = session.clone();
-        let runtime = tokio::runtime::Handle::current();
-        let wait_thread = std::thread::Builder::new()
-            .name(format!("pi-daemon-wait-{}", session.id))
-            .spawn(move || {
-                let exit = wait();
-                control.hangup();
-                // The rest of pi's output reaches the clients before the exit notice. Programs
-                // that pi left behind may keep the terminal open; they do not hold up the exit.
-                let _ = drained_rx.recv_timeout(std::time::Duration::from_secs(1));
-                runtime.spawn(async move { daemon.on_exit(&waiting, exit) });
-            });
         self.settle_without_bridge(session, generation);
-        if let Some(err) = [writer_thread.err(), reader_thread.err(), wait_thread.err()]
-            .into_iter()
-            .flatten()
-            .next()
-        {
-            spawned.control.kill();
-            session.lock().live = None;
-            return Err(RpcError::internal(format!("cannot start threads: {err}")));
-        }
         Ok(())
     }
 }
@@ -499,10 +471,16 @@ impl Daemon {
     /// A pi without the daemon extension reports nothing; after a few seconds its session counts
     /// as idle instead of starting.
     fn settle_without_bridge(self: &Arc<Self>, session: &Arc<Session>, generation: u64) {
+        self.arm_settle(session.clone(), generation, now_ms() + 5_000);
+    }
+
+    /// At `at`, a pi that never reported counts as idle.
+    pub(crate) fn arm_settle(self: &Arc<Self>, session: Arc<Session>, generation: u64, at: u64) {
         let daemon = self.clone();
-        let session = session.clone();
         tokio::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+            let wait = at.saturating_sub(now_ms());
+            tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
+            let _work = daemon.busy.work().await;
             let settled = {
                 let mut inner = session.lock();
                 let same = inner

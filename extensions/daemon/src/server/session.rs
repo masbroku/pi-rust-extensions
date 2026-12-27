@@ -50,14 +50,15 @@ pub struct Live {
     /// A terminal session; `false` for `rpc` and `acp` sessions on pipes, whose output is JSON.
     pub pty: bool,
     pub control: Arc<dyn pty::Control>,
-    pub input: std::sync::mpsc::Sender<Vec<u8>>,
+    pub input: pty::Input,
     pub clients: Vec<Slot>,
     pub modes: ModeTracker,
     pub output_seq: u64,
     pub size: (u16, u16),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum StopKind {
     User,
     Kill,
@@ -80,7 +81,13 @@ pub struct Inner {
     pub bridge_conn: u64,
     pub live: Option<Live>,
     pub stopping: Option<StopKind>,
+    /// When a stop kills pi that did not exit (Unix ms).
+    pub stop_deadline: Option<u64>,
     pub restart_times: Vec<u64>,
+    /// When a restart after a crash starts pi again (Unix ms).
+    pub restart_at: Option<u64>,
+    /// The process that must give the conversation up before pi starts (`waitPid`).
+    pub wait_pid: Option<u32>,
 }
 
 pub struct Session {
@@ -128,7 +135,10 @@ impl Session {
                 bridge_conn: 0,
                 live: None,
                 stopping: None,
+                stop_deadline: None,
                 restart_times: Vec::new(),
+                restart_at: None,
+                wait_pid: None,
             }),
             ended: Notify::new(),
             released: Notify::new(),
@@ -139,6 +149,45 @@ impl Session {
 
     pub fn next_generation(&self) -> u64 {
         self.generation.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    #[cfg_attr(windows, allow(dead_code))]
+    /// The counters of starts and of client ids, for a handover.
+    pub fn counters(&self) -> (u64, u64) {
+        (
+            self.generation.load(Ordering::Relaxed),
+            self.next_client.load(Ordering::Relaxed),
+        )
+    }
+
+    #[cfg_attr(windows, allow(dead_code))]
+    pub fn set_counters(&self, generation: u64, next_client: u64) {
+        self.generation.store(generation, Ordering::Relaxed);
+        self.next_client.store(next_client, Ordering::Relaxed);
+    }
+
+    #[cfg_attr(windows, allow(dead_code))]
+    /// Adds a client that a handover carried, with its id and size. The caller holds the lock.
+    pub fn restore_client(inner: &mut Inner, info: ClientInfo, lagged: bool) -> Option<NewClient> {
+        let (tx, rx) = mpsc::channel(CLIENT_QUEUE);
+        let lagged = Arc::new(AtomicBool::new(lagged));
+        let kick = Arc::new(Notify::new());
+        let id = info.id;
+        let live = inner.live.as_mut()?;
+        live.clients.push(Slot {
+            active_at: info.since,
+            info,
+            tx,
+            lagged: lagged.clone(),
+            kick: kick.clone(),
+        });
+        Self::sync_clients(inner);
+        Some(NewClient {
+            id,
+            rx,
+            lagged,
+            kick,
+        })
     }
 
     pub fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -280,7 +329,7 @@ impl Session {
         self.apply_size(policy);
     }
 
-    fn sync_clients(inner: &mut Inner) {
+    pub fn sync_clients(inner: &mut Inner) {
         inner.info.clients = inner
             .live
             .as_ref()
@@ -303,7 +352,7 @@ impl Session {
         slot.active_at = now_ms();
         let resize =
             policy == SizePolicy::Latest && Some(live.size) != target_size(&live.clients, policy);
-        let _ = live.input.send(bytes);
+        live.input.send(bytes);
         inner.info.attention = None;
         drop(inner);
         if resize {
@@ -317,7 +366,7 @@ impl Session {
         inner
             .live
             .as_ref()
-            .is_some_and(|live| live.input.send(bytes).is_ok())
+            .is_some_and(|live| live.input.send(bytes))
     }
 
     pub fn resize_client(&self, client: u64, cols: u16, rows: u16, policy: SizePolicy) {

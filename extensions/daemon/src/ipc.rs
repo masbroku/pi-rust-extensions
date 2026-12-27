@@ -13,6 +13,22 @@ pub type Writer = Box<dyn AsyncWrite + Send + Unpin>;
 pub struct Conn {
     pub reader: Reader,
     pub writer: Writer,
+}
+
+/// The halves of a connection that the daemon accepted. On Unix they are the socket's own, so a
+/// handover can join them and pass the socket on.
+#[cfg(unix)]
+pub type ServerReader = tokio::net::unix::OwnedReadHalf;
+#[cfg(unix)]
+pub type ServerWriter = tokio::net::unix::OwnedWriteHalf;
+#[cfg(windows)]
+pub type ServerReader = Reader;
+#[cfg(windows)]
+pub type ServerWriter = Writer;
+
+pub struct Accepted {
+    pub reader: ServerReader,
+    pub writer: ServerWriter,
     /// The operating system confirmed that the peer runs as this user.
     pub same_user: bool,
 }
@@ -34,7 +50,6 @@ pub async fn connect(endpoint: &str) -> io::Result<Conn> {
     Ok(Conn {
         reader: Box::new(reader),
         writer: Box::new(writer),
-        same_user: true,
     })
 }
 
@@ -59,7 +74,6 @@ pub async fn connect(endpoint: &str) -> io::Result<Conn> {
     Ok(Conn {
         reader: Box::new(reader),
         writer: Box::new(writer),
-        same_user: false,
     })
 }
 
@@ -100,17 +114,32 @@ impl Listener {
         })
     }
 
+    /// The listener that a handover passed on.
     #[cfg(unix)]
-    pub async fn accept(&mut self) -> io::Result<Conn> {
+    pub fn adopt(fd: std::os::fd::OwnedFd) -> io::Result<Listener> {
+        let listener = std::os::unix::net::UnixListener::from(fd);
+        listener.set_nonblocking(true)?;
+        Ok(Listener {
+            inner: tokio::net::UnixListener::from_std(listener)?,
+        })
+    }
+
+    #[cfg(unix)]
+    pub fn fd(&self) -> std::os::fd::BorrowedFd<'_> {
+        std::os::fd::AsFd::as_fd(&self.inner)
+    }
+
+    #[cfg(unix)]
+    pub async fn accept(&mut self) -> io::Result<Accepted> {
         let me = rustix::process::getuid().as_raw();
         loop {
             let (stream, _) = self.inner.accept().await?;
             match stream.peer_cred() {
                 Ok(cred) if cred.uid() == me => {
                     let (reader, writer) = stream.into_split();
-                    return Ok(Conn {
-                        reader: Box::new(reader),
-                        writer: Box::new(writer),
+                    return Ok(Accepted {
+                        reader,
+                        writer,
                         same_user: true,
                     });
                 }
@@ -120,12 +149,12 @@ impl Listener {
     }
 
     #[cfg(windows)]
-    pub async fn accept(&mut self) -> io::Result<Conn> {
+    pub async fn accept(&mut self) -> io::Result<Accepted> {
         self.next.connect().await?;
         let fresh = crate::sys::windows::create_pipe_server(&self.name, false)?;
         let server = std::mem::replace(&mut self.next, fresh);
         let (reader, writer) = tokio::io::split(server);
-        Ok(Conn {
+        Ok(Accepted {
             reader: Box::new(reader),
             writer: Box::new(writer),
             same_user: false,
