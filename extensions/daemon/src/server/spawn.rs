@@ -129,27 +129,37 @@ fn program_for(request: &CreateRequest, pi_bin: Option<&str>) -> String {
         .unwrap_or_else(|| "pi".into())
 }
 
+/// The suffixes to try after `program`. Windows tries the `PATHEXT` extensions, and the name as
+/// given only when it already has one of them: npm puts an extensionless shell script next to
+/// `pi.cmd`, and CreateProcess cannot run it.
+fn program_suffixes(program: &str, windows: bool, pathext: Option<&str>) -> Vec<String> {
+    if !windows {
+        return vec![String::new()];
+    }
+    let exts: Vec<String> = pathext
+        .unwrap_or(".COM;.EXE;.BAT;.CMD")
+        .split(';')
+        .filter(|e| !e.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let has_ext = Path::new(program)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| {
+            exts.iter()
+                .any(|e| e.trim_start_matches('.').eq_ignore_ascii_case(ext))
+        });
+    has_ext.then(String::new).into_iter().chain(exts).collect()
+}
+
 /// The absolute path of `program`, searched in the session's `PATH` as the session would.
-/// Windows tries the `PATHEXT` extensions.
 fn resolve_program(program: &str, env: &BTreeMap<String, String>) -> Result<String, String> {
     let path = Path::new(program);
-    let exts: Vec<String> = if cfg!(windows) {
-        let pathext = env
-            .iter()
-            .find(|(k, _)| k.eq_ignore_ascii_case("PATHEXT"))
-            .map(|(_, v)| v.clone())
-            .unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".into());
-        std::iter::once(String::new())
-            .chain(
-                pathext
-                    .split(';')
-                    .filter(|e| !e.is_empty())
-                    .map(str::to_owned),
-            )
-            .collect()
-    } else {
-        vec![String::new()]
-    };
+    let pathext = env
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("PATHEXT"))
+        .map(|(_, v)| v.as_str());
+    let exts = program_suffixes(program, cfg!(windows), pathext);
     let candidates = |base: &Path| -> Option<PathBuf> {
         exts.iter()
             .map(|ext| {
