@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.48] - 2026-12-27
+
+### Added
+
+- **daemon:** add live daemon handover ([62df120](https://github.com/yannelli/pi-rust-extensions/commit/62df1201d550da54a60ff151834baf1ec4df9c10))
+
 ## [0.5.47] - 2026-12-26
 
 ### Fixed
