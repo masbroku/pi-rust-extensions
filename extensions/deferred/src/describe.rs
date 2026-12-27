@@ -5,7 +5,7 @@ use pi_ext_sdk::prelude::*;
 use crate::config::{DEFAULT_AUTO_PERCENT, DEFAULT_MAX_RESULTS, NAMESPACE};
 
 const MODES: &[(&str, &str)] = &[
-    ("on", "Loaded as usual"),
+    ("on", "Loaded; tools that start inactive are activated"),
     ("names", "Listed by name; deferred_search loads it"),
     ("deferred", "Not listed; deferred_search finds and loads it"),
     ("off", "Not in the prompt, not searchable, and blocked"),
