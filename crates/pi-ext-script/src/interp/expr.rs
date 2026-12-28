@@ -1,6 +1,6 @@
 //! Expression evaluation.
 
-use super::ops::{property_key, to_number, to_string};
+use super::ops::property_key;
 use super::props::own_keys;
 use super::{Exc, Machine, R, Scope};
 use crate::Host;
@@ -173,7 +173,7 @@ impl Machine {
             out.push_str(q);
             if let Some(e) = exprs.get(i) {
                 let v = self.eval(h, env, e)?;
-                out.push_str(&to_string(&v));
+                out.push_str(&self.text(&v, pos)?);
                 if out.len() > self.limits.max_string_bytes {
                     return Err(self.limit("string too long", pos));
                 }
@@ -303,9 +303,11 @@ impl Machine {
                 let v = self.eval(h, env, arg)?;
                 Ok(match op {
                     UnOp::Not => Val::Bool(!v.truthy()),
-                    UnOp::Neg => Val::Num(-to_number(&v)),
-                    UnOp::Plus => Val::Num(to_number(&v)),
-                    UnOp::BitNot => Val::Num(f64::from(!super::ops::to_int32(to_number(&v)))),
+                    UnOp::Neg => Val::Num(-self.number(&v, pos)?),
+                    UnOp::Plus => Val::Num(self.number(&v, pos)?),
+                    UnOp::BitNot => {
+                        Val::Num(f64::from(!super::ops::to_int32(self.number(&v, pos)?)))
+                    }
                     _ => Val::Undefined,
                 })
             }

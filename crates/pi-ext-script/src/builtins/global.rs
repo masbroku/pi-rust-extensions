@@ -118,7 +118,7 @@ pub(super) fn call(
             if args.is_empty() {
                 Val::string("")
             } else {
-                let s = to_string(&a0);
+                let s = m.text(&a0, pos)?;
                 if s.len() > m.limits.max_string_bytes {
                     return Err(m.limit("string too long", pos));
                 }

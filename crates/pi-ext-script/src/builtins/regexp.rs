@@ -165,7 +165,8 @@ pub(super) fn replace(
                 .collect();
             call_args.push(Val::Num(char_index(s, start) as f64));
             call_args.push(Val::Str(s.clone()));
-            to_string(&m.call_function(h, replacement, call_args, pos)?).to_string()
+            let piece = m.call_function(h, replacement, call_args, pos)?;
+            m.text(&piece, pos)?.to_string()
         } else {
             expand(&to_string(replacement), s, caps)
         };

@@ -73,8 +73,18 @@ pub fn run(
     host: &mut dyn Host,
     options: RunOptions<'_>,
 ) -> Result<Json, ScriptError> {
+    let mut machine = interp::Machine::new(options.limits.clone());
+    run_on(&mut machine, program, host, options)
+}
+
+/// [`run`] on `machine`, which [`Cx::run`] prepares with the budgets of the calling run.
+pub(crate) fn run_on(
+    machine: &mut interp::Machine,
+    program: &Program,
+    host: &mut dyn Host,
+    options: RunOptions<'_>,
+) -> Result<Json, ScriptError> {
     let _session = heap::Session::begin();
-    let mut machine = interp::Machine::new(options.limits);
     for (name, value) in &options.globals {
         machine
             .globals
@@ -88,13 +98,15 @@ pub fn run(
     }
     let result = machine.run_program(host, &program.body);
     match result {
-        Ok(v) => v.to_json_checked().map_err(|message| {
-            ScriptError::new(
-                ErrorKind::Runtime,
-                format!("result {message}"),
-                program.body.pos,
-            )
-        }),
+        Ok(v) => v
+            .to_json_within(machine.limits.max_string_bytes.saturating_mul(4))
+            .map_err(|message| {
+                ScriptError::new(
+                    ErrorKind::Runtime,
+                    format!("result {message}"),
+                    program.body.pos,
+                )
+            }),
         Err(e) => Err(machine.exc_to_error(e)),
     }
 }

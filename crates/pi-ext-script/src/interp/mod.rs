@@ -6,6 +6,7 @@ pub(crate) mod ops;
 mod pattern;
 pub(crate) mod props;
 mod stmt;
+pub(crate) mod text;
 
 use crate::ast::{Body, FnDef, Name};
 use crate::builtins;
@@ -150,6 +151,25 @@ impl Cx<'_> {
         let pos = self.pos;
         let result = self.m.call_function(host, func, args, pos);
         result.map_err(|e| self.m.exc_to_error(e))
+    }
+
+    /// Runs `program` with `host` inside this host call, as a nested workflow. It shares this
+    /// run's native stack budget and step count: nested runs on one thread would otherwise each
+    /// get a full stack budget, and could overflow the thread's stack.
+    pub fn run(
+        &mut self,
+        program: &crate::Program,
+        host: &mut dyn Host,
+        options: crate::RunOptions<'_>,
+    ) -> Result<crate::Json, ScriptError> {
+        let mut limits = options.limits.clone();
+        limits.max_steps = limits.max_steps.min(self.m.limits.max_steps);
+        let mut nested = Machine::new(limits);
+        nested.stack_base = self.m.stack_base;
+        nested.steps = self.m.steps;
+        let result = crate::run_on(&mut nested, program, host, options);
+        self.m.steps = nested.steps;
+        result
     }
 
     /// `ErrorKind::Host` error at the current call site.

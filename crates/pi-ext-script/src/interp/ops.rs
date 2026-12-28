@@ -1,10 +1,12 @@
 //! Type conversions and operator semantics.
 
+use super::text::flat_text;
+pub(crate) use super::text::to_string;
 use super::{Machine, R};
 use crate::ast::BinOp;
 use crate::error::Pos;
 use crate::numfmt::{number_to_string, string_to_number};
-use crate::value::{Class, FuncKind, Val};
+use crate::value::{FuncKind, Val};
 use std::cmp::Ordering;
 use std::rc::Rc;
 
@@ -17,83 +19,6 @@ pub(crate) fn to_number(v: &Val) -> f64 {
         Val::Str(s) => string_to_number(s),
         Val::Arr(_) | Val::Obj(_) => string_to_number(&to_string(v)),
         Val::Func(_) => f64::NAN,
-    }
-}
-
-pub(crate) fn to_string(v: &Val) -> Rc<str> {
-    match v {
-        Val::Str(s) => s.clone(),
-        other => {
-            let mut out = String::new();
-            let mut seen = Vec::new();
-            write_string(other, &mut out, &mut seen);
-            Rc::from(out)
-        }
-    }
-}
-
-const MAX_JOIN_DEPTH: usize = 64;
-
-fn write_string(v: &Val, out: &mut String, seen: &mut Vec<usize>) {
-    match v {
-        Val::Undefined => out.push_str("undefined"),
-        Val::Null => out.push_str("null"),
-        Val::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Val::Num(n) => out.push_str(&number_to_string(*n)),
-        Val::Str(s) => out.push_str(s),
-        Val::Arr(a) => {
-            let id = Rc::as_ptr(a) as usize;
-            if seen.contains(&id) || seen.len() >= MAX_JOIN_DEPTH {
-                return;
-            }
-            seen.push(id);
-            let items = a.items.borrow().clone();
-            for (i, item) in items.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                if !item.is_nullish() {
-                    write_string(item, out, seen);
-                }
-            }
-            seen.pop();
-        }
-        Val::Obj(o) => match &o.class {
-            Class::Plain => out.push_str("[object Object]"),
-            Class::Regex(re) => {
-                out.push('/');
-                out.push_str(re.source());
-                out.push('/');
-                out.push_str(re.flags());
-            }
-            Class::Error => {
-                let props = o.props.borrow();
-                let name = flat_text(props.get("name"), "Error");
-                let message = flat_text(props.get("message"), "");
-                out.push_str(&name);
-                if !message.is_empty() {
-                    out.push_str(": ");
-                    out.push_str(&message);
-                }
-            }
-        },
-        Val::Func(f) => match &f.kind {
-            FuncKind::Closure { def, .. } => {
-                out.push_str("function ");
-                out.push_str(def.name.as_deref().unwrap_or(""));
-                out.push_str("() { [code] }");
-            }
-            _ => out.push_str("function () { [native code] }"),
-        },
-    }
-}
-
-/// Text of an error field without recursing into containers (fields may point back at the error).
-fn flat_text(v: Option<&Val>, default: &str) -> String {
-    match v {
-        None => default.to_string(),
-        Some(Val::Arr(_) | Val::Obj(_)) => "[object Object]".to_string(),
-        Some(other) => to_string(other).to_string(),
     }
 }
 
@@ -122,6 +47,10 @@ pub(crate) fn message_of(v: &Val) -> String {
         Val::Arr(_) => v.to_json().to_string(),
         other => to_string(other).to_string(),
     }
+}
+
+fn is_object(v: &Val) -> bool {
+    matches!(v, Val::Arr(_) | Val::Obj(_) | Val::Func(_))
 }
 
 pub(crate) fn to_primitive(v: &Val) -> Val {
@@ -242,7 +171,7 @@ impl Machine {
         if let (Val::Num(x), Val::Num(y)) = (a, b) {
             return Ok(Val::Num(x + y));
         }
-        let (pa, pb) = (to_primitive(a), to_primitive(b));
+        let (pa, pb) = (self.primitive(a, pos)?, self.primitive(b, pos)?);
         if matches!(pa, Val::Str(_)) || matches!(pb, Val::Str(_)) {
             let (sa, sb) = (to_string(&pa), to_string(&pb));
             let mut s = String::with_capacity(sa.len() + sb.len());
@@ -254,6 +183,20 @@ impl Machine {
     }
 
     pub(crate) fn binary(&mut self, op: BinOp, a: &Val, b: &Val, pos: Pos) -> R<Val> {
+        let ordering = matches!(op, BinOp::Lt | BinOp::Gt | BinOp::Le | BinOp::Ge);
+        let equality = matches!(op, BinOp::Eq | BinOp::Ne);
+        // Arrays and objects become text here, within the run's limits, rather than in the
+        // conversions below, which have no limits to charge. `==` between two of them compares
+        // identity and converts nothing.
+        let converts = (ordering && (is_object(a) || is_object(b)))
+            || (equality && is_object(a) != is_object(b));
+        let (pa, pb);
+        let (a, b) = if converts {
+            (pa, pb) = (self.primitive(a, pos)?, self.primitive(b, pos)?);
+            (&pa, &pb)
+        } else {
+            (a, b)
+        };
         Ok(match op {
             BinOp::Add => return self.add(a, b, pos),
             BinOp::Eq => Val::Bool(loose_eq(a, b)),
@@ -274,7 +217,7 @@ impl Machine {
             BinOp::InstanceOf => Val::Bool(self.instance_of(a, b, pos)?),
             _ => match (a, b) {
                 (Val::Num(x), Val::Num(y)) => Val::Num(arith(op, *x, *y)),
-                _ => Val::Num(arith(op, to_number(a), to_number(b))),
+                _ => Val::Num(arith(op, self.number(a, pos)?, self.number(b, pos)?)),
             },
         })
     }
