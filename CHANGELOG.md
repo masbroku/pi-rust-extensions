@@ -2,6 +2,20 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.52] - 2026-12-27
+
+### Fixed
+
+- **daemon:** check files in pi arguments ([1a87772](https://github.com/yannelli/pi-rust-extensions/commit/1a87772e59b697e2f47e36118b7cfa04654f3fe3))
+- **subagents:** share budgets with nested workflows ([309bf0f](https://github.com/yannelli/pi-rust-extensions/commit/309bf0fc8877efed3f2d886de20c1c1f84e3269f))
+- **script:** bound writers and nested runs ([01aead5](https://github.com/yannelli/pi-rust-extensions/commit/01aead594940e29819fa437a92a73c3425e7dc86))
+- **daemon:** check folder access before starting pi ([c54199d](https://github.com/yannelli/pi-rust-extensions/commit/c54199d34ea2ebbee6445a924a37e0d1cf04120c))
+- **daemon:** bound each connection's write queue ([2d4548b](https://github.com/yannelli/pi-rust-extensions/commit/2d4548bfdf6bd460b8c6def6146d92ea13882daa))
+- **daemon:** cap the hello line before buffering it ([edaefd1](https://github.com/yannelli/pi-rust-extensions/commit/edaefd11dc91b4a258fc52863856791a42336e55))
+- **daemon:** check the endpoint owner before hello ([a08adf1](https://github.com/yannelli/pi-rust-extensions/commit/a08adf1f176390631bdd5ada6d2ecba77c85d4f9))
+- **daemon:** skip extensionless programs on Windows ([7d66ce8](https://github.com/yannelli/pi-rust-extensions/commit/7d66ce876fe0b159d428800fdf2badc3518bb5cf))
+- **daemon:** escape batch file arguments for cmd.exe ([63e1f51](https://github.com/yannelli/pi-rust-extensions/commit/63e1f517acb12e11bd88de6ac3b314920da3a5a6))
+
 ## [0.5.51] - 2026-12-27
 
 ### Added
