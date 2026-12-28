@@ -245,7 +245,7 @@ On Windows, `params.token` carries the token. In a daemon session, `PI_DAEMON_SO
 | `events.subscribe` | `{ topics }`: topic prefixes | Then `event` notifications |
 | `events.publish` | `{ topic, session?, data }`; topics start with `ext.` | |
 
-On macOS, `sessions.create`, `sessions.revive`, and `sessions.send` fail with code `-32017` when the daemon cannot read the session's folder ([macOS folder access](#macos-folder-access)). The daemon closes a connection that falls 64 MB behind in reading its messages.
+On macOS, `sessions.create`, `sessions.revive`, and a `sessions.send` that starts pi again fail with code `-32017` when the daemon cannot read the session's folder ([macOS folder access](#macos-folder-access)). The daemon closes a connection that falls 64 MB behind in reading its messages.
 
 Within a daemon session, `id` defaults to the session itself. Topics: `session.created`, `session.updated` (with the full session info), `session.exited`, `session.removed`, `attention` (`done`, `input`, or `error`), `client.attached`, `client.detached`, `daemon.shutdown`, `daemon.reloaded`, `daemon.handoverFailed`, `events.lagged`, and `ext.*`. An `event` notification carries `{ topic, session, at, data }`.
 
