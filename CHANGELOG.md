@@ -2,6 +2,18 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.51] - 2026-12-27
+
+### Added
+
+- **turn-stats:** add settings panel (#130) ([e64512e](https://github.com/yannelli/pi-rust-extensions/commit/e64512e4d7fc63539d425d41dc0493324c1a8f33))
+
+### Fixed
+
+- **daemon:** keep agents on Node runtime ([33c882c](https://github.com/yannelli/pi-rust-extensions/commit/33c882c3080ebde2aa6a28d21e6eea2b1fd99cc4))
+- **extensions:** omit guidance for tools the agent cannot call (#131) ([4d217be](https://github.com/yannelli/pi-rust-extensions/commit/4d217bec811e9c9ca92fb3ace8c93026a2613d96))
+- **daemon:** start pi instead of Node ([5053db1](https://github.com/yannelli/pi-rust-extensions/commit/5053db124128be86b74e801bb25f4b0ae164cd84))
+
 ## [0.5.50] - 2026-12-27
 
 ### Added
