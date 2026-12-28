@@ -178,7 +178,7 @@ impl AgentsView {
             cwd: cwd.to_string_lossy().into_owned(),
             name: view::name_for(&prompt),
             program: self.program.clone(),
-            args,
+            args: crate::cli::agent_args(args),
             env: crate::cli::session_env(),
             prompt: Some(prompt),
             cols: Some(cols),

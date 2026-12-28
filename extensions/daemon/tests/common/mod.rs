@@ -69,9 +69,13 @@ impl Daemon {
     }
 
     pub fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(binary());
+        self.program(binary(), &[&["daemon"], args].concat())
+    }
+
+    /// `program` in the work directory with only the environment of this daemon.
+    pub fn program(&self, program: &Path, args: &[&str]) -> Command {
+        let mut command = Command::new(program);
         command
-            .arg("daemon")
             .args(args)
             .current_dir(&self.work)
             .env_clear()
@@ -150,20 +154,7 @@ impl Daemon {
 
     /// `pi <args> --daemon`, as pi starts it, with piped stdin and stdout.
     pub fn spawn_proxy(&self, args: &[&str]) -> Pipe {
-        let mut child = self
-            .command(&[&["agents", "proxy"], args, &["--"]].concat())
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let stdin = child.stdin.take();
-        let lines = lines_of(child.stdout.take().unwrap());
-        Pipe {
-            child,
-            stdin,
-            lines,
-        }
+        Pipe::spawn(self.command(&[&["agents", "proxy"], args, &["--"]].concat()))
     }
 }
 
@@ -181,6 +172,22 @@ pub struct Pipe {
 }
 
 impl Pipe {
+    pub fn spawn(mut command: Command) -> Pipe {
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let stdin = child.stdin.take();
+        let lines = lines_of(child.stdout.take().unwrap());
+        Pipe {
+            child,
+            stdin,
+            lines,
+        }
+    }
+
     pub fn send(&mut self, line: &str) {
         let stdin = self.stdin.as_mut().unwrap();
         writeln!(stdin, "{line}").unwrap();

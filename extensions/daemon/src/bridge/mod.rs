@@ -295,7 +295,7 @@ async fn start(bridge: Arc<Bridge>, host: Host) {
     let hello = BridgeHello {
         session: session.clone(),
         token,
-        parent_pid: crate::sys::parent_pid(),
+        parent_pid: crate::cli::pi_pid(),
     };
     let handler = remote::handler(bridge.clone());
     let (peer, reply) = match client::bridge(&paths(&host), hello, handler).await {
