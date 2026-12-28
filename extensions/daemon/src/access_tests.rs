@@ -90,3 +90,27 @@ async fn a_file_the_daemon_cannot_see_is_named() {
         err.message
     );
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_git_file_without_end_is_not_read_whole() {
+    use std::time::Duration;
+
+    use super::check_within;
+
+    let dir = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink("/dev/zero", dir.path().join(".git")).unwrap();
+    assert_eq!(
+        check_within(dir.path(), Duration::from_secs(2)).await,
+        Ok(())
+    );
+}
+
+#[tokio::test]
+async fn a_git_file_longer_than_git_reads_has_no_git_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut text = b"gitdir: /nowhere\n".to_vec();
+    text.resize(super::MAX_GIT_FILE as usize + 1, b' ');
+    std::fs::write(dir.path().join(".git"), text).unwrap();
+    assert_eq!(check(dir.path()).await, Ok(()));
+}

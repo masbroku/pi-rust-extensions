@@ -4,7 +4,7 @@
 //! agent. Reads without that access can block instead of failing, so they run on their own
 //! thread with a time limit.
 
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -14,6 +14,10 @@ use crate::proto::codes;
 
 /// How long the reads of one check may take.
 const TIMEOUT: Duration = Duration::from_secs(3);
+
+/// The largest `.git` file that git reads (`read_gitfile_raw`). The same limit applies to
+/// `commondir`.
+const MAX_GIT_FILE: u64 = 1 << 20;
 
 /// On macOS, fails with [`codes::NO_ACCESS`] when the daemon cannot read `cwd`. Elsewhere
 /// pi reports such errors itself.
@@ -175,20 +179,37 @@ fn git_dirs(cwd: &Path, reading: &Mutex<PathBuf>) -> Result<Vec<PathBuf>, Unread
             return Ok(vec![dot_git]);
         }
         *reading.lock().unwrap() = dot_git.clone();
-        let text = std::fs::read_to_string(&dot_git).map_err(|err| failed(&dot_git, err))?;
-        let Some(target) = text.trim().strip_prefix("gitdir:") else {
+        let text = read_git_file(&dot_git).map_err(|err| failed(&dot_git, err))?;
+        let Some(target) = text
+            .as_deref()
+            .and_then(|text| text.trim().strip_prefix("gitdir:"))
+        else {
             return Ok(Vec::new());
         };
         let git_dir = dir.join(target.trim());
         *reading.lock().unwrap() = git_dir.clone();
-        let common = match std::fs::read_to_string(git_dir.join("commondir")) {
-            Ok(common) => Some(git_dir.join(common.trim())),
+        let common = match read_git_file(&git_dir.join("commondir")) {
+            Ok(common) => common.map(|common| git_dir.join(common.trim())),
             Err(err) if err.kind() == io::ErrorKind::NotFound => None,
             Err(err) => return Err(failed(&git_dir, err)),
         };
         return Ok(std::iter::once(git_dir).chain(common).collect());
     }
     Ok(Vec::new())
+}
+
+/// The text of a `.git` file or `commondir`, or `None` when it is longer than git reads or not
+/// UTF-8. Reads at most [`MAX_GIT_FILE`] bytes: `.git` can link to `/dev/zero`, and a read that
+/// does not end would fill memory after the check stopped waiting.
+fn read_git_file(path: &Path) -> io::Result<Option<String>> {
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(MAX_GIT_FILE + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_GIT_FILE {
+        return Ok(None);
+    }
+    Ok(String::from_utf8(bytes).ok())
 }
 
 #[cfg(test)]
