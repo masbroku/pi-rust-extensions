@@ -187,12 +187,30 @@ async fn create(
         transient: name.is_none(),
         name,
         program,
+        files: arg_files(&args),
         args,
         env: session_env(),
         kind,
         ..CreateRequest::default()
     };
     client.create(&request).await
+}
+
+/// The absolute paths in `args`, alone or as `--option=path`, that this process can see. The
+/// daemon checks that it sees them too: a client in a systemd service with `PrivateTmp` passes
+/// files in a `/tmp` that a daemon from the login service does not have.
+fn arg_files(args: &[String]) -> Vec<String> {
+    args.iter()
+        .map(|arg| match arg.split_once('=') {
+            Some((option, value)) if option.starts_with('-') => value,
+            _ => arg.as_str(),
+        })
+        .filter(|value| {
+            let path = std::path::Path::new(value);
+            path.is_absolute() && path.exists()
+        })
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The pi that the daemon would start: the one that started this process, `piBin`, `$PI_BIN`,

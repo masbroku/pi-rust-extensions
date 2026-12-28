@@ -383,6 +383,9 @@ pub struct CreateRequest {
     pub program: Option<String>,
     /// pi arguments after the daemon's `defaultArgs`.
     pub args: Vec<String>,
+    /// Absolute paths of files in `args` that the client can see. Creating fails with
+    /// `NO_ACCESS` when the daemon cannot see one.
+    pub files: Vec<String>,
     /// The client's environment. The daemon gives it to pi and never stores or returns it.
     pub env: BTreeMap<String, String>,
     /// A first prompt for pi's TUI.

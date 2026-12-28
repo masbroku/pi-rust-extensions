@@ -65,3 +65,28 @@ async fn a_read_that_blocks_names_the_folder_after_the_limit() {
     // A writer ends the read that blocks, so the thread finishes.
     drop(std::fs::OpenOptions::new().write(true).open(&fifo));
 }
+
+#[tokio::test]
+async fn a_file_the_daemon_cannot_see_is_named() {
+    use super::require_files;
+
+    let dir = tempfile::tempdir().unwrap();
+    let seen = dir.path().join("paseo-integration.mjs");
+    std::fs::write(&seen, "").unwrap();
+    let seen = seen.to_string_lossy().into_owned();
+    assert_eq!(require_files(&[]).await, Ok(()));
+    assert_eq!(require_files(std::slice::from_ref(&seen)).await, Ok(()));
+    let gone = dir
+        .path()
+        .join("gone/mcp.json")
+        .to_string_lossy()
+        .into_owned();
+    let err = require_files(&[seen, gone]).await.unwrap_err();
+    assert_eq!(err.code, crate::proto::codes::NO_ACCESS);
+    assert!(err.message.contains("gone/mcp.json"), "{}", err.message);
+    assert!(
+        err.message.contains("which the client can"),
+        "{}",
+        err.message
+    );
+}

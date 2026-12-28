@@ -1,4 +1,4 @@
-use super::{session_arg, take_mode};
+use super::{arg_files, session_arg, take_mode};
 use crate::proto::Kind;
 
 fn strings(items: &[&str]) -> Vec<String> {
@@ -42,4 +42,27 @@ fn the_session_argument_names_the_conversation() {
     assert_eq!(session_arg(&strings(&["--session-dir", "/d"])), None);
     assert_eq!(session_arg(&strings(&["--", "--session", "x"])), None);
     assert_eq!(session_arg(&strings(&["--session"])), None);
+}
+
+#[test]
+fn absolute_paths_in_the_arguments_go_to_the_daemon() {
+    let dir = tempfile::tempdir().unwrap();
+    let ext = dir.path().join("ext.mjs");
+    let mcp = dir.path().join("mcp.json");
+    std::fs::write(&ext, "").unwrap();
+    std::fs::write(&mcp, "").unwrap();
+    let (ext, mcp) = (ext.to_string_lossy(), mcp.to_string_lossy());
+    let gone = dir.path().join("gone.mjs");
+    let args = strings(&[
+        "--extension",
+        &ext,
+        &format!("--mcp-config={mcp}"),
+        "-e",
+        "builtin:todo",
+        "--extension",
+        &gone.to_string_lossy(),
+        "--model",
+        "ext.mjs",
+    ]);
+    assert_eq!(arg_files(&args), [ext.into_owned(), mcp.into_owned()]);
 }

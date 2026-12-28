@@ -83,6 +83,7 @@ pub async fn call(ctx: &Ctx, method: &str, params: Value) -> Result<Value, RpcEr
         m::CREATE => {
             let request: CreateRequest = parse(params)?;
             crate::access::require(&request.cwd).await?;
+            crate::access::require_files(&request.files).await?;
             to_value(daemon.create(request)?)
         }
         m::REVIVE => {
