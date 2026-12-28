@@ -169,6 +169,11 @@ impl Props {
 }
 
 const MAX_JSON_DEPTH: usize = 256;
+/// Memory that a value may take as JSON without a run's limits: four times the default
+/// `max_string_bytes`.
+const MAX_JSON_BYTES: usize = 16 * 1024 * 1024;
+/// About the memory of one `serde_json::Value` or object entry, besides its text.
+const JSON_NODE_BYTES: usize = 32;
 
 fn num_to_json(n: f64) -> Json {
     if n.is_finite() && n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
@@ -216,11 +221,30 @@ impl Val {
     }
 
     pub(crate) fn to_json_checked(&self) -> Result<Json, String> {
-        let mut ancestors = Vec::new();
-        self.json_inner(&mut ancestors)
+        self.to_json_within(MAX_JSON_BYTES)
     }
 
-    fn json_inner(&self, ancestors: &mut Vec<usize>) -> Result<Json, String> {
+    /// JSON form within about `max_bytes` of memory. Every value counts, so an array that holds
+    /// another twice, as `a = [a, a]` repeated, fails early instead of growing per round.
+    pub(crate) fn to_json_within(&self, max_bytes: usize) -> Result<Json, String> {
+        let mut ancestors = Vec::new();
+        let mut bytes_left = max_bytes;
+        self.json_inner(&mut ancestors, &mut bytes_left)
+    }
+
+    fn json_inner(
+        &self,
+        ancestors: &mut Vec<usize>,
+        bytes_left: &mut usize,
+    ) -> Result<Json, String> {
+        let size = match self {
+            Val::Str(s) => JSON_NODE_BYTES + s.len(),
+            Val::Arr(a) => JSON_NODE_BYTES * (1 + a.items.borrow().len()),
+            _ => JSON_NODE_BYTES,
+        };
+        *bytes_left = bytes_left
+            .checked_sub(size)
+            .ok_or_else(|| "value is too large".to_owned())?;
         Ok(match self {
             Val::Undefined | Val::Null | Val::Func(_) => Json::Null,
             Val::Bool(b) => Json::Bool(*b),
@@ -232,7 +256,7 @@ impl Val {
                 let items = a.items.borrow().clone();
                 let out = items
                     .iter()
-                    .map(|v| v.json_inner(ancestors))
+                    .map(|v| v.json_inner(ancestors, bytes_left))
                     .collect::<Result<Vec<_>, _>>()?;
                 ancestors.pop();
                 Json::Array(out)
@@ -244,7 +268,10 @@ impl Val {
                 let mut map = serde_json::Map::new();
                 for (k, v) in entries {
                     if !matches!(v, Val::Undefined | Val::Func(_)) {
-                        map.insert(k.to_string(), v.json_inner(ancestors)?);
+                        *bytes_left = bytes_left
+                            .checked_sub(JSON_NODE_BYTES + k.len())
+                            .ok_or_else(|| "value is too large".to_owned())?;
+                        map.insert(k.to_string(), v.json_inner(ancestors, bytes_left)?);
                     }
                 }
                 ancestors.pop();

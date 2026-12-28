@@ -3,7 +3,8 @@
 use super::{arg, relative_index, to_integer};
 use crate::Host;
 use crate::error::Pos;
-use crate::interp::ops::{describe, same_value_zero, strict_eq, to_number, to_string};
+use crate::interp::ops::{describe, same_value_zero, strict_eq, to_number};
+use crate::interp::text::{TextBudget, write_text};
 use crate::interp::{Machine, R};
 use crate::value::{Array, Val};
 use std::rc::Rc;
@@ -62,14 +63,14 @@ fn callback(m: &mut Machine, args: &[Val], pos: Pos) -> R<Val> {
 fn join(m: &mut Machine, a: &Array, sep: &str, pos: Pos) -> R<Val> {
     let items = a.items.borrow().clone();
     let mut out = String::new();
+    let mut budget = TextBudget::new(m.limits.max_string_bytes);
     for (i, v) in items.iter().enumerate() {
         if i > 0 {
             out.push_str(sep);
         }
-        if !v.is_nullish() {
-            out.push_str(&to_string(v));
-        }
-        if out.len() > m.limits.max_string_bytes {
+        if (!v.is_nullish() && write_text(v, &mut out, &mut budget).is_err())
+            || out.len() > m.limits.max_string_bytes
+        {
             return Err(m.limit("string too long", pos));
         }
     }
@@ -99,7 +100,10 @@ fn flatten(
 
 fn sort_default(m: &mut Machine, items: Vec<Val>, pos: Pos) -> R<Vec<Val>> {
     m.charge(items.len() as u64, pos)?;
-    let mut keyed: Vec<(Rc<str>, Val)> = items.into_iter().map(|v| (to_string(&v), v)).collect();
+    let mut keyed: Vec<(Rc<str>, Val)> = Vec::with_capacity(items.len());
+    for v in items {
+        keyed.push((m.text(&v, pos)?, v));
+    }
     keyed.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(keyed.into_iter().map(|(_, v)| v).collect())
 }
@@ -226,7 +230,7 @@ pub(super) fn call(
             let sep = if matches!(a0, Val::Undefined) {
                 Rc::from(",")
             } else {
-                to_string(&a0)
+                m.text(&a0, pos)?
             };
             return join(m, a, &sep, pos);
         }

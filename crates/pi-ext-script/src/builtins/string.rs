@@ -75,7 +75,7 @@ fn pad(m: &mut Machine, s: &str, args: &[Val], at_start: bool, pos: Pos) -> R<Va
     let target = to_integer(&arg(args, 0)).max(0.0) as usize;
     let filler = match arg(args, 1) {
         Val::Undefined => Rc::from(" "),
-        f => to_string(&f),
+        f => m.text(&f, pos)?,
     };
     let len = char_count(s);
     if target <= len || filler.is_empty() {

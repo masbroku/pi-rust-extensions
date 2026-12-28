@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -24,6 +24,9 @@ use tokio::task::JoinHandle;
 
 /// Longest accepted line. Session lists and transcripts stay far below it.
 const MAX_LINE: usize = 16 << 20;
+/// Bytes queued for the other side and not written yet. A side that stops reading, as a paused
+/// `events | less`, is disconnected past this instead of growing memory without limit.
+const MAX_BACKLOG: usize = 4 * MAX_LINE;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RpcError {
@@ -73,17 +76,45 @@ pub type Handler = Arc<dyn Fn(String, Value, Reply) -> BoxFuture<()> + Send + Sy
 
 pub struct Reply {
     id: Value,
-    out: mpsc::UnboundedSender<String>,
+    out: Outbox,
 }
 
 impl Reply {
     pub fn send(self, result: Result<Value, RpcError>) {
-        let _ = self.out.send(response(&self.id, result).to_string());
+        self.out.send(response(&self.id, result).to_string());
     }
 }
 
 /// Receives notifications of the other side: `(method, params)`.
 pub type Notes = mpsc::UnboundedSender<(String, Value)>;
+
+/// The lines for the other side, counted until they are written.
+#[derive(Clone)]
+struct Outbox {
+    tx: mpsc::UnboundedSender<String>,
+    backlog: Arc<Backlog>,
+}
+
+struct Backlog {
+    bytes: AtomicUsize,
+    /// Cancelled when the other side fell too far behind; both tasks then end the connection.
+    overflow: CancellationToken,
+}
+
+impl Outbox {
+    /// Queues `line`; false when the connection closed or fell too far behind.
+    fn send(&self, line: String) -> bool {
+        if self.backlog.overflow.is_cancelled() {
+            return false;
+        }
+        let size = line.len() + 1;
+        if self.backlog.bytes.fetch_add(size, Ordering::Relaxed) + size > MAX_BACKLOG {
+            self.backlog.overflow.cancel();
+            return false;
+        }
+        self.tx.send(line).is_ok()
+    }
+}
 
 type Pending = Mutex<HashMap<u64, oneshot::Sender<Result<Value, RpcError>>>>;
 
@@ -94,7 +125,7 @@ pub struct Peer {
 }
 
 struct Inner {
-    out: mpsc::UnboundedSender<String>,
+    out: Outbox,
     pending: Pending,
     next: AtomicU64,
     handler: Option<Handler>,
@@ -148,6 +179,7 @@ pub struct FrozenWrite<W> {
     pub writer: W,
     pub unsent: Vec<u8>,
     rx: mpsc::UnboundedReceiver<String>,
+    backlog: Arc<Backlog>,
 }
 
 pub struct Tasks<R, W> {
@@ -175,10 +207,17 @@ impl Peer {
         handler: Option<Handler>,
         notes: Option<Notes>,
     ) -> (Peer, FrozenRead<R>, FrozenWrite<W>) {
-        let (out, out_rx) = mpsc::unbounded_channel::<String>();
+        let (tx, out_rx) = mpsc::unbounded_channel::<String>();
+        let backlog = Arc::new(Backlog {
+            bytes: AtomicUsize::new(carried.unsent.len()),
+            overflow: CancellationToken::new(),
+        });
         let (closed_tx, closed) = watch::channel(false);
         let inner = Arc::new(Inner {
-            out,
+            out: Outbox {
+                tx,
+                backlog: backlog.clone(),
+            },
             pending: Mutex::new(HashMap::new()),
             next: AtomicU64::new(carried.next_id.max(1)),
             handler,
@@ -194,6 +233,7 @@ impl Peer {
             writer,
             unsent: carried.unsent,
             rx: out_rx,
+            backlog,
         };
         (Peer { inner, closed }, read, write)
     }
@@ -251,6 +291,7 @@ async fn read_task<R: AsyncRead + Unpin>(
     // The reader must not keep an abandoned panel's socket and subscription alive.
     let stopped = tokio::select! {
         _ = closed_tx.closed() => false,
+        _ = inner.out.backlog.overflow.cancelled() => false,
         stopped = inner.read_lines(&mut reader, &mut buf, &stop) => stopped,
     };
     if stopped {
@@ -390,7 +431,7 @@ impl Peer {
         let (tx, rx) = oneshot::channel();
         self.inner.pending.lock().unwrap().insert(id, tx);
         let line = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
-        if self.is_closed() || self.inner.out.send(line.to_string()).is_err() {
+        if self.is_closed() || !self.inner.out.send(line.to_string()) {
             self.inner.pending.lock().unwrap().remove(&id);
             return Err(RpcError::closed());
         }
@@ -411,7 +452,7 @@ impl Peer {
 
     pub fn notify(&self, method: &str, params: Value) -> bool {
         let line = json!({ "jsonrpc": "2.0", "method": method, "params": params });
-        self.inner.out.send(line.to_string()).is_ok()
+        self.inner.out.send(line.to_string())
     }
 
     pub fn is_closed(&self) -> bool {
@@ -434,6 +475,7 @@ async fn write_task<W: AsyncWrite + Unpin>(
         mut writer,
         unsent: mut buf,
         mut rx,
+        backlog,
     } = frozen;
     let mut at = 0;
     loop {
@@ -444,6 +486,7 @@ async fn write_task<W: AsyncWrite + Unpin>(
             let line = tokio::select! {
                 biased;
                 _ = stop.cancelled() => break,
+                _ = backlog.overflow.cancelled() => return WriteEnd::Closed,
                 line = rx.recv() => line,
             };
             let Some(line) = line else {
@@ -458,9 +501,13 @@ async fn write_task<W: AsyncWrite + Unpin>(
         tokio::select! {
             biased;
             _ = stop.cancelled() => break,
+            _ = backlog.overflow.cancelled() => return WriteEnd::Closed,
             written = writer.write(&buf[at..]) => match written {
                 Ok(0) | Err(_) => return WriteEnd::Closed,
-                Ok(n) => at += n,
+                Ok(n) => {
+                    at += n;
+                    backlog.bytes.fetch_sub(n, Ordering::Relaxed);
+                }
             },
         }
     }
@@ -468,7 +515,12 @@ async fn write_task<W: AsyncWrite + Unpin>(
     while let Ok(line) = rx.try_recv() {
         push_line(&mut unsent, &line);
     }
-    WriteEnd::Frozen(FrozenWrite { writer, unsent, rx })
+    WriteEnd::Frozen(FrozenWrite {
+        writer,
+        unsent,
+        rx,
+        backlog,
+    })
 }
 
 fn push_line(buf: &mut Vec<u8>, line: &str) {
@@ -481,7 +533,10 @@ pub async fn read_message<R: AsyncBufRead + Unpin>(
     reader: &mut R,
 ) -> std::io::Result<Option<Value>> {
     let mut line = Vec::new();
-    let read = reader.read_until(b'\n', &mut line).await?;
+    let read = (&mut *reader)
+        .take(MAX_LINE as u64 + 1)
+        .read_until(b'\n', &mut line)
+        .await?;
     if read == 0 {
         return Ok(None);
     }
@@ -527,3 +582,7 @@ pub fn into_result(mut message: Value) -> Result<Value, RpcError> {
         .map(Value::take)
         .unwrap_or(Value::Null))
 }
+
+#[cfg(test)]
+#[path = "peer_tests.rs"]
+mod tests;

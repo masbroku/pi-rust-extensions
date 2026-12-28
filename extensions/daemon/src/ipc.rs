@@ -43,9 +43,22 @@ pub fn not_running(err: &io::Error) -> bool {
     )
 }
 
+/// The error for an endpoint that a process of another user serves. The hello carries the token,
+/// so it must not go there.
+fn foreign_endpoint(endpoint: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        format!("{endpoint} belongs to another user"),
+    )
+}
+
+/// Connects to the endpoint, after checking that a process of this user serves it.
 #[cfg(unix)]
 pub async fn connect(endpoint: &str) -> io::Result<Conn> {
     let stream = tokio::net::UnixStream::connect(endpoint).await?;
+    if stream.peer_cred()?.uid() != rustix::process::getuid().as_raw() {
+        return Err(foreign_endpoint(endpoint));
+    }
     let (reader, writer) = stream.into_split();
     Ok(Conn {
         reader: Box::new(reader),
@@ -70,6 +83,10 @@ pub async fn connect(endpoint: &str) -> io::Result<Conn> {
             Err(err) => return Err(err),
         }
     };
+    let pipe = std::os::windows::io::AsRawHandle::as_raw_handle(&client);
+    if !crate::sys::windows::pipe_server_is_this_user(pipe)? {
+        return Err(foreign_endpoint(endpoint));
+    }
     let (reader, writer) = tokio::io::split(client);
     Ok(Conn {
         reader: Box::new(reader),
@@ -173,3 +190,7 @@ impl Listener {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "ipc_tests.rs"]
+mod tests;

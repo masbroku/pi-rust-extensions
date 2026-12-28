@@ -2,7 +2,6 @@
 
 use super::{arg, to_integer};
 use crate::error::Pos;
-use crate::interp::ops::to_string;
 use crate::interp::{Machine, R};
 use crate::numfmt::number_to_string;
 use crate::value::{Class, Val};
@@ -36,6 +35,9 @@ struct Writer<'a> {
     indent: String,
     ancestors: Vec<usize>,
     out: String,
+    /// Values left to write. An array that holds another twice, as `a = [a, a]` repeated, is
+    /// written once per occurrence.
+    visits_left: usize,
     pos: Pos,
 }
 
@@ -49,6 +51,14 @@ impl Writer<'_> {
         }
     }
 
+    /// Fails once the output passes `max_string_bytes`, checked after every item.
+    fn check_size(&mut self) -> R<()> {
+        if self.out.len() > self.m.limits.max_string_bytes {
+            return Err(self.m.limit("string too long", self.pos));
+        }
+        Ok(())
+    }
+
     fn enter(&mut self, id: usize) -> R<()> {
         if self.ancestors.contains(&id) {
             return Err(self
@@ -60,15 +70,17 @@ impl Writer<'_> {
                 .m
                 .limit("value is nested too deeply for JSON", self.pos));
         }
-        if self.out.len() > self.m.limits.max_string_bytes {
-            return Err(self.m.limit("string too long", self.pos));
-        }
+        self.check_size()?;
         self.ancestors.push(id);
         Ok(())
     }
 
     /// Writes `v`; returns false (writing nothing) for values JSON omits.
     fn write(&mut self, v: &Val, depth: usize) -> R<bool> {
+        self.visits_left = match self.visits_left.checked_sub(1) {
+            Some(left) => left,
+            None => return Err(self.m.limit("string too long", self.pos)),
+        };
         match v {
             Val::Undefined | Val::Func(_) => return Ok(false),
             Val::Null => self.out.push_str("null"),
@@ -89,6 +101,7 @@ impl Writer<'_> {
                     if !self.write(item, depth + 1)? {
                         self.out.push_str("null");
                     }
+                    self.check_size()?;
                 }
                 if !items.is_empty() {
                     self.newline(depth);
@@ -120,6 +133,7 @@ impl Writer<'_> {
                         self.out.push(' ');
                     }
                     self.write(item, depth + 1)?;
+                    self.check_size()?;
                 }
                 if !first {
                     self.newline(depth);
@@ -141,11 +155,13 @@ pub(super) fn stringify(m: &mut Machine, args: &[Val], pos: Pos) -> R<Val> {
         Val::Str(s) => s.chars().take(10).collect(),
         _ => String::new(),
     };
+    let visits_left = m.limits.max_string_bytes.max(1024);
     let mut w = Writer {
         m: &mut *m,
         indent,
         ancestors: Vec::new(),
         out: String::new(),
+        visits_left,
         pos,
     };
     if !w.write(&arg(args, 0), 0)? {
@@ -159,7 +175,7 @@ pub(super) fn parse(m: &mut Machine, args: &[Val], pos: Pos) -> R<Val> {
     if !matches!(arg(args, 1), Val::Undefined) {
         return Err(m.type_error("JSON.parse reviver is not supported", pos));
     }
-    let text = to_string(&arg(args, 0));
+    let text = m.text(&arg(args, 0), pos)?;
     m.charge(text.len() as u64 / 64, pos)?;
     match serde_json::from_str::<crate::Json>(&text) {
         Ok(json) => Ok(Val::from_json(&json)),

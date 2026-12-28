@@ -1,4 +1,4 @@
-use super::{program_for, start_args, strip_session_flags};
+use super::{program_for, program_suffixes, start_args, strip_session_flags};
 use crate::proto::{CreateRequest, Kind, SessionInfo};
 
 fn strings(items: &[&str]) -> Vec<String> {
@@ -122,4 +122,22 @@ fn programs_resolve_in_the_session_path() {
             .unwrap_err()
             .contains("does not exist")
     );
+}
+
+#[test]
+fn windows_skips_the_extensionless_name_that_npm_installs() {
+    let pathext = Some(".COM;.EXE;.BAT;.CMD");
+    assert_eq!(
+        program_suffixes("pi", true, pathext),
+        strings(&[".COM", ".EXE", ".BAT", ".CMD"])
+    );
+    assert_eq!(
+        program_suffixes(r"C:\npm\pi.cmd", true, pathext),
+        strings(&["", ".COM", ".EXE", ".BAT", ".CMD"])
+    );
+    assert_eq!(
+        program_suffixes(r"C:\my.tools\pi", true, None),
+        strings(&[".COM", ".EXE", ".BAT", ".CMD"])
+    );
+    assert_eq!(program_suffixes("pi", false, pathext), strings(&[""]));
 }

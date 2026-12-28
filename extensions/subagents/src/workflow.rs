@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use pi_ext_script::{Json, Limits, RunOptions};
+use pi_ext_script::{Cx, Json, Limits, RunOptions};
 use pi_ext_sdk::prelude::*;
 use pi_ext_sdk::{CancellationToken, DeliverAs};
 
@@ -235,16 +235,32 @@ impl Workflows {
 /// Runs `code` with `input` on this thread; the result or the error text.
 pub fn execute(host: &mut WorkflowHost, code: &str, input: Json) -> Result<Json, String> {
     let program = pi_ext_script::compile(code).map_err(|e| format!("syntax error at {e}"))?;
+    let options = run_options(host, input);
+    pi_ext_script::run(&program, host, options).map_err(|e| e.to_string())
+}
+
+/// Runs `code` inside the host call `cx` of the calling workflow, with its stack and step budget.
+pub fn execute_nested(
+    host: &mut WorkflowHost,
+    code: &str,
+    input: Json,
+    cx: &mut Cx<'_>,
+) -> Result<Json, String> {
+    let program = pi_ext_script::compile(code).map_err(|e| format!("syntax error at {e}"))?;
+    let options = run_options(host, input);
+    cx.run(&program, host, options).map_err(|e| e.to_string())
+}
+
+fn run_options(host: &WorkflowHost, input: Json) -> RunOptions<'static> {
     let cwd = host.cwd.display().to_string();
-    let options = RunOptions {
+    RunOptions {
         globals: vec![
             ("input", input),
             ("env", json!({ "cwd": cwd, "workflow": host.workflow })),
         ],
         host_functions: FUNCTIONS.to_vec(),
         limits: Limits::default(),
-    };
-    pi_ext_script::run(&program, host, options).map_err(|e| e.to_string())
+    }
 }
 
 /// Whether the workflow tool is on: the `workflows` key, else on unless another extension has a

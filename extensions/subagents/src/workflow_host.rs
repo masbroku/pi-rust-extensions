@@ -310,7 +310,7 @@ impl WorkflowHost {
             name: self.name.clone(),
         };
         self.log(&format!("→ workflow {name}"));
-        let result = crate::workflow::execute(&mut inner, &source.code, arg(args, 1))
+        let result = crate::workflow::execute_nested(&mut inner, &source.code, arg(args, 1), cx)
             .map_err(|e| cx.error(format!("workflow {name}: {e}")))?;
         Ok(Val::from_json(&result))
     }

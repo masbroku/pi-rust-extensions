@@ -28,6 +28,8 @@ pub mod methods {
     pub const DAEMON_RELOAD: &str = "daemon.reloadConfig";
     /// Moves the daemon with its sessions and connections to another program image in place.
     pub const DAEMON_HANDOVER: &str = "daemon.handover";
+    /// Whether the daemon can read `path` and its git directories: `{ error }`.
+    pub const DAEMON_ACCESS: &str = "daemon.access";
     pub const LIST: &str = "sessions.list";
     pub const GET: &str = "sessions.get";
     pub const CREATE: &str = "sessions.create";
@@ -71,6 +73,8 @@ pub mod codes {
     pub const RESTARTING: i64 = -32015;
     /// This daemon cannot do that here, as a handover on Windows.
     pub const UNSUPPORTED: i64 = -32016;
+    /// The daemon cannot read the working directory, as a macOS protected folder.
+    pub const NO_ACCESS: i64 = -32017;
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -379,6 +383,9 @@ pub struct CreateRequest {
     pub program: Option<String>,
     /// pi arguments after the daemon's `defaultArgs`.
     pub args: Vec<String>,
+    /// Absolute paths of files in `args` that the client can see. Creating fails with
+    /// `NO_ACCESS` when the daemon cannot see one.
+    pub files: Vec<String>,
     /// The client's environment. The daemon gives it to pi and never stores or returns it.
     pub env: BTreeMap<String, String>,
     /// A first prompt for pi's TUI.

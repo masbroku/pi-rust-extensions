@@ -126,6 +126,12 @@ jobs:
           cargo test -p pi-ext-background-tasks --lib --locked --
           notify_tests:: protocol_tests::a_resume_ protocol_tests::a_notification_already_
         timeout-minutes: 5
+      # The daemon's ConPTY command lines, PATHEXT lookup, and named pipe owner check.
+      - run: cargo clippy -p pi-ext-daemon --all-targets --locked -- -D warnings
+        timeout-minutes: 20
+      - name: Run the daemon's unit tests on Windows
+        run: cargo test -p pi-ext-daemon --lib --locked --no-fail-fast
+        timeout-minutes: 15
       # No real-pi test starts an extension on Windows, so this covers the SDK's stdio there.
       - name: Run an extension over OS pipes on Windows
         run: cargo test -p pi-ext-e2e --test stdio --locked

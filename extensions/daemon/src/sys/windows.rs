@@ -169,9 +169,15 @@ pub fn terminate_process(pid: u32) {
 
 /// The string SID of the user of this process, for the pipe ACL.
 fn user_sid() -> io::Result<String> {
+    // SAFETY: the pseudo handle of the current process needs no closing.
+    process_user_sid(unsafe { GetCurrentProcess() })
+}
+
+/// The string SID of the user that `process` runs as.
+fn process_user_sid(process: HANDLE) -> io::Result<String> {
     let mut token: HANDLE = null_mut();
-    // SAFETY: the pseudo handle of the current process; `token` receives a handle we close.
-    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
+    // SAFETY: `process` allows queries; `token` receives a handle we close.
+    if unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token) } == 0 {
         return Err(last_error());
     }
     let mut len = 0u32;
@@ -628,4 +634,37 @@ fn start_process(
     // SAFETY: the thread handle is owned here and not needed.
     unsafe { CloseHandle(info.hThread) };
     Ok((info.hProcess, info.dwProcessId))
+}
+
+/// The path of cmd.exe in the system directory, which runs batch files. A bare `cmd.exe` would
+/// also be searched in the daemon's current directory.
+pub fn system_cmd() -> String {
+    use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
+    let mut buf = [0u16; 260];
+    // SAFETY: the buffer holds `buf.len()` UTF-16 units and the call writes at most that many.
+    let len = unsafe { GetSystemDirectoryW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
+    if len == 0 || len >= buf.len() {
+        return "cmd.exe".into();
+    }
+    format!("{}\\cmd.exe", String::from_utf16_lossy(&buf[..len]))
+}
+
+/// Whether the process that serves the named pipe of the client handle `pipe` runs as this user.
+/// Another user can create the pipe first while the daemon is down.
+pub fn pipe_server_is_this_user(pipe: HANDLE) -> io::Result<bool> {
+    use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
+    let mut pid = 0u32;
+    // SAFETY: `pipe` is an open client handle of a named pipe; `pid` receives the server's id.
+    if unsafe { GetNamedPipeServerProcessId(pipe, &mut pid) } == 0 {
+        return Err(last_error());
+    }
+    // SAFETY: query-only access; the handle is closed below.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if process.is_null() {
+        return Err(last_error());
+    }
+    let server = process_user_sid(process);
+    // SAFETY: the process handle is owned here.
+    unsafe { CloseHandle(process) };
+    Ok(server? == user_sid()?)
 }
