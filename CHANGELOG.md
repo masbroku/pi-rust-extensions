@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.53] - 2026-12-28
+
+### Fixed
+
+- **daemon:** bound .git file reads ([7781a9c](https://github.com/yannelli/pi-rust-extensions/commit/7781a9c722a6530d3bac4fb5765ede43c331f86b))
+
 ## [0.5.52] - 2026-12-27
 
 ### Fixed
