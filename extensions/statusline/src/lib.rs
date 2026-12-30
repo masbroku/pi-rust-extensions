@@ -32,8 +32,8 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use pi_ext_sdk::CompletionItem;
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 
 use footer::Footer;
 
@@ -189,12 +189,10 @@ pub fn extension(home: PathBuf) -> Extension {
             ]
             .map(String::from),
         );
-        let items = choices
-            .into_iter()
-            .filter(|choice| choice.starts_with(prefix.trim()))
-            .map(CompletionItem::new)
-            .collect();
-        Ok(Some(items))
+        Ok(complete_words(
+            &prefix,
+            choices.into_iter().map(CompletionItem::new),
+        ))
     })
 }
 

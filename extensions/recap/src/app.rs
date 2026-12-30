@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError, RwLock};
 
 use pi_ext_sdk::prelude::*;
-use pi_ext_sdk::{CancellationToken, CompletionItem};
+use pi_ext_sdk::{CancellationToken, CompletionItem, complete_words};
 
 use crate::config::{self, Config, Writer};
 use crate::episode::{ENTRY, Episode, TOOL};
@@ -291,12 +291,10 @@ impl App {
 }
 
 pub fn completions(prefix: &str) -> Option<Vec<CompletionItem>> {
-    let items: Vec<CompletionItem> = SUBCOMMANDS
+    let items = SUBCOMMANDS
         .iter()
-        .filter(|(name, _)| name.starts_with(prefix.trim()))
-        .map(|(name, description)| CompletionItem::new(*name).description(*description))
-        .collect();
-    (!items.is_empty()).then_some(items)
+        .map(|(name, help)| CompletionItem::new(*name).description(*help));
+    complete_words(prefix, items)
 }
 
 /// Adds or removes the `recap` tool from the active tools.
