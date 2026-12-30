@@ -1,8 +1,21 @@
 diff --git a/pi_agent_bench/catalog.py b/pi_agent_bench/catalog.py
+index e47a5eb..c385fd1 100644
 --- a/pi_agent_bench/catalog.py
 +++ b/pi_agent_bench/catalog.py
-@@ -15,3 +15,3 @@ RANKING = (
+@@ -13,7 +13,7 @@ RANKING = (
+     "lens", "context-include", "claude-marketplace", "recap", "workflows",
+     "ssh", "observational-memory", "typesafe", "iterm2", "compact-tui",
      "simple-goal", "ollama", "hybrid-router", "subscription-router", "chrome",
 -    "computer-use", "todo-tree", "daemon",
 +    "computer-use", "todo-tree", "daemon", "rtk", "zentui", "turn-stats",
  )
+ TIERS = {"none": 0, "popular": 5, "10": 10, "15": 15, "all": len(RANKING)}
+ SOLO = "solo:"
+@@ -42,6 +42,7 @@ class Build:
+     def __init__(self, path: Path):
+         self.path = path.resolve(strict=True)
+         catalog = json.loads((self.path / "marketplace.json").read_text())["extensions"]
++        catalog = [entry for entry in catalog if not entry.get("external")]
+         self.binaries = {entry["name"]: entry.get("binary", "pi-rust-ext") for entry in catalog}
+         unranked = set(self.binaries) ^ set(RANKING)
+         if unranked:
