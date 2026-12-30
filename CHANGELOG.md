@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.54] - 2026-12-30
+
+### Added
+
+- **sdk:** add startup header calls ([2fa10b0](https://github.com/yannelli/pi-rust-extensions/commit/2fa10b00850a4e3cb7aa5637e2b13cb15df2cee5))
+
 ## [0.5.53] - 2026-12-28
 
 ### Fixed
