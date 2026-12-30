@@ -1,4 +1,4 @@
-//! Packs `extensions/<name>/describe.json` of every extension in `marketplace.json` into one
+//! Packs `extensions/<name>/describe.json` of every workspace extension in `marketplace.json` into one
 //! blob of `name\0json\0` records, minified, for `--describe` (see `src/dispatch.rs`).
 
 use std::path::Path;
@@ -11,7 +11,10 @@ fn main() {
         serde_json::from_str(&std::fs::read_to_string(&catalog_path).expect("marketplace.json"))
             .expect("marketplace.json is JSON");
     let mut blob = Vec::new();
-    for entry in catalog["extensions"].as_array().expect("extensions") {
+    let entries = catalog["extensions"].as_array().expect("extensions");
+    // An external extension has its own binary. Watching a path that does not exist here would
+    // also make cargo build this crate again on every run.
+    for entry in entries.iter().filter(|entry| entry["external"] != true) {
         let name = entry["name"].as_str().expect("name");
         let path = root.join("extensions").join(name).join("describe.json");
         println!("cargo::rerun-if-changed={}", path.display());

@@ -55,6 +55,7 @@ For example, `pi install marketplace:todo`. You can also open `/extensions` in t
 | [`chrome`](extensions/chrome/README.md) | Control Chrome through the DevTools Protocol with session authorization. |
 | [`computer-use`](extensions/computer-use/README.md) | Observe desktop windows and send keyboard and pointer input. |
 | [`ssh`](extensions/ssh/README.md) | Reusable SSH profiles, shared connections, remote tools, and remote bash mode. |
+| [`telnyx`](https://github.com/yannelli/pi-rust-telnyx) | Phone calls through [Telnyx](https://telnyx.com): the agent calls you or a contact, asks its questions, and gets the transcript. From [yannelli/pi-rust-telnyx](https://github.com/yannelli/pi-rust-telnyx). |
 | [`lens`](extensions/lens/README.md) | Post-write formatters, linters, type checks, LSP diagnostics for any file extension, and a read-before-edit guard. |
 | [`typesafe`](extensions/typesafe/README.md) | Structured TypeSafe judgments with session controls and usage limits. |
 

@@ -1,6 +1,6 @@
 # Benchmarks
 
-Created 2026-12-24. Last updated 2026-12-27.
+Created 2026-12-24. Last updated 2026-12-30.
 
 ## Agent sessions
 
@@ -22,7 +22,7 @@ python3 -m pi_agent_bench run --pi target/pi/pi builds/base builds/change > resu
 python3 -m pi_agent_bench report results/run.jsonl --baseline base --fail-on-regression
 ```
 
-The patch adds RTK, ZenTUI, and turn-stats to the pinned benchmark's `all` and `solo` tiers. The smaller tiers and catalog checks stay the same. Compare builds with the same catalog.
+The patch adds RTK, ZenTUI, and turn-stats to the pinned benchmark's `all` and `solo` tiers and leaves out [external extensions](external.md). The smaller tiers and catalog checks stay the same. Compare builds with the same catalog.
 
 Use `--tiers solo` to measure each extension alone. A change that slows any tier needs a fix before it ships.
 

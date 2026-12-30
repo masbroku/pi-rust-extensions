@@ -1,0 +1,4 @@
+[submodule "external/telnyx"]
+	path = external/telnyx
+	url = https://github.com/yannelli/pi-rust-telnyx
+	update = none
