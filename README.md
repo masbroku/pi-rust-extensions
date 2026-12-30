@@ -91,8 +91,9 @@ For example, `pi install marketplace:todo`. You can also open `/extensions` in t
 | `crates/pi-ext-sdk` | Rust SDK for the pi-rust native extension protocol |
 | `crates/pi-rust-ext` | The two multi-call binaries |
 | `extensions/<name>` | One crate for each extension |
+| `external/<name>` | Submodules of [extensions from other repositories](docs/external.md) |
 | `crates/marketplace-index` | Writes the release `index.json` |
-| `crates/xtask` | Release tooling: `cargo xtask plan`, `prepare`, `notes`, and `check-tag` |
+| `crates/xtask` | Release tooling: `cargo xtask plan`, `prepare`, `notes`, `check-tag`, and `external` |
 | `marketplace.json` | Catalog data for the release index |
 | `scripts/verify-release.sh` | Checks the signature and archives of a release |
 
