@@ -1,20 +1,45 @@
 use serde_json::{Value, json};
 
 use crate::archives::{self, Archive, TARGETS};
-use crate::catalog::{build_index, is_extension_name, is_version, render};
+use crate::catalog::{is_extension_name, is_version, render};
+use crate::external::External;
 
 const DIGEST: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 fn sample_archives() -> Vec<Archive> {
-    archives::archive_keys()
+    archives_with(&[])
+}
+
+fn archives_with(externals: &[External]) -> Vec<Archive> {
+    archives::archive_keys(externals)
         .map(|(binary, target)| Archive {
-            binary,
+            binary: binary.to_string(),
             target,
             file_name: archives::archive_name(binary, target),
             sha256: DIGEST.to_string(),
             size: 10,
         })
         .collect()
+}
+
+fn build_index(
+    catalog: &Value,
+    tag: &str,
+    version: &str,
+    archives: &[Archive],
+) -> Result<Value, String> {
+    crate::catalog::build_index(catalog, &[], tag, version, archives)
+}
+
+fn sample_external(name: &str, binary: &str) -> External {
+    External {
+        name: name.into(),
+        binary: binary.into(),
+        version: "2.3.4".into(),
+        repository: format!("https://github.com/acme/{name}"),
+        commit: "0123456789abcdef0123456789abcdef01234567".into(),
+        platforms: vec!["x86_64-unknown-linux-musl".into()],
+    }
 }
 
 fn sample_catalog() -> Value {
@@ -32,11 +57,24 @@ fn repository_catalog_is_valid() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../marketplace.json");
     let catalog: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let version = env!("CARGO_PKG_VERSION");
-    let index = build_index(
+    let externals: Vec<External> = catalog["extensions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry["external"] == true)
+        .map(|entry| {
+            sample_external(
+                entry["name"].as_str().unwrap(),
+                entry["binary"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    let index = crate::catalog::build_index(
         &catalog,
+        &externals,
         &format!("v{version}"),
         version,
-        &sample_archives(),
+        &archives_with(&externals),
     )
     .expect("marketplace.json must pass the release index generator");
     for binary in archives::BINARIES {
@@ -153,6 +191,82 @@ fn separate_binaries_keep_their_own_archives() {
     }
     archives.pop();
     assert!(build_index(&catalog, "v0.1.0", "0.1.0", &archives).is_err());
+}
+
+#[test]
+fn external_extensions_use_their_pin() {
+    let entry = |extra: Value| {
+        let mut base = json!({
+            "name": "outside", "displayName": "Outside", "description": "d", "external": true,
+            "binary": "pi-ext-outside"
+        });
+        base.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        let mut catalog = sample_catalog();
+        catalog["extensions"].as_array_mut().unwrap().push(base);
+        catalog
+    };
+    let externals = [sample_external("outside", "pi-ext-outside")];
+    let archives = archives_with(&externals);
+    let build = |catalog: &Value, archives: &[Archive]| {
+        crate::catalog::build_index(catalog, &externals, "v0.1.0", "0.1.0", archives)
+    };
+    let cli = json!([{ "name": "outside", "description": "d", "args": ["run"] }]);
+    let index = build(&entry(json!({ "cli": cli })), &archives).unwrap();
+    assert_eq!(
+        index["extensions"][1],
+        json!({
+            "name": "outside", "displayName": "Outside", "description": "d", "version": "2.3.4",
+            "binary": "pi-ext-outside", "args": [], "tags": [], "cli": cli,
+            "platforms": ["x86_64-unknown-linux-musl"],
+            "source": {
+                "repository": "https://github.com/acme/outside",
+                "commit": "0123456789abcdef0123456789abcdef01234567"
+            },
+        })
+    );
+    let binary = index["binaries"]["pi-ext-outside"].as_object().unwrap();
+    assert_eq!(binary.len(), 1);
+    assert!(index["extensions"][0].get("source").is_none());
+
+    for (extra, expected) in [
+        (json!({ "version": "1.0.0" }), "unknown field \"version\""),
+        (json!({ "external": false }), "external must be true"),
+        (
+            json!({ "binary": "pi-rust-ext-x" }),
+            "invalid external binary",
+        ),
+        (json!({ "binary": "../x" }), "invalid external binary"),
+        (json!({ "binary": "other" }), "does not list it"),
+        (json!({ "name": "elsewhere" }), "does not list it"),
+    ] {
+        let error = build(&entry(extra), &archives).unwrap_err();
+        assert!(error.contains(expected), "{error}");
+    }
+    let error = build(&sample_catalog(), &archives).unwrap_err();
+    assert!(error.contains("not in marketplace.json"), "{error}");
+    let error = build(&entry(json!({})), &sample_archives()).unwrap_err();
+    assert!(
+        error.contains("missing archive for pi-ext-outside"),
+        "{error}"
+    );
+}
+
+#[test]
+fn external_extensions_cannot_share_a_binary() {
+    let externals = ["a", "b"].map(|name| sample_external(name, "shared"));
+    let entries = ["a", "b"].map(|name| {
+        json!({ "name": name, "displayName": name, "description": "d", "external": true, "binary": "shared" })
+    });
+    let catalog = json!({ "schemaVersion": 1, "extensions": entries });
+    let archives = archives_with(&externals[..1]);
+    let error = crate::catalog::build_index(&catalog, &externals, "v0.1.0", "0.1.0", &archives)
+        .unwrap_err();
+    assert!(
+        error.contains("another extension uses the binary"),
+        "{error}"
+    );
 }
 
 #[test]

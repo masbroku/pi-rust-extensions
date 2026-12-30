@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use crate::external::External;
+
 #[cfg(test)]
 mod tests;
 
@@ -17,17 +19,25 @@ pub const TARGETS: [&str; 5] = [
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Archive {
-    pub binary: &'static str,
+    pub binary: String,
     pub target: &'static str,
     pub file_name: String,
     pub sha256: String,
     pub size: u64,
 }
 
-pub fn archive_keys() -> impl Iterator<Item = (&'static str, &'static str)> {
-    BINARIES
+/// The binary and target of every archive in a release.
+pub fn archive_keys(externals: &[External]) -> impl Iterator<Item = (&str, &'static str)> {
+    let shared = BINARIES
         .into_iter()
-        .flat_map(|binary| TARGETS.map(|target| (binary, target)))
+        .flat_map(|binary| TARGETS.map(|target| (binary, target)));
+    let external = externals.iter().flat_map(|external| {
+        let targets = TARGETS.into_iter();
+        targets
+            .filter(|target| external.platforms.iter().any(|platform| platform == target))
+            .map(|target| (external.binary.as_str(), target))
+    });
+    shared.chain(external)
 }
 
 pub fn archive_name(binary: &str, target: &str) -> String {
@@ -73,12 +83,12 @@ pub fn parse_checksums(text: &str) -> Result<BTreeMap<String, String>, String> {
 }
 
 /// Reads `<dir>/SHA256SUMS` and returns one archive for each binary and target.
-pub fn collect(dir: &Path) -> Result<Vec<Archive>, String> {
+pub fn collect(dir: &Path, externals: &[External]) -> Result<Vec<Archive>, String> {
     let sums_path = dir.join(CHECKSUMS);
     let text = std::fs::read_to_string(&sums_path)
         .map_err(|e| format!("read {}: {e}", sums_path.display()))?;
     let sums = parse_checksums(&text)?;
-    archive_keys()
+    archive_keys(externals)
         .map(|(binary, target)| {
             let file_name = archive_name(binary, target);
             let sha256 = sums
@@ -95,7 +105,7 @@ pub fn collect(dir: &Path) -> Result<Vec<Archive>, String> {
                 return Err(format!("{file_name} is empty"));
             }
             Ok(Archive {
-                binary,
+                binary: binary.to_string(),
                 target,
                 file_name,
                 sha256,

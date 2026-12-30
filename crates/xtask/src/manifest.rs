@@ -84,7 +84,9 @@ pub fn set_catalog_versions(
 
     let mut catalog = parse_catalog(catalog)?;
     let next = version.to_string();
-    for entry in catalog["extensions"].as_array_mut().unwrap() {
+    let entries = catalog["extensions"].as_array_mut().unwrap();
+    // The version of an external extension comes from its submodule.
+    for entry in entries.iter_mut().filter(|entry| entry["external"] != true) {
         let name = entry["name"].as_str().ok_or("missing extension name")?;
         let selected = match prior.get(name) {
             Some((old, started)) if !changed.contains(name) && *started == launch(entry, name) => {
@@ -172,6 +174,18 @@ mod tests {
             versions,
             ["1.0.0", "1.5.0", "1.5.0", "1.4.0", "1.5.0", "1.5.0"]
         );
+    }
+
+    #[test]
+    fn external_entries_get_no_version() {
+        let catalog = r#"{"extensions":[{"name":"todo"},{"name":"outside","external":true}]}"#;
+        let next = "1.0.0".parse().unwrap();
+        for previous in [None, Some(("v0.9.0", catalog))] {
+            let updated = set_catalog_versions(catalog, &next, previous, &BTreeSet::new()).unwrap();
+            let catalog = parse_catalog(&updated).unwrap();
+            assert!(catalog["extensions"][0]["version"].is_string());
+            assert!(catalog["extensions"][1].get("version").is_none());
+        }
     }
 
     #[test]
