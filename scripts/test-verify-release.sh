@@ -37,10 +37,28 @@ for binary in pi-rust-ext pi-rust-ext-extra; do
     printf 'placeholder archive for %s\n' "$binary-$target" > "$release/$name"
   done
 done
-(cd "$release" && shasum -a 256 pi-rust-ext-* > SHA256SUMS)
+# One external extension next to the extensions of this workspace. No submodule is necessary.
+external="pi-ext-outside-x86_64-unknown-linux-musl.tar.gz"
+jq '.extensions |= map(select(.external | not)) + [{name: "outside", displayName: "Outside",
+  description: "An external extension", external: true, binary: "pi-ext-outside",
+  platforms: ["x86_64-unknown-linux-musl"]}]' "$root/marketplace.json" > "$work/marketplace.json"
+jq -n '[{name: "outside", binary: "pi-ext-outside", args: [], package: "outside", version: "2.3.4",
+  repository: "https://github.com/acme/outside", commit: ("0123456789" * 4),
+  platforms: ["x86_64-unknown-linux-musl"]}]' > "$work/external.json"
+
+artifact="$work/artifacts/external-outside-x86_64-unknown-linux-musl"
+mkdir -p "$artifact"
+printf 'placeholder archive for pi-ext-outside\n' > "$artifact/$external"
+printf 'replaced\n' > "$artifact/pi-rust-ext-x86_64-apple-darwin.tar.gz"
+bash "$root/scripts/collect-external.sh" "$work/external.json" "$work/artifacts" "$release"
+if grep -q replaced "$release/pi-rust-ext-x86_64-apple-darwin.tar.gz"; then
+  echo "test-verify-release: an external artifact replaced a shared archive" >&2
+  exit 1
+fi
+(cd "$release" && shasum -a 256 -- *.tar.gz *.zip > SHA256SUMS)
 
 (cd "$root" && "$timeout_command" 300 cargo run --quiet --offline --locked -p marketplace-index -- \
-  "$root/marketplace.json" "$tag" "$release" "$release/index.json")
+  "$work/marketplace.json" "$work/external.json" "$tag" "$release" "$release/index.json")
 
 openssl genpkey -algorithm ed25519 -out "$work/key.pem" 2> /dev/null
 public_key="$(openssl pkey -in "$work/key.pem" -pubout -outform DER | tail -c 32 | openssl base64 -A)"
@@ -87,11 +105,11 @@ expect_fail() {
   fi
 }
 
-expect_pass "valid two-binary release" --public-key "$public_key" "$tag" "$release"
+expect_pass "valid release with an external binary" --public-key "$public_key" "$tag" "$release"
 expect_fail "default key rejects throwaway signature" "signature is not valid" "$tag" "$release"
 
 dir="$(fresh)"
-edit_index "$dir" 'del(.binaries["pi-rust-ext-extra"]) | .extensions[].binary = "pi-rust-ext"'
+edit_index "$dir" '.binaries |= {"pi-rust-ext"} | .extensions |= map(select(.source == null) | .binary = "pi-rust-ext")'
 rm "$dir"/pi-rust-ext-extra-*
 sign "$dir"
 expect_pass "legacy single-binary release" --public-key "$public_key" "$tag" "$dir"
@@ -100,6 +118,25 @@ dir="$(fresh)"
 edit_index "$dir" '.binaries["../pi-rust-ext-extra"] = .binaries["pi-rust-ext-extra"]'
 sign "$dir"
 expect_fail "unsafe binary name" "invalid binary name" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+edit_index "$dir" 'del(.extensions[] | select(.name == "outside"))'
+sign "$dir"
+expect_fail "external binary without an extension" "invalid binary name" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+edit_index "$dir" '(.extensions[] | select(.name == "outside")).source.commit = "main"'
+sign "$dir"
+expect_fail "external source without a commit" "invalid source" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+edit_index "$dir" '(.extensions[] | select(.name == "outside")).platforms += ["aarch64-apple-darwin"]'
+sign "$dir"
+expect_fail "missing external target" "pi-ext-outside: index does not list 2 targets" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+printf 'other archive for pi-ext-outside!!!!!!\n' > "$dir/$external"
+expect_fail "changed external archive" "$external: SHA-256" --public-key "$public_key" "$tag" "$dir"
 
 dir="$(fresh)"
 edit_index "$dir" 'del(.binaries["pi-rust-ext-extra"])'

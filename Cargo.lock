@@ -652,6 +652,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 name = "marketplace-index"
 version = "0.5.54"
 dependencies = [
+ "serde",
  "serde_json",
 ]
 
@@ -2266,6 +2267,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 name = "xtask"
 version = "0.0.0"
 dependencies = [
+ "serde",
  "serde_json",
 ]
 

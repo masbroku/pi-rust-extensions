@@ -217,9 +217,112 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  index:
-    needs: [plan, build]
+  # Extensions from other repositories, pinned by the submodules in external/ (docs/external.md).
+  external:
+    needs: plan
     if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      catalog: ${{ steps.external.outputs.catalog }}
+      builds: ${{ steps.external.outputs.builds }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - run: git submodule update --init --checkout
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Read the pinned extensions
+        id: external
+        run: cargo xtask external --github-output
+
+  # Records the shared archives in a job output before code from other repositories runs. External
+  # builds can reach the artifacts of this run, but not the outputs of another job.
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: archive-*
+          path: dist
+          merge-multiple: true
+      - id: sums
+        working-directory: dist
+        run: |
+          {
+            echo "sums<<END_OF_SUMS"
+            sha256sum -- pi-rust-ext-*
+            echo "END_OF_SUMS"
+          } >> "$GITHUB_OUTPUT"
+
+  build-external:
+    needs: [plan, external, checksums]
+    if: needs.external.outputs.builds != '[]'
+    name: build external (${{ matrix.name }}, ${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.external.outputs.builds) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - name: Check out the pinned commit
+        shell: bash
+        env:
+          NAME: ${{ matrix.name }}
+        run: git submodule update --init --checkout -- "external/$NAME"
+      - name: Install Rust
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          rustup toolchain install stable --profile minimal --target "$TARGET"
+          rustup default stable
+      - name: Install cargo-zigbuild
+        if: matrix.zig
+        timeout-minutes: 10
+        run: |
+          cargo install --locked cargo-zigbuild --version 0.25.1
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install --quiet ziglang==0.15.2
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
+      - name: Build and package
+        timeout-minutes: 35
+        shell: bash
+        env:
+          CATALOG: ${{ needs.external.outputs.catalog }}
+          NAME: ${{ matrix.name }}
+          TARGET: ${{ matrix.target }}
+          ZIG: ${{ matrix.zig }}
+        run: |
+          printf '%s' "$CATALOG" > external.json
+          bash scripts/build-external.sh external.json "$NAME" "$TARGET" dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: external-${{ matrix.name }}-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  # `build-external` is skipped when no extension is external. A skipped job also skips every later
+  # job with an implicit success() check, so `index`, `sign`, and `publish` name the results they need.
+  index:
+    needs: [plan, external, checksums, build-external]
+    if: >-
+      !cancelled() && needs.external.result == 'success' && needs.checksums.result == 'success'
+      && (needs.build-external.result == 'success' || needs.build-external.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -236,9 +339,20 @@ jobs:
           pattern: archive-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.build-external.result == 'success'
+        with:
+          pattern: external-*
+          path: external-artifacts
       - name: Checksums
-        working-directory: dist
-        run: sha256sum -- pi-rust-ext-* > SHA256SUMS && cat SHA256SUMS
+        env:
+          CATALOG: ${{ needs.external.outputs.catalog }}
+          SUMS: ${{ needs.checksums.outputs.sums }}
+        run: |
+          (cd dist && sha256sum --check --strict <<< "$SUMS")
+          printf '%s' "$CATALOG" > external.json
+          bash scripts/collect-external.sh external.json external-artifacts dist
+          (cd dist && sha256sum -- *.tar.gz *.zip > SHA256SUMS && cat SHA256SUMS)
       # A run that does not publish builds the checked-out workspace version.
       - name: Generate index.json
         timeout-minutes: 10
@@ -250,7 +364,7 @@ jobs:
             TAG="v$(cargo metadata --no-deps --locked --format-version 1 \
               | jq -r '.packages[] | select(.name == "pi-rust-ext") | .version')"
           fi
-          cargo run --release --locked -p marketplace-index -- marketplace.json "$TAG" dist dist/index.json
+          cargo run --release --locked -p marketplace-index -- marketplace.json external.json "$TAG" dist dist/index.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: marketplace-index
@@ -259,7 +373,7 @@ jobs:
 
   sign:
     needs: [plan, index]
-    if: needs.plan.outputs.publish == 'true'
+    if: ${{ !cancelled() && needs.index.result == 'success' && needs.plan.outputs.publish == 'true' }}
     environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -295,8 +409,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [plan, build, index, sign]
-    if: needs.plan.outputs.publish == 'true'
+    needs: [plan, external, index, sign]
+    if: ${{ !cancelled() && needs.sign.result == 'success' && needs.plan.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -321,6 +435,17 @@ jobs:
         with:
           name: marketplace-signature
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.external.outputs.builds != '[]'
+        with:
+          pattern: external-*
+          path: external-artifacts
+      - name: Collect external archives
+        env:
+          CATALOG: ${{ needs.external.outputs.catalog }}
+        run: |
+          printf '%s' "$CATALOG" > external.json
+          bash scripts/collect-external.sh external.json external-artifacts dist
       - name: Verify index signature and archives
         env:
           TAG: ${{ needs.plan.outputs.tag }}
@@ -328,7 +453,8 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            dist/pi-rust-ext-*
+            dist/*.tar.gz
+            dist/*.zip
             dist/index.json
       - name: Install Rust
         run: |
@@ -350,7 +476,7 @@ jobs:
           else
             flags+=(--generate-notes)
           fi
-          files=(dist/pi-rust-ext-* dist/index.json dist/index.json.sig)
+          files=(dist/*.tar.gz dist/*.zip dist/index.json dist/index.json.sig)
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber
           else

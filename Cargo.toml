@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "extensions/*"]
+exclude = ["external"]
 
 [workspace.package]
 version = "0.5.54"

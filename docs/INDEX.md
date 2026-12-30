@@ -1,6 +1,6 @@
 # Docs index
 
-Created 2026-10-29. Last updated 2026-12-27.
+Created 2026-10-29. Last updated 2026-12-30.
 
 | Doc | Read when |
 | --- | --- |
@@ -8,6 +8,7 @@ Created 2026-10-29. Last updated 2026-12-27.
 | [describe.md](describe.md) | You add or change an extension's settings or command arguments, or change what `--describe` prints. Hosts such as Paseo draw settings forms and command menus from it. |
 | [benchmarks.md](benchmarks.md) | You change event subscriptions, the SDK protocol loop or anything that runs on every turn, or you compare builds with pi-agent-bench. |
 | [release.md](release.md) | You make a release, change the release workflow, change `marketplace.json`, or verify release assets |
+| [external.md](external.md) | You add or update an extension from another repository, or change the submodules in `external/` or the scripts that build them. |
 | [pi-rust 0.9.2 native extension protocol](https://github.com/yannelli/pi-rust/blob/v0.9.2/docs/extensions/native-protocol.md) | You change how deferred manages active tools. See tool registration and `tools.setActive` in protocol version 1. |
 | [subscription-router: Models per account](../extensions/subscription-router/README.md#models-per-account) | You change how the router reads account model lists, matches model ids, or detects a model an account does not have. The endpoints and headers copy pi-rust `model_lists/anthropic.rs` and `model_lists/codex.rs`. |
 | [hooks: Conflicts between layers](../extensions/hooks/README.md#conflicts-between-layers) | You change how hooks from managed, global, project, and local files combine, the `conflicts` option, or managed hook loading. The README lists the Claude Code and Codex docs it follows (read 2026-11-20) and the differences from them. |

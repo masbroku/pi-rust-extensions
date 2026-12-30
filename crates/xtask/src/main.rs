@@ -1,8 +1,9 @@
-//! Release tooling: `cargo xtask plan | prepare | notes | check-tag`, ported from pi-rust.
+//! Release tooling: `cargo xtask plan | prepare | notes | check-tag | external`, ported from pi-rust.
 //! Versions come from conventional commits since the last `v*` tag; see `usage()`.
 
 mod affected;
 mod changelog;
+mod external;
 mod manifest;
 mod version;
 
@@ -16,7 +17,8 @@ fn usage() -> String {
   plan [--bump auto|patch|minor|major] [--github-output]   next version from conventional commits
   prepare <version>   version the marketplace and changed extensions, refresh Cargo.lock, update CHANGELOG.md
   notes <version>     print the CHANGELOG.md section for a version
-  check-tag <tag>     fail unless the tag matches the workspace version"
+  check-tag <tag>     fail unless the tag matches the workspace version
+  external [--github-output]   check the submodules in external/ and print their versions and commits"
         .into()
 }
 
@@ -237,6 +239,16 @@ fn run(args: &[String]) -> Result<(), String> {
                 ));
             }
             println!("Tag {tag} matches the workspace version");
+            Ok(())
+        }
+        Some("external") => {
+            let externals = external::externals()?;
+            let catalog = serde_json::to_string(&externals).map_err(|error| error.to_string())?;
+            println!("{catalog}");
+            if args.iter().any(|arg| arg == "--github-output") {
+                let builds = external::builds(&externals).to_string();
+                write_github_output(&[("catalog", catalog), ("builds", builds)])?;
+            }
             Ok(())
         }
         _ => Err(usage()),

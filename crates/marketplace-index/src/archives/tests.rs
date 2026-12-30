@@ -53,20 +53,20 @@ fn rejects_bad_checksum_lines() {
 fn collects_archives_from_directory() {
     let dir = TempDir::new();
     let mut sums = String::new();
-    for (i, (binary, target)) in archives::archive_keys().enumerate() {
+    for (i, (binary, target)) in archives::archive_keys(&[]).enumerate() {
         let name = archives::archive_name(binary, target);
         std::fs::write(dir.0.join(&name), vec![0u8; i + 1]).unwrap();
         sums.push_str(&format!("{DIGEST}  {name}\n"));
     }
     std::fs::write(dir.0.join(CHECKSUMS), &sums).unwrap();
-    let found = archives::collect(&dir.0).unwrap();
+    let found = archives::collect(&dir.0, &[]).unwrap();
     assert_eq!(found.len(), 10);
     assert_eq!(found[4].file_name, "pi-rust-ext-x86_64-pc-windows-msvc.zip");
     assert_eq!(found[4].size, 5);
 
     let extra = "pi-rust-ext-extra-x86_64-apple-darwin.tar.gz";
     std::fs::remove_file(dir.0.join(extra)).unwrap();
-    assert!(archives::collect(&dir.0).unwrap_err().contains(extra));
+    assert!(archives::collect(&dir.0, &[]).unwrap_err().contains(extra));
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn rejects_target_missing_from_checksums() {
     let name = archives::archive_name(DEFAULT_BINARY, TARGETS[0]);
     std::fs::write(dir.0.join(&name), b"x").unwrap();
     std::fs::write(dir.0.join(CHECKSUMS), format!("{DIGEST}  {name}\n")).unwrap();
-    let error = archives::collect(&dir.0).unwrap_err();
+    let error = archives::collect(&dir.0, &[]).unwrap_err();
     assert!(
         error.contains("no entry for pi-rust-ext-x86_64-apple-darwin.tar.gz"),
         "{error}"

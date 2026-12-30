@@ -1,6 +1,6 @@
 # Release
 
-Created 2026-10-29. Last updated 2026-12-26.
+Created 2026-10-29. Last updated 2026-12-30.
 
 ## Start a release
 
@@ -42,6 +42,7 @@ Each target produces two archives: `pi-rust-ext-<target>.tar.gz` and `pi-rust-ex
 The workflow runs `cargo test --workspace --locked` before it builds the archives.
 Before the tests, `scripts/fetch-ci-pi.py` installs the oldest supported pi host (v0.9.2) for the runner, and the tests run with `PI_REQUIRE_E2E=1` (see [Real-pi tests](#real-pi-tests)). CI also runs them with the current pi release before the release starts.
 Linux builds use `cargo-zigbuild` 0.25.1 and Zig 0.15.2. Rust 1.101 passes `-mfix-cortex-a53-843419` to the linker for `aarch64-unknown-linux-musl`. Zig 0.15.2 rejects it, and cargo-zigbuild drops it from 0.25.0.
+Extensions from other repositories have their own build jobs and archives. See [External extensions](external.md#how-the-release-builds-them).
 The `index` job writes `SHA256SUMS` with `sha256sum`. It then runs `marketplace-index` to write `index.json`.
 
 The `sign` job uses the `release` environment, whose deployment policy permits `v*` tags and the `main` branch (automatic runs deploy from `main`).
@@ -60,14 +61,15 @@ To check an attestation, run `gh attestation verify <file> -R yannelli/pi-rust-e
 ## marketplace-index
 
 ```sh
-cargo run -p marketplace-index -- marketplace.json <tag> <archive-dir> <index.json>
+cargo run -p marketplace-index -- marketplace.json <external.json> <tag> <archive-dir> <index.json>
 ```
 
 Inputs:
 
 - `marketplace.json`: the catalog described below.
+- `<external.json>`: the output of `cargo xtask external`, or `[]` without external extensions.
 - `<tag>`: must be `v` plus the workspace version.
-- `<archive-dir>`: must contain all 10 archives and a `SHA256SUMS` file in `sha256sum` format.
+- `<archive-dir>`: must contain the 10 shared archives, the archives of external extensions, and a `SHA256SUMS` file in `sha256sum` format.
 
 The generator reads digests from `SHA256SUMS` and sizes from the archive files.
 
@@ -100,6 +102,7 @@ scripts/verify-release.sh v0.1.0
 
 The script downloads `index.json` and `index.json.sig`. It checks the signature against the public key.
 It checks `protocolVersion` is 1 and `minPiVersion` is a SemVer string without build metadata.
+It checks that each external extension has a repository URL and a commit.
 It checks that each extension references a listed binary, then downloads and checks the SHA-256 and size of each archive. It also accepts earlier releases that list only `pi-rust-ext`.
 It needs OpenSSL 3, `jq`, `shasum`, and `curl`.
 The macOS system `openssl` is LibreSSL. On macOS, use Homebrew `openssl@3`.

@@ -50,11 +50,30 @@ jobs:
       - name: Validate marketplace.json with the index generator
         run: cargo test --locked -p marketplace-index tests::repository_catalog_is_valid -- --exact
         timeout-minutes: 5
-      - run: bash -n scripts/verify-release.sh scripts/test-verify-release.sh
+      - run: for script in scripts/*.sh; do bash -n "$script" || exit 1; done
       - name: Verify a local signed release
         run: bash scripts/test-verify-release.sh
         timeout-minutes: 10
 
+  # Builds the extensions pinned in external/. Their code runs only in this job.
+  external:
+    name: external extensions
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --checkout
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Check the pins
+        run: cargo xtask external | tee "$RUNNER_TEMP/external.json"
+      - name: Build each extension and start it
+        timeout-minutes: 35
+        run: bash scripts/check-external.sh "$RUNNER_TEMP/external.json"
 
   # The real-pi tests again with the newest pi release, which most users run.
   real-pi:

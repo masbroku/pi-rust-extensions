@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 
-use crate::archives::{Archive, BINARIES, DEFAULT_BINARY, TARGETS};
+use crate::archives::{Archive, archive_keys};
+use crate::extension::build_extension;
+use crate::external::External;
 
 pub const REPOSITORY: &str = "yannelli/pi-rust-extensions";
 pub const SCHEMA_VERSION: u64 = 1;
@@ -15,22 +17,10 @@ const CATALOG_KEYS: [&str; 4] = [
     "minPiVersion",
     "extensions",
 ];
-const EXTENSION_KEYS: [&str; 9] = [
-    "npmParity",
-    "binary",
-    "name",
-    "displayName",
-    "description",
-    "version",
-    "args",
-    "cli",
-    "tags",
-];
-const COMMAND_KEYS: [&str; 5] = ["name", "flags", "usage", "description", "args"];
-
 /// Builds the schema v1 index. `version` is the workspace version; the tag must be `v<version>`.
 pub fn build_index(
     catalog: &Value,
+    externals: &[External],
     tag: &str,
     version: &str,
     archives: &[Archive],
@@ -70,7 +60,9 @@ pub fn build_index(
             "sha256": archive.sha256,
             "size": archive.size,
         });
-        let targets = binaries.entry(archive.binary).or_insert_with(Map::new);
+        let targets = binaries
+            .entry(archive.binary.as_str())
+            .or_insert_with(Map::new);
         if targets.insert(archive.target.to_string(), entry).is_some() {
             return Err(format!(
                 "duplicate archive for {} on {}",
@@ -79,7 +71,7 @@ pub fn build_index(
         }
     }
 
-    for (binary, target) in crate::archives::archive_keys() {
+    for (binary, target) in archive_keys(externals) {
         if !binaries
             .get(binary)
             .is_some_and(|targets| targets.contains_key(target))
@@ -94,10 +86,17 @@ pub fn build_index(
         .ok_or("marketplace.json: extensions must be an array")?;
     let mut names = BTreeSet::new();
     let mut npm_ports = BTreeSet::new();
+    let mut external_binaries = BTreeSet::new();
     let mut extensions = Vec::with_capacity(entries.len());
     for entry in entries {
-        let mut extension = build_extension(entry, version)?;
+        let mut extension = build_extension(entry, externals, version)?;
         let name = extension["name"].as_str().unwrap_or_default().to_string();
+        let binary = extension["binary"].as_str().unwrap_or_default();
+        if extension.get("source").is_some() && !external_binaries.insert(binary.to_string()) {
+            return Err(format!(
+                "{name}: another extension uses the binary {binary:?}"
+            ));
+        }
         if !names.insert(name.clone()) {
             return Err(format!("marketplace.json: duplicate extension {name:?}"));
         }
@@ -113,6 +112,16 @@ pub fn build_index(
             extension["npmParity"] = json!(specs);
         }
         extensions.push(extension);
+    }
+
+    if let Some(external) = externals
+        .iter()
+        .find(|external| !names.contains(&external.name))
+    {
+        return Err(format!(
+            "external extension {:?} is not in marketplace.json",
+            external.name
+        ));
     }
 
     Ok(json!({
@@ -156,109 +165,13 @@ pub fn render(index: &Value) -> String {
     text
 }
 
-fn build_extension(entry: &Value, version: &str) -> Result<Value, String> {
-    let entry = as_object(entry, "extension")?;
-    let name = entry
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    if !is_extension_name(name) {
-        return Err(format!("marketplace.json: invalid extension name {name:?}"));
-    }
-    let context = format!("extension {name:?}");
-    reject_unknown_keys(entry, &EXTENSION_KEYS, &context)?;
-    let display_name = required_string(entry, "displayName", &context)?;
-    let description = required_string(entry, "description", &context)?;
-    let extension_version = optional_string(entry, "version", &context)?.unwrap_or(version);
-    if !is_version(extension_version) {
-        return Err(format!("{context}: invalid version {extension_version:?}"));
-    }
-    let binary = optional_string(entry, "binary", &context)?.unwrap_or(DEFAULT_BINARY);
-    if !BINARIES.contains(&binary) {
-        return Err(format!("{context}: unknown binary {binary:?}"));
-    }
-    let args = match entry.get("args") {
-        None => vec![name.to_string()],
-        Some(value) => string_list(value, &context, "args")?,
-    };
-    if args.first().map(String::as_str) != Some(name) {
-        return Err(format!(
-            "{context}: args must start with the extension name"
-        ));
-    }
-    let tags = match entry.get("tags") {
-        None => Vec::new(),
-        Some(value) => string_list(value, &context, "tags")?,
-    };
-    let mut extension = json!({
-        "name": name,
-        "displayName": display_name,
-        "description": description,
-        "version": extension_version,
-        "binary": binary,
-        "args": args,
-        "tags": tags,
-        "platforms": TARGETS,
-    });
-    if let Some(cli) = entry.get("cli") {
-        let commands = cli
-            .as_array()
-            .ok_or_else(|| format!("{context}: cli must be an array"))?;
-        let commands: Result<Vec<Value>, String> = commands
-            .iter()
-            .map(|command| shell_command(command, name, &context))
-            .collect();
-        extension["cli"] = Value::Array(commands?);
-    }
-    Ok(extension)
-}
-
-/// A shell command that pi adds for the extension (`pi <name>` or `pi --<flag>`).
-fn shell_command(command: &Value, extension: &str, context: &str) -> Result<Value, String> {
-    let context = format!("{context}: cli");
-    let fields = as_object(command, &context)?;
-    reject_unknown_keys(fields, &COMMAND_KEYS, &context)?;
-    let is_word = |word: &str| {
-        word.len() <= 32
-            && word.starts_with(|c: char| c.is_ascii_lowercase())
-            && is_extension_name(word)
-    };
-    let name = optional_string(fields, "name", &context)?;
-    if let Some(name) = name.filter(|name| !is_word(name)) {
-        return Err(format!("{context}: invalid command name {name:?}"));
-    }
-    let flags = match fields.get("flags") {
-        None => Vec::new(),
-        Some(value) => string_list(value, &context, "flags")?,
-    };
-    if let Some(flag) = flags
-        .iter()
-        .find(|flag| !flag.strip_prefix("--").is_some_and(is_word))
-    {
-        return Err(format!("{context}: invalid flag {flag:?}"));
-    }
-    if name.is_none() && flags.is_empty() {
-        return Err(format!("{context}: a command needs a name or flags"));
-    }
-    required_string(fields, "description", &context)?;
-    optional_string(fields, "usage", &context)?;
-    let args = fields.get("args").unwrap_or(&Value::Null);
-    let args = string_list(args, &context, "args")?;
-    if args.first().map(String::as_str) != Some(extension) {
-        return Err(format!(
-            "{context}: args must start with the extension name"
-        ));
-    }
-    Ok(command.clone())
-}
-
-fn as_object<'a>(value: &'a Value, context: &str) -> Result<&'a Map<String, Value>, String> {
+pub fn as_object<'a>(value: &'a Value, context: &str) -> Result<&'a Map<String, Value>, String> {
     value
         .as_object()
         .ok_or_else(|| format!("{context}: expected a JSON object"))
 }
 
-fn reject_unknown_keys(
+pub fn reject_unknown_keys(
     object: &Map<String, Value>,
     known: &[&str],
     context: &str,
@@ -269,7 +182,7 @@ fn reject_unknown_keys(
     }
 }
 
-fn required_string<'a>(
+pub fn required_string<'a>(
     object: &'a Map<String, Value>,
     key: &str,
     context: &str,
@@ -279,7 +192,7 @@ fn required_string<'a>(
         .ok_or_else(|| format!("{context}: {key} is required"))
 }
 
-fn optional_string<'a>(
+pub fn optional_string<'a>(
     object: &'a Map<String, Value>,
     key: &str,
     context: &str,
@@ -291,7 +204,7 @@ fn optional_string<'a>(
     }
 }
 
-fn string_list(value: &Value, context: &str, key: &str) -> Result<Vec<String>, String> {
+pub fn string_list(value: &Value, context: &str, key: &str) -> Result<Vec<String>, String> {
     let invalid = || format!("{context}: {key} must be an array of non-empty strings");
     value
         .as_array()
