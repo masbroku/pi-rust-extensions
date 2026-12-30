@@ -14,6 +14,7 @@ mod tests;
 use std::process::ExitCode;
 
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 
 pub use state::ENTRY;
 
@@ -31,6 +32,13 @@ pub fn extension() -> Extension {
         })
         .command(actions::COMMAND, actions::COMMAND_HELP, move |args, ctx| {
             actions::run_command(command_app.clone(), args, ctx)
+        })
+        .completions(actions::COMMAND, |prefix, _host| async move {
+            let items = [
+                CompletionItem::new("clear").description("Remove the goal"),
+                CompletionItem::new("resume").description("Continue the goal"),
+            ];
+            Ok(complete_words(&prefix, items))
         });
     for name in ["session_start", "session_tree"] {
         let app = app.clone();

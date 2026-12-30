@@ -36,19 +36,7 @@ fn subcommands_are_the_handler_words() {
             "/agents does not match {name}"
         );
     }
-    for word in [
-        "runs",
-        "list",
-        "fleet",
-        "observe",
-        "bg",
-        "settings",
-        "schedules",
-        "workflows",
-        "enable",
-        "disable",
-        "eject",
-    ] {
+    for word in crate::complete::WORDS.map(str::trim_end) {
         assert!(
             subs.iter().any(|s| s == word),
             "{word} is completed but not described"

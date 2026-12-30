@@ -10,8 +10,8 @@ pub mod setup;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use pi_ext_sdk::CompletionItem;
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 
 use route::Router;
 
@@ -41,11 +41,9 @@ pub fn extension(router: Arc<Router>) -> Extension {
         move |args, ctx: CommandCtx| setup::run(router.clone(), args, ctx),
     )
     .completions("hybrid", |prefix: String, _host: Host| async move {
-        let items = SUBCOMMANDS
-            .iter()
-            .filter(|sub| sub.starts_with(prefix.trim()))
-            .map(|sub| CompletionItem::new(*sub))
-            .collect();
-        Ok(Some(items))
+        Ok(complete_words(
+            &prefix,
+            SUBCOMMANDS.map(CompletionItem::new),
+        ))
     })
 }

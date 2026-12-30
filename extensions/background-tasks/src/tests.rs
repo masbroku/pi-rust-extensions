@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use pi_ext_sdk::Key;
 
-use crate::command::parse_bg_args;
+use crate::command::{panel_items, parse_bg_args};
 use crate::panel::{Action, View};
 use crate::registry::{Registry, StartOptions, WidgetMode};
 use crate::task::{self, Status, Task, resolve_in};
@@ -269,4 +269,22 @@ fn panel_keys_need_double_x_to_stop() {
             .iter()
             .all(|l| pi_ext_sdk::style::visible_width(l) <= 30)
     );
+}
+
+#[test]
+fn completes_the_widget_views() {
+    let registry = Registry::default();
+    let values = |prefix: &str| -> Vec<String> {
+        let items = panel_items(&registry, prefix).unwrap_or_default();
+        items.into_iter().map(|item| item.value).collect()
+    };
+    assert_eq!(values("w"), ["widget "]);
+    assert_eq!(values("widget e"), ["widget expand"]);
+    for view in values("widget ") {
+        let argument = crate::command::widget_argument(&view).unwrap();
+        assert!(
+            ui::widget_mode_for(WidgetMode::Auto, 0, argument).is_ok(),
+            "{view}"
+        );
+    }
 }

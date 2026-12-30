@@ -1,8 +1,8 @@
 use std::fmt::Write;
 use std::path::Path;
 
-use pi_ext_sdk::CompletionItem;
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 
 use crate::config::{self, Config, FILE};
 use crate::rewrite::{self, Decision, Runtime};
@@ -21,12 +21,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
 ];
 
 pub fn complete(prefix: &str) -> Option<Vec<CompletionItem>> {
-    let items: Vec<_> = COMMANDS
+    let items = COMMANDS
         .iter()
-        .filter(|(name, _)| name.starts_with(prefix.trim()))
-        .map(|(name, help)| CompletionItem::new(*name).description(*help))
-        .collect();
-    (!items.is_empty()).then_some(items)
+        .map(|(name, help)| CompletionItem::new(*name).description(*help));
+    complete_words(prefix, items)
 }
 
 fn show(session: &Session) -> String {

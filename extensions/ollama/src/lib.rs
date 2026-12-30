@@ -13,8 +13,8 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use pi_ext_sdk::CompletionItem;
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 
 use client::Client;
 use discovery::{ModelInfo, discover, provider_config};
@@ -34,7 +34,7 @@ pub fn extension(env_host: Option<String>, initial: Option<(String, Vec<ModelInf
     if let Some(config) = declared {
         ext = ext.provider(PROVIDER, config);
     }
-    let start = ollama.clone();
+    let (start, listed) = (ollama.clone(), ollama.clone());
     ext.on("session_start", move |ev: EventCtx| {
         let ollama = start.clone();
         async move {
@@ -52,14 +52,28 @@ pub fn extension(env_host: Option<String>, initial: Option<(String, Vec<ModelInf
         "Manage local Ollama models: list, pull, delete, refresh, host",
         move |args, ctx: CommandCtx| panel::run(ollama.clone(), args, ctx),
     )
-    .completions("ollama", |prefix: String, _host: Host| async move {
-        let items = SUBCOMMANDS
-            .iter()
-            .filter(|sub| sub.starts_with(prefix.trim()))
-            .map(|sub| CompletionItem::new(*sub))
-            .collect();
-        Ok(Some(items))
+    .completions("ollama", move |prefix: String, _host: Host| {
+        let items = completions(&listed.models(), &prefix);
+        async move { Ok(items) }
     })
+}
+
+fn completions(models: &[ModelInfo], prefix: &str) -> Option<Vec<CompletionItem>> {
+    let mut items: Vec<CompletionItem> = SUBCOMMANDS
+        .iter()
+        .map(|sub| match *sub {
+            "pull" | "delete" | "show" | "host" => CompletionItem::new(format!("{sub} ")),
+            _ => CompletionItem::new(*sub),
+        })
+        .collect();
+    for action in ["delete", "show"] {
+        items.extend(
+            models
+                .iter()
+                .map(|model| CompletionItem::new(format!("{action} {}", model.tag.name))),
+        );
+    }
+    complete_words(prefix, items)
 }
 
 /// Discovery against the global host, bounded so pi does not wait on a stopped Ollama.
@@ -84,4 +98,27 @@ pub fn main() -> ExitCode {
     let env_host = std::env::var("OLLAMA_HOST").ok();
     let initial = startup_discovery(env_host.clone());
     extension(env_host, initial).run()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use client::Tag;
+
+    #[test]
+    fn completes_the_installed_models() {
+        let tag = Tag {
+            name: "qwen3:8b".into(),
+            ..Tag::default()
+        };
+        let models = [ModelInfo::new(tag, None)];
+        let values = |prefix: &str| -> Vec<String> {
+            let items = completions(&models, prefix).unwrap_or_default();
+            items.into_iter().map(|item| item.value).collect()
+        };
+        assert_eq!(values("de"), ["delete "]);
+        assert_eq!(values("delete "), ["delete qwen3:8b"]);
+        assert_eq!(values("show q"), ["show qwen3:8b"]);
+        assert_eq!(values("pull "), Vec::<String>::new());
+    }
 }

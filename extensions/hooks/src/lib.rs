@@ -22,8 +22,8 @@ use std::future::Future;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use pi_ext_sdk::CompletionItem;
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 
 pub use paths::Paths;
 use runtime::{Runtime, TRUST_ALL_FLAG};
@@ -131,6 +131,13 @@ pub fn extension(paths: Paths) -> Extension {
         "Enter a new worktree (WorktreeCreate hooks), or `exit` to remove it (WorktreeRemove)",
         move |args, ctx: CommandCtx| events::worktree::command(worktree_rt.clone(), args, ctx),
     );
+    ext = ext.completions("worktree", |prefix, _host| async move {
+        let items = [
+            CompletionItem::new("exit ").description("Leave and remove this worktree"),
+            CompletionItem::new("exit --force").description("Discard its changes too"),
+        ];
+        Ok(complete_words(&prefix, items))
+    });
     let add_dir_rt = rt.clone();
     ext = ext.command(
         "add-dir",

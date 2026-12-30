@@ -20,6 +20,7 @@ pub mod widget;
 use std::process::ExitCode;
 
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 
 use crate::config::{COLLAPSE_KEY_OFF, Config};
 use crate::replay::TOOL_NAME;
@@ -119,6 +120,10 @@ pub fn extension(config: Config, scope: Option<String>) -> Extension {
     let s = store.clone();
     ext = ext.command("todos", COMMAND, move |args, ctx: CommandCtx| {
         command(s.clone(), args, ctx.host().clone())
+    });
+    ext = ext.completions("todos", |prefix, _host| async move {
+        let list = CompletionItem::new("list").description("Show the todos as text");
+        Ok(complete_words(&prefix, [list]))
     });
     if config.collapse_key != COLLAPSE_KEY_OFF {
         let s = store.clone();

@@ -6,6 +6,7 @@
 pub mod access;
 pub mod accounts;
 pub mod commands;
+mod complete;
 pub mod config;
 #[cfg(test)]
 mod describe;
@@ -133,6 +134,7 @@ pub fn extension(state: Arc<State>) -> Extension {
     );
     let s13 = state.clone();
     let s14 = state.clone();
+    let s15 = state.clone();
     let (s7, s8, s9, s10, s11, s12) = (
         state.clone(),
         state.clone(),
@@ -149,8 +151,9 @@ pub fn extension(state: Arc<State>) -> Extension {
         "Subscription router: the menu (default), status, refresh, reset, accounts, profiles, add, indicator",
         move |args, ctx| commands::router(s2.clone(), args, ctx),
     )
-    .completions("router", |prefix, _host| async move {
-        Ok(commands::completions(&prefix))
+    .completions("router", move |prefix, _host| {
+        let items = complete::completions(&s15, &prefix);
+        async move { Ok(items) }
     })
     .command(
         "codex-status",

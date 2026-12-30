@@ -20,6 +20,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 use serde::Deserialize;
 use tokio::sync::Mutex;
 
@@ -28,6 +29,23 @@ pub(crate) struct State {
     remote: Mutex<Option<String>>,
     warned: AtomicBool,
     edits: Mutex<()>,
+}
+
+fn completions(config: &config::Config, prefix: &str) -> Option<Vec<CompletionItem>> {
+    let actions = [
+        ("remote", "Run bash on a profile"),
+        ("connect", "Open a connection"),
+        ("disconnect", "Close a connection"),
+        ("test", "Check a profile"),
+    ];
+    let mut items = vec![CompletionItem::new("off").description("Run bash locally")];
+    for (action, help) in actions {
+        items.push(CompletionItem::new(format!("{action} ")).description(help));
+        items.extend(config.profiles.iter().map(|(name, profile)| {
+            CompletionItem::new(format!("{action} {name}")).description(&profile.host)
+        }));
+    }
+    complete_words(prefix, items)
 }
 
 #[derive(Deserialize)]
@@ -150,6 +168,11 @@ pub fn extension() -> Extension {
         .command("ssh", "Manage SSH profiles and remote bash mode", move |args, ctx| {
             let state = menu.clone();
             async move { ui::manage(&state, &args, ctx).await }
+        })
+        .completions("ssh", |prefix, host| async move {
+            // The commands warn about an untrusted project config. Typing does not.
+            let config = config::load(&host, &AtomicBool::new(true)).await?;
+            Ok(completions(&config, &prefix))
         })
         .on("tool_call", move |ctx: EventCtx| {
             let state = routing.clone();

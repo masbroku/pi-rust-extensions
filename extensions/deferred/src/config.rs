@@ -31,6 +31,8 @@ pub enum Mode {
 }
 
 impl Mode {
+    pub const ALL: [Mode; 5] = [Self::On, Self::Names, Self::Deferred, Self::User, Self::Off];
+
     pub fn parse(text: &str) -> Option<Self> {
         Some(match text.trim().to_ascii_lowercase().as_str() {
             "on" | "load" | "eager" => Self::On,

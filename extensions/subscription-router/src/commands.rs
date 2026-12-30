@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
+use pi_ext_sdk::NotifyType;
 use pi_ext_sdk::prelude::*;
-use pi_ext_sdk::{CompletionItem, NotifyType};
 
 use crate::config::ModelRef;
 use crate::family::{Family, parse_provider};
@@ -50,15 +50,6 @@ pub const ACTIONS: [(&str, &str); 13] = [
         "remove an account without dialogs: remove <provider> --yes",
     ),
 ];
-
-pub fn completions(prefix: &str) -> Option<Vec<CompletionItem>> {
-    let items: Vec<CompletionItem> = ACTIONS
-        .iter()
-        .filter(|(name, _)| name.starts_with(prefix.trim()))
-        .map(|(name, description)| CompletionItem::new(*name).description(*description))
-        .collect();
-    (!items.is_empty()).then_some(items)
-}
 
 /// The `/router status` text: usage per provider, profile forecasts, and the last decisions.
 pub async fn status_report(host: &Host, state: &Arc<State>, refresh: bool) -> String {

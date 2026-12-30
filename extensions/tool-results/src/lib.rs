@@ -142,8 +142,8 @@ pub fn extension() -> Extension {
             "Tool result shrinking: settings, rules, and stats (status, preview, stats, list, purge, reset)",
             move |args, ctx| commands::run(s5.clone(), args, ctx),
         )
-        .completions(NAME, |prefix, _host| async move {
-            Ok(commands::complete(&prefix))
+        .completions(NAME, |prefix, host| async move {
+            Ok(commands::complete(&results::store_of(&host), &prefix))
         })
         .on_shutdown(move |host: Host| {
             let state = state.clone();
