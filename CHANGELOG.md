@@ -2,6 +2,16 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.56] - 2026-12-30
+
+### Added
+
+- **telnyx:** add external extension ([5e2988c](https://github.com/yannelli/pi-rust-extensions/commit/5e2988c60c43c6b65edf57b68627d328eb98b48d))
+
+### Fixed
+
+- **marketplace:** skip external entries in build script ([0a821ef](https://github.com/yannelli/pi-rust-extensions/commit/0a821efab81c1f69000dc6321c17da14ef0319c4))
+
 ## [0.5.55] - 2026-12-30
 
 ### Added
