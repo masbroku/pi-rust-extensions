@@ -34,7 +34,7 @@ env:
 jobs:
   plan:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
+    runs-on: zipline
     timeout-minutes: 15
     permissions:
       contents: write
@@ -115,7 +115,7 @@ jobs:
   test:
     needs: plan
     if: needs.plan.outputs.release == 'true'
-    runs-on: ubuntu-latest
+    runs-on: zipline
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -221,7 +221,7 @@ jobs:
   external:
     needs: plan
     if: needs.plan.outputs.release == 'true'
-    runs-on: ubuntu-latest
+    runs-on: zipline
     timeout-minutes: 10
     outputs:
       catalog: ${{ steps.external.outputs.catalog }}
@@ -244,7 +244,7 @@ jobs:
   # builds can reach the artifacts of this run, but not the outputs of another job.
   checksums:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: zipline
     timeout-minutes: 5
     permissions: {}
     outputs:
@@ -323,7 +323,7 @@ jobs:
     if: >-
       !cancelled() && needs.external.result == 'success' && needs.checksums.result == 'success'
       && (needs.build-external.result == 'success' || needs.build-external.result == 'skipped')
-    runs-on: ubuntu-latest
+    runs-on: zipline
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -375,7 +375,7 @@ jobs:
     needs: [plan, index]
     if: ${{ !cancelled() && needs.index.result == 'success' && needs.plan.outputs.publish == 'true' }}
     environment: release
-    runs-on: ubuntu-latest
+    runs-on: zipline
     timeout-minutes: 5
     permissions: {}
     steps:
@@ -411,7 +411,7 @@ jobs:
   publish:
     needs: [plan, external, index, sign]
     if: ${{ !cancelled() && needs.sign.result == 'success' && needs.plan.outputs.publish == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: zipline
     timeout-minutes: 10
     permissions:
       contents: write
