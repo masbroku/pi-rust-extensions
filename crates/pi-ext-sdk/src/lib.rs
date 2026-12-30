@@ -2,6 +2,7 @@
 
 pub mod activity;
 mod bus;
+mod complete;
 mod ctx;
 pub mod describe;
 mod dispatch;
@@ -34,6 +35,7 @@ pub mod test_util;
 pub mod theme;
 
 pub use bus::Subscription;
+pub use complete::complete_words;
 pub use ctx::{CommandCtx, EventCtx, ToolCtx};
 pub use error::{Error, Result, code};
 pub use extension::Extension;

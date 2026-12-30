@@ -53,7 +53,7 @@ pub fn main() -> ExitCode {
 | `Extension::new(name)` | Starts the builder. |
 | `.tool(ToolSpec, \|args: A, ctx: ToolCtx\| async { Ok(R) })` | Adds a tool. `A` is a serde type or `Value`. `R` is `ToolResult`, `String`, or `&str`. Bad arguments answer `-32602`. `ToolResult::terminate()` ends the agent loop after the tool batch when every result of the batch sets it. |
 | `.command(name, description, \|args: String, ctx: CommandCtx\| ...)` | Adds a slash command. `args` is the text after the name. |
-| `.completions(name, \|prefix, host\| ...)` | Adds argument completions to a command that you added before. |
+| `.completions(name, \|prefix, host\| ...)` | Adds argument completions to a command that you added before. `complete_words(&prefix, items)` offers them one word at a time. |
 | `.shortcut(key, description, \|ctx: CommandCtx\| ...)` | Adds a shortcut such as `ctrl+shift+t`. |
 | `.flag(FlagSpec::boolean("plan").default(false))` | Adds a CLI flag. |
 | `.description(include_str!("../describe.json"))` | The command usages and settings documents of `--describe`, as the JSON of a `Description` built in a test-only module (`Description::new().usage("set", Usage::new().arg(Arg::text("value"))).settings(Settings::file("settings", "ext/<name>.json", Schema::object().prop(..)))`). `describe::assert_current` keeps the file current. Only `--describe` parses it; pi never sees it. See `docs/describe.md`. |
