@@ -88,7 +88,7 @@ async fn mode_ask_allow_always_saves_to_the_chosen_scope() {
     let selects = ui.methods("ui.select");
     assert_eq!(
         selects[0]["options"],
-        json!(["Allow once", "Allow always", "Deny", "Deny with a reason"])
+        json!(["Allow once", "Allow for this session", "Allow always", "Deny", "Deny with a reason"])
     );
     assert!(
         selects[0]["title"]
@@ -262,8 +262,38 @@ async fn an_ask_rule_asks_every_time_and_wins_over_pi_allow_rules() {
     let selects = ui.methods("ui.select");
     assert_eq!(
         selects[0]["options"],
-        json!(["Allow once", "Deny", "Deny with a reason"])
+        json!(["Allow once", "Allow for this session", "Deny", "Deny with a reason"])
     );
+    host.finish().await.unwrap();
+}
+
+#[tokio::test]
+async fn allow_for_this_session_stops_repeated_asks_without_saving() {
+    let fx = fx();
+    write(
+        &fx.agent.join("ext/permissions.json"),
+        r#"{"ask": ["Bash(curl *)"]}"#,
+    );
+    let mut host = start(&fx).await;
+    let mut ui = Ui::default();
+    ui.selects.push_back(json!("Allow for this session"));
+    let result = bash(&mut host, 1, "curl x", ctx(&fx, true, false), &mut ui).await;
+    assert_eq!(blocked(&result), None);
+    let selects = ui.methods("ui.select");
+    assert_eq!(
+        selects[0]["options"],
+        json!(["Allow once", "Allow for this session", "Deny", "Deny with a reason"])
+    );
+    assert!(!fx.agent.join("ext/permissions.json").read_to_string().unwrap().contains("Bash(curl x)"));
+    let mut again = Ui::default();
+    let result = bash(&mut host, 2, "curl x", ctx(&fx, true, false), &mut again).await;
+    assert_eq!(blocked(&result), None);
+    assert!(again.methods("ui.select").is_empty());
+    let mut other = Ui::default();
+    other.selects.push_back(json!("Allow once"));
+    let result = bash(&mut host, 3, "curl y", ctx(&fx, true, false), &mut other).await;
+    assert_eq!(blocked(&result), None);
+    assert_eq!(other.methods("ui.select").len(), 1);
     host.finish().await.unwrap();
 }
 

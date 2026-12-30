@@ -5,10 +5,12 @@ use pi_ext_sdk::prelude::*;
 use crate::evaluate::{Call, Verdict, suggestions};
 use crate::load::Loaded;
 use crate::rules::{Decision, Rule};
+use crate::session::SharedSession;
 use crate::settings::{self, Scope};
 
 pub const ALLOW_ONCE: &str = "Allow once";
 pub const ALLOW_ALWAYS: &str = "Allow always";
+pub const ALLOW_SESSION: &str = "Allow for this session";
 pub const DENY: &str = "Deny";
 pub const DENY_REASON: &str = "Deny with a reason";
 pub const USER_DENIED: &str = "The user denied this tool call.";
@@ -45,6 +47,7 @@ pub async fn ask(
     verdict: &Verdict,
     call: &Call<'_>,
     mode: Option<&str>,
+    session: &SharedSession,
 ) -> Result<EventReply> {
     let asked_by = match (&verdict.rule, mode) {
         (Some(rule), _) if rule.decision == Decision::Ask => {
@@ -60,11 +63,27 @@ pub async fn ask(
     }
     let title = format!("Allow this call?\n{}\nAsked by {asked_by}", summary(call));
     let options: &[&str] = if mode.is_some() && verdict.decision.is_none() {
-        &[ALLOW_ONCE, ALLOW_ALWAYS, DENY, DENY_REASON]
+        &[ALLOW_ONCE, ALLOW_SESSION, ALLOW_ALWAYS, DENY, DENY_REASON]
     } else {
-        &[ALLOW_ONCE, DENY, DENY_REASON]
+        &[ALLOW_ONCE, ALLOW_SESSION, DENY, DENY_REASON]
     };
     let choice = host.select(&title, options).await?;
+    if choice.as_deref() == Some(ALLOW_SESSION) {
+        let rules = suggestions(verdict, call.tool);
+        let rules = if rules.is_empty() {
+            suggestions(&Verdict {
+                decision: Some(Decision::Ask),
+                ..verdict.clone()
+            }, call.tool)
+        } else {
+            rules
+        };
+        let mut state = session.lock().expect("permissions session");
+        for rule in &rules {
+            state.allow(rule, call.cwd);
+        }
+        return Ok(EventReply::none());
+    }
     if choice.as_deref() == Some(ALLOW_ALWAYS) {
         let rules = suggestions(verdict, call.tool);
         if save_always(host, loaded, &rules).await? {

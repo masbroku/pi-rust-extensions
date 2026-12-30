@@ -16,6 +16,7 @@ mod pattern;
 mod requirements;
 mod rules;
 mod settings;
+mod session;
 mod shell;
 mod ui;
 mod wrappers;
@@ -33,6 +34,7 @@ pub use paths::Paths;
 use evaluate::{Call, evaluate};
 use load::{Env, load};
 use mode::{Mode, Outcome};
+use session::SharedSession;
 use rules::Decision;
 
 fn env_for<'a>(paths: &'a Paths, host: &Host, snap: &Snapshot) -> Env<'a> {
@@ -44,9 +46,14 @@ fn env_for<'a>(paths: &'a Paths, host: &Host, snap: &Snapshot) -> Env<'a> {
     }
 }
 
-async fn tool_call(paths: Arc<Paths>, ev: EventCtx) -> Result<EventReply> {
+async fn tool_call(paths: Arc<Paths>, session: Arc<SharedSession>, ev: EventCtx) -> Result<EventReply> {
     let event: ToolCallEvent = ev.event_as()?;
     let (host, snap) = (ev.host(), ev.snapshot());
+    let session_rules = {
+        let mut state = session.lock().expect("permissions session");
+        state.sync(snap.session_id.as_deref());
+        state.rules().to_vec()
+    };
     let env = env_for(&paths, host, snap);
     let loaded = load(&env);
     if let Some(reason) = loaded.blocked() {
@@ -63,10 +70,17 @@ async fn tool_call(paths: Arc<Paths>, ev: EventCtx) -> Result<EventReply> {
     if let (Some(Decision::Deny), Some(rule)) = (verdict.decision, &verdict.rule) {
         return Ok(EventReply::block(ask::deny_reason(rule)));
     }
+    let session_allows = matches!(
+        evaluate(&session_rules, &call).decision,
+        Some(Decision::Allow)
+    );
     match fence::check(&loaded, &call, &verdict) {
         Some(guards::Guard::Deny(reason)) => return Ok(EventReply::block(reason)),
         Some(guards::Guard::Ask(reason)) => return ask::ask_protected(host, &call, &reason).await,
         None => {}
+    }
+    if session_allows {
+        return Ok(EventReply::none());
     }
     let mode = loaded.mode.as_ref();
     let dont_ask = mode.is_some_and(|(m, _)| *m == Mode::DontAsk);
@@ -75,11 +89,13 @@ async fn tool_call(paths: Arc<Paths>, ev: EventCtx) -> Result<EventReply> {
             "{} Claude dontAsk mode denies calls that would ask.",
             ask::deny_reason(rule)
         ))),
-        (Some(Decision::Ask), _) => ask::ask(host, &loaded, &verdict, &call, None).await,
+        (Some(Decision::Ask), _) => {
+            ask::ask(host, &loaded, &verdict, &call, None, &session).await
+        }
         (Some(Decision::Allow), _) => Ok(EventReply::none()),
         _ => match mode.map(|(m, label)| (mode::decide(*m, &call, &verdict), label)) {
             Some((Outcome::Ask, label)) => {
-                ask::ask(host, &loaded, &verdict, &call, Some(label)).await
+                ask::ask(host, &loaded, &verdict, &call, Some(label), &session).await
             }
             Some((Outcome::Deny(reason), _)) => Ok(EventReply::block(reason)),
             _ => Ok(EventReply::none()),
@@ -87,7 +103,12 @@ async fn tool_call(paths: Arc<Paths>, ev: EventCtx) -> Result<EventReply> {
     }
 }
 
-async fn session_start(paths: Arc<Paths>, ev: EventCtx) -> Result<EventReply> {
+async fn session_start(
+    paths: Arc<Paths>,
+    session: Arc<SharedSession>,
+    ev: EventCtx,
+) -> Result<EventReply> {
+    session.lock().expect("permissions session").clear();
     let loaded = load(&env_for(&paths, ev.host(), ev.snapshot()));
     for note in &loaded.notes {
         pi_ext_sdk::warn!("permissions: {note}");
@@ -97,13 +118,15 @@ async fn session_start(paths: Arc<Paths>, ev: EventCtx) -> Result<EventReply> {
 
 pub fn extension(paths: Paths) -> Extension {
     let paths = Arc::new(paths);
+    let session = Arc::new(session::new());
     let (call_paths, start_paths, command_paths) = (paths.clone(), paths.clone(), paths);
+    let (call_session, start_session) = (session.clone(), session);
     Extension::new("permissions")
         .on("tool_call", move |ev: EventCtx| {
-            tool_call(call_paths.clone(), ev)
+            tool_call(call_paths.clone(), call_session.clone(), ev)
         })
         .on("session_start", move |ev: EventCtx| {
-            session_start(start_paths.clone(), ev)
+            session_start(start_paths.clone(), start_session.clone(), ev)
         })
         .command(
             "permissions",

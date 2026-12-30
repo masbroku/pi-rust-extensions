@@ -78,9 +78,10 @@ Panel keys: up/down move, `a` adds a pi rule (Claude syntax, then deny, ask, or 
 
 ## Ask dialog
 
-`ui.select` with `Allow once`, `Deny`, and `Deny with a reason`, plus `Allow always` when the mode asks (an ask rule wins over every allow rule, so a saved rule would not stop it):
+`ui.select` with `Allow once`, `Allow for this session`, `Deny`, and `Deny with a reason`, plus `Allow always` when the mode asks (an ask rule wins over every allow rule, so a saved rule would not stop it):
 
 - `Allow once` runs the call.
+- `Allow for this session` remembers the suggested allow rule until the session changes, so the same call does not ask again. It does not write a file.
 - `Allow always` shows a second select, `Save to global (<file>)` or `Save to project (<file>)`, with the current scope first (global only in untrusted projects). It writes one allow rule per part that no allow rule covered (`Bash(<command>)`, `Edit(//<path>)`, `Read(//<path>)`, `WebFetch(domain:<host>)`, or the tool name), then runs the call. Closing the second select denies the call. A saved `Bash(<command>)` rule keeps any `*` in the command, and `*` in a rule is a wildcard. With the `pi` source off, saved rules do not load and the rule asks again.
 - `Deny` blocks with "The user denied this tool call." `Deny with a reason` asks for text and adds it to the reason.
 - Without a UI (print and JSON modes) an ask blocks the call with a reason.
