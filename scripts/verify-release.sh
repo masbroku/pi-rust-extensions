@@ -76,10 +76,14 @@ jq -e --arg pattern "$semver" \
   '.minPiVersion | if type == "string" then test($pattern) else false end' "$index" > /dev/null \
   || die "minPiVersion is not a SemVer string: $(jq -c '.minPiVersion' "$index")"
 
-# Legacy releases only have pi-rust-ext. Validate every key before it reaches the shell.
+# Legacy releases only have pi-rust-ext. Extensions with a source have a binary of their own.
+# Validate every key before it reaches the shell.
 binaries="$(jq -er '
-  .binaries | select(type == "object" and has("pi-rust-ext"))
-  | keys | select(all(.[]; . == "pi-rust-ext" or . == "pi-rust-ext-extra")) | .[]
+  [.extensions[] | select(.source != null) | .binary] as $external
+  | .binaries | select(type == "object" and has("pi-rust-ext"))
+  | keys | select(all(.[]; . as $name | . == "pi-rust-ext" or . == "pi-rust-ext-extra" or (
+      test("\\A[a-z0-9][a-z0-9-]*\\z") and (startswith("pi-rust-ext") | not) and any($external[]; . == $name)
+    ))) | .[]
 ' "$index")" || die "missing or invalid binary name in index"
 jq -e '
   .binaries as $groups | .extensions | type == "array" and all(.[];
@@ -87,10 +91,21 @@ jq -e '
   )
 ' "$index" > /dev/null || die "extension references a missing or invalid binary"
 
+jq -e 'all(.extensions[] | select(.source != null);
+    (.source.repository | type == "string" and test("\\Ahttps://[^\\s]+\\z"))
+    and (.source.commit | type == "string" and test("\\A[0-9a-f]{40}\\z")))' "$index" > /dev/null \
+  || die "extension has an invalid source"
+
 for binary in $binaries; do
-  jq -e --arg b "$binary" '.binaries[$b] | type == "object" and length == 5' "$index" > /dev/null \
-    || die "$binary: index does not list 5 targets"
-  for target in $TARGETS; do
+  targets="$(jq -r --arg b "$binary" \
+    '[.extensions[] | select(.binary == $b and .source != null) | .platforms[]] | join(" ")' "$index")"
+  targets="${targets:-$TARGETS}"
+  count="$(wc -w <<< "$targets" | tr -d ' ')"
+  jq -e --arg b "$binary" --argjson count "$count" \
+    '.binaries[$b] | type == "object" and length == $count' "$index" > /dev/null \
+    || die "$binary: index does not list $count targets"
+  for target in $targets; do
+    [[ " $TARGETS " == *" $target "* ]] || die "$binary: unknown target $target"
     case "$target" in
       *-windows-*) name="$binary-$target.zip" ;;
       *) name="$binary-$target.tar.gz" ;;
