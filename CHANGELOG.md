@@ -2,6 +2,18 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.57] - 2026-12-30
+
+### Added
+
+- complete extension command arguments ([40b813a](https://github.com/yannelli/pi-rust-extensions/commit/40b813a42e8052cdc558d4a2e3d83e4c731d5a2a))
+- **subscription-router:** complete /router arguments ([48b5a55](https://github.com/yannelli/pi-rust-extensions/commit/48b5a55791bbc754de9e9804aefc58ed33b80a03))
+- **sdk:** add word completions ([8985490](https://github.com/yannelli/pi-rust-extensions/commit/8985490bee5d3878200c7a397e609f6fd7cf1ccc))
+
+### Fixed
+
+- stop completing finished words ([2649489](https://github.com/yannelli/pi-rust-extensions/commit/26494895e04ecce2a79c6e997015777c89f67977))
+
 ## [0.5.56] - 2026-12-30
 
 ### Added
