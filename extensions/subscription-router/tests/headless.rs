@@ -124,3 +124,50 @@ async fn remove_needs_yes_and_only_takes_router_accounts() {
     assert!(!stored.contains("openai-codex-2"), "{stored}");
     host.finish().await.unwrap();
 }
+
+/// The values `/router <prefix>` completes to.
+async fn complete(host: &mut TestHost, id: u64, prefix: &str) -> Vec<String> {
+    let params = json!({ "name": "router", "prefix": prefix });
+    host.request(id, "command.complete", params).await;
+    let (reply, _) = host.serve_until(id, |_, _| Value::Null).await;
+    let items = reply["result"].as_array().cloned().unwrap_or_default();
+    items
+        .iter()
+        .filter_map(|item| item["value"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[tokio::test]
+async fn completes_accounts_and_families() {
+    let accounts = json!({ "version": 1, "accounts": {
+        "anthropic-2": { "type": "pi" }, "openai-codex-3": { "type": "pi" }
+    } });
+    let (mut host, _dir) = host("router-complete", Some(accounts)).await;
+    let cases: [(&str, &[&str]); 12] = [
+        ("us", &["use "]),
+        ("use ", &["use claude ", "use codex "]),
+        (
+            "use claude ",
+            &["use claude auto", "use claude 1", "use claude 2"],
+        ),
+        ("use codex 3", &["use codex 3"]),
+        ("policy ", &["policy claude", "policy codex"]),
+        ("resets ", &["resets 1", "resets 3"]),
+        ("login ", &["login start ", "login finish "]),
+        (
+            "login start c",
+            &["login start claude", "login start codex"],
+        ),
+        (
+            "remove ",
+            &["remove anthropic-2 ", "remove openai-codex-3 "],
+        ),
+        ("remove anthropic-2 ", &["remove anthropic-2 --yes"]),
+        ("status ", &[]),
+        ("use gemini ", &[]),
+    ];
+    for (id, (prefix, expected)) in cases.into_iter().enumerate() {
+        let values = complete(&mut host, 100 + id as u64, prefix).await;
+        assert_eq!(values, expected, "/router {prefix}");
+    }
+}

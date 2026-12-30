@@ -26,9 +26,9 @@ use crate::state::{State, lock};
 const LOGIN_TTL_MS: i64 = 30 * 60_000;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-struct Pending {
-    family: Family,
-    slot: u32,
+pub(crate) struct Pending {
+    pub(crate) family: Family,
+    pub(crate) slot: u32,
     verifier: String,
     state: String,
     created: i64,
@@ -46,7 +46,7 @@ fn family_of(word: &str) -> Option<Family> {
     }
 }
 
-fn pending_logins(state: &State) -> Vec<(String, Pending)> {
+pub(crate) fn pending_logins(state: &State) -> Vec<(String, Pending)> {
     let Ok(entries) = std::fs::read_dir(logins_dir(state)) else {
         return Vec::new();
     };
