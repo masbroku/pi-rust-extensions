@@ -2,6 +2,13 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.55] - 2026-12-30
+
+### Added
+
+- **marketplace:** build external extensions ([a6b8fe7](https://github.com/yannelli/pi-rust-extensions/commit/a6b8fe78943ea88e5c0bec94891f7366ed930637))
+- **marketplace:** index external extensions ([b5098c6](https://github.com/yannelli/pi-rust-extensions/commit/b5098c61aafad7edb449f7d86354615fa71c9a6b))
+
 ## [0.5.54] - 2026-12-30
 
 ### Added
