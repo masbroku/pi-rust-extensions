@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 pub mod catalog;
 mod commands;
+mod complete;
 pub mod config;
 #[cfg(test)]
 mod describe;
@@ -256,7 +257,7 @@ async fn before_agent_start(state: Shared, ev: EventCtx) -> Result<EventReply> {
 pub fn extension() -> Extension {
     let state: Shared = Arc::default();
     let (s1, s2, s3, s4) = (state.clone(), state.clone(), state.clone(), state.clone());
-    let (s5, s6) = (state.clone(), state);
+    let (s5, s6, s7) = (state.clone(), state.clone(), state);
     Extension::new("deferred")
         .on("session_start", move |ev| session_start(s1.clone(), ev))
         .on("before_agent_start", move |ev| {
@@ -269,6 +270,10 @@ pub fn extension() -> Extension {
         })
         .command("deferred", commands::DESCRIPTION, move |args, ctx| {
             commands::run(s4.clone(), args, ctx)
+        })
+        .completions("deferred", move |prefix, _host| {
+            let items = complete::completions(&lock(&s7), &prefix);
+            async move { Ok(items) }
         })
 }
 

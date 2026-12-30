@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 use tokio::sync::OnceCell;
 
 pub mod agents;
@@ -81,6 +82,13 @@ pub fn extension() -> Extension {
             "Print and copy observational memory content (visible by default, full for recorded memory)",
             view_command,
         )
+        .completions("om:view", |prefix, _host| async move {
+            let items = [
+                CompletionItem::new("visible").description("Memory in the current context"),
+                CompletionItem::new("full").description("All recorded memory"),
+            ];
+            Ok(complete_words(&prefix, items))
+        })
         .on("agent_start", move |ev: EventCtx| {
             hooks::launch_consolidation(launch.clone(), &ev);
             async { Ok(()) }

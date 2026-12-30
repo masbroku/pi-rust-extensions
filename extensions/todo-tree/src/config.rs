@@ -72,15 +72,35 @@ impl Config {
 
     /// One `key: value` line per setting, keyed as in the settings file.
     pub fn summary(&self) -> String {
-        self.fields()
+        self.values()
             .into_iter()
-            .map(|(key, value)| match value {
-                Value::Bool(on) => format!("{key}: {}", if on { "on" } else { "off" }),
-                Value::String(text) => format!("{key}: {text}"),
-                other => format!("{key}: {other}"),
-            })
+            .map(|(key, value)| format!("{key}: {value}"))
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// Every setting and its value as text.
+    pub fn values(&self) -> Vec<(String, String)> {
+        self.fields()
+            .into_iter()
+            .map(|(key, value)| {
+                let text = match value {
+                    Value::Bool(on) => if on { "on" } else { "off" }.to_owned(),
+                    Value::String(text) => text,
+                    other => other.to_string(),
+                };
+                (key, text)
+            })
+            .collect()
+    }
+
+    /// The values [`Self::set`] accepts for `key`; empty when it takes a number.
+    pub fn choices(&self, key: &str) -> &'static [&'static str] {
+        match self.fields().get(key) {
+            Some(Value::Bool(_)) => &["on", "off"],
+            Some(Value::String(_)) => &["nextTurn", "nextItem", "off"],
+            _ => &[],
+        }
     }
 
     /// The settings with `key` changed to `value`, within the same limits as the file.

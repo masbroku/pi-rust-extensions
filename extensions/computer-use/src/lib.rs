@@ -3,6 +3,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 use serde::de::DeserializeOwned;
 
 mod act;
@@ -144,6 +145,10 @@ pub fn extension() -> Extension {
         "Show pi-computer-use configuration; `/computer-use setup` checks tools and permissions",
         move |args, ctx| command(command_rt.clone(), args, ctx),
     )
+    .completions("computer-use", |prefix, _host| async move {
+        let setup = CompletionItem::new("setup").description("Check tools and permissions");
+        Ok(complete_words(&prefix, [setup]))
+    })
     .on_shutdown(move |_host: Host| {
         let rt = rt.clone();
         async move {

@@ -15,6 +15,7 @@ pub mod bus;
 pub mod call;
 pub mod command;
 mod commands;
+mod complete;
 pub mod config;
 pub mod context;
 pub mod defaults;
@@ -157,21 +158,7 @@ fn build(app: App) -> Extension {
         )
         .completions("agents", move |prefix: String, host: Host| {
             let app = complete_app.clone();
-            async move {
-                let words = ["runs", "list", "fleet", "observe", "bg", "settings", "schedules", "workflows", "enable", "disable", "eject"];
-                let names = app.agents(&host).into_iter().map(|a| a.name);
-                let handles = app.runs.all().into_iter().map(|r| r.handle);
-                let items = words
-                    .iter()
-                    .map(|w| (*w).to_owned())
-                    .chain(ui::has_background(&host).await?.then(|| "background".to_owned()))
-                    .chain(names)
-                    .chain(handles)
-                    .filter(|item| item.starts_with(prefix.trim()))
-                    .map(pi_ext_sdk::CompletionItem::new)
-                    .collect();
-                Ok(Some(items))
-            }
+            async move { complete::completions(&app, &host, &prefix).await }
         })
         .shortcut(FLEET_KEY, "Subagents: focus the fleet", move |ctx: CommandCtx| {
             let app = fleet_app.clone();

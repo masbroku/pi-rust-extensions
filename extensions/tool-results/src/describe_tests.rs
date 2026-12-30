@@ -22,15 +22,11 @@ fn the_extension_describes_valid_settings_and_usage() {
     assert!(doc["commands"][0]["usage"]["panel"].as_bool().unwrap());
 }
 
-/// Source of truth: the `/tool-results` completions (`commands::complete`), whose words the
+/// Source of truth: the `/tool-results` completions (`commands::SUBCOMMANDS`), whose words the
 /// `match` of `commands::run` handles.
 #[test]
 fn subcommands_match_the_completions() {
-    let completions: Vec<String> = crate::commands::complete("")
-        .unwrap()
-        .into_iter()
-        .map(|c| c.value)
-        .collect();
+    let completions = crate::commands::SUBCOMMANDS.map(|(value, _)| value);
     let mut first: Vec<&str> = Vec::new();
     let mut purge: Vec<&str> = Vec::new();
     for value in &completions {

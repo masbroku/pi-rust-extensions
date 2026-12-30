@@ -1,15 +1,16 @@
 //! `/tool-results [status|preview|stats|reset]`; no argument opens the panel.
 
-use pi_ext_sdk::CompletionItem;
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 
 use crate::config::{Config, FIELDS};
 use crate::lines::{group, short};
 use crate::results::{list_text, purge, store_of};
 use crate::stats::{Stats, sum};
+use crate::store::Store;
 use crate::{Shared, lock, reload, ui};
 
-const SUBCOMMANDS: [(&str, &str); 8] = [
+pub(crate) const SUBCOMMANDS: [(&str, &str); 8] = [
     ("status", "Settings and rules in effect"),
     ("preview", "The last result after the transforms"),
     ("stats", "Characters saved per tool"),
@@ -20,13 +21,21 @@ const SUBCOMMANDS: [(&str, &str); 8] = [
     ("reset", "Clear the saved stats"),
 ];
 
-pub fn complete(prefix: &str) -> Option<Vec<CompletionItem>> {
-    let items: Vec<CompletionItem> = SUBCOMMANDS
+/// Stored results `purge` offers, newest first.
+const MAX_RESULTS: usize = 20;
+
+pub fn complete(store: &Store, prefix: &str) -> Option<Vec<CompletionItem>> {
+    let mut items: Vec<CompletionItem> = SUBCOMMANDS
         .iter()
-        .filter(|(name, _)| name.starts_with(prefix.trim()))
         .map(|(name, what)| CompletionItem::new(*name).description(*what))
         .collect();
-    (!items.is_empty()).then_some(items)
+    if prefix.trim_start().starts_with("purge ") {
+        let results = store.list();
+        items.extend(results.iter().rev().take(MAX_RESULTS).map(|result| {
+            CompletionItem::new(format!("purge {}", result.id)).description(&result.tool)
+        }));
+    }
+    complete_words(prefix, items)
 }
 
 pub fn status_text(config: &Config) -> String {

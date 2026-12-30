@@ -207,3 +207,16 @@ fn config_writes_private_files() {
         0o600
     );
 }
+
+#[test]
+fn completes_actions_and_profiles() {
+    let config: config::Config =
+        serde_json::from_value(json!({"profiles":{"web":{"host":"web.example.com"}}})).unwrap();
+    let values = |prefix: &str| -> Vec<String> {
+        let items = completions(&config, prefix).unwrap_or_default();
+        items.into_iter().map(|item| item.value).collect()
+    };
+    assert_eq!(values("co"), ["connect "]);
+    assert_eq!(values("connect "), ["connect web"]);
+    assert_eq!(values("off "), Vec::<String>::new());
+}

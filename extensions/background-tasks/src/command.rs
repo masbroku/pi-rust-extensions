@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use pi_ext_sdk::CompletionItem;
 use pi_ext_sdk::prelude::*;
+use pi_ext_sdk::{CompletionItem, complete_words};
 
 use crate::registry::{Registry, StartOptions};
 use crate::task::Status;
@@ -88,24 +88,35 @@ async fn report(host: &Host, text: impl Into<String>, error: bool) -> Result<()>
     Ok(())
 }
 
-fn task_completions(
-    registry: &Registry,
-    prefix: &str,
-    running_only: bool,
-) -> Option<Vec<CompletionItem>> {
-    let prefix = prefix.trim();
-    let items: Vec<CompletionItem> = registry
+fn task_items(registry: &Registry, running_only: bool) -> Vec<CompletionItem> {
+    registry
         .tasks()
         .into_iter()
-        .filter(|t| t.id.starts_with(prefix) && (!running_only || t.status == Status::Running))
-        .take(20)
+        .filter(|t| !running_only || t.status == Status::Running)
         .map(|t| {
             CompletionItem::new(t.id.clone())
                 .label(format!("{} {}", t.id, t.name))
                 .description(format!("{} — {}", t.status.label(), t.command))
         })
-        .collect();
-    (!items.is_empty()).then_some(items)
+        .collect()
+}
+
+/// Arguments of `/tasks`: a task, or `widget` and a view.
+pub(crate) fn panel_items(registry: &Registry, prefix: &str) -> Option<Vec<CompletionItem>> {
+    let items = task_items(registry, false)
+        .into_iter()
+        .chain(widget_items());
+    complete_words(prefix, items)
+}
+
+fn widget_items() -> [CompletionItem; 5] {
+    [
+        CompletionItem::new("widget ").description("Change how the task widget shows"),
+        CompletionItem::new("widget collapse").description("Show one line"),
+        CompletionItem::new("widget expand").description("Show every task"),
+        CompletionItem::new("widget auto").description("Collapse with many tasks"),
+        CompletionItem::new("widget toggle").description("Collapse or expand"),
+    ]
 }
 
 /// The rest of `/tasks widget ...`, or `None` for a task id.
@@ -142,7 +153,7 @@ pub fn register(ext: Extension, registry: Arc<Registry>) -> Extension {
         r.clone(),
         r.clone(),
     );
-    let (logs_c, kill_c) = (r.clone(), r);
+    let (tasks_c, logs_c, kill_c) = (r.clone(), r.clone(), r);
     ext.command(
         "bg",
         "Start a tracked shell command: /bg [--no-survive-reload] [--agent] [--name \"Task name\"] <command>",
@@ -183,6 +194,10 @@ pub fn register(ext: Extension, registry: Arc<Registry>) -> Extension {
             panel::open(ctx.host().clone(), registry, args.trim().to_owned()).await
         }
     })
+    .completions("tasks", move |prefix, _host| {
+        let items = panel_items(&tasks_c, &prefix);
+        async move { Ok(items) }
+    })
     .command("bg-tasks", "Open the background task manager", move |args, ctx: CommandCtx| {
         let registry = tasks2.clone();
         async move {
@@ -215,7 +230,7 @@ pub fn register(ext: Extension, registry: Arc<Registry>) -> Extension {
     })
     .completions("logs", move |prefix, _host| {
         let registry = logs_c.clone();
-        async move { Ok(task_completions(&registry, &prefix, false)) }
+        async move { Ok(complete_words(&prefix, task_items(&registry, false))) }
     })
     .command("kill", "Stop a running background task: /kill <id>", move |args, ctx: CommandCtx| {
         let registry = kill.clone();
@@ -233,7 +248,7 @@ pub fn register(ext: Extension, registry: Arc<Registry>) -> Extension {
     })
     .completions("kill", move |prefix, _host| {
         let registry = kill_c.clone();
-        async move { Ok(task_completions(&registry, &prefix, true)) }
+        async move { Ok(complete_words(&prefix, task_items(&registry, true))) }
     })
     .command("bg-clear", "Remove finished background tasks and their output", move |_args, ctx: CommandCtx| {
         let registry = clear.clone();

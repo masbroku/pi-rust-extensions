@@ -1,6 +1,7 @@
 //! Nested tasks on a session board shared by scoped pi agents and Paseo.
 
 mod board;
+mod complete;
 mod config;
 mod delegate;
 #[cfg(test)]
@@ -67,6 +68,11 @@ fn extension(config: Config, scope: Scope) -> Extension {
                 async move { store.command(ctx.host().clone(), args).await }
             },
         );
+        let completed = store.clone();
+        ext = ext.completions(command, move |prefix, _host| {
+            let items = complete::completions(&completed, &prefix);
+            async move { Ok(items) }
+        });
     }
     for event in [
         "session_start",
