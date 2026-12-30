@@ -274,3 +274,33 @@ async fn widget_resize_reaches_surface_handler() {
     host.answer(&id, Value::Null).await;
     host.finish().await.unwrap();
 }
+
+#[tokio::test]
+async fn header_calls_send_collapsed_expanded_and_null_lines() {
+    let ext = Extension::new("header").command("header", "", |_, ctx: CommandCtx| async move {
+        let host = ctx.host();
+        host.set_header(["acme"]).await?;
+        host.set_header_with_expanded(["acme"], vec!["acme".to_owned(), "keys".to_owned()])
+            .await?;
+        host.clear_header().await
+    });
+    let mut host = TestHost::start(ext);
+    host.initialize().await;
+    host.request(
+        4,
+        "command.run",
+        json!({ "name": "header", "args": "", "ctx": ctx() }),
+    )
+    .await;
+    for expected in [
+        json!({ "lines": ["acme"] }),
+        json!({ "lines": ["acme"], "expandedLines": ["acme", "keys"] }),
+        json!({ "lines": null }),
+    ] {
+        let (id, params) = host.expect_request("ui.setHeader").await;
+        assert_eq!(params, expected);
+        host.answer(&id, Value::Null).await;
+    }
+    assert_eq!(host.expect_response(4).await["result"], Value::Null);
+    host.finish().await.unwrap();
+}

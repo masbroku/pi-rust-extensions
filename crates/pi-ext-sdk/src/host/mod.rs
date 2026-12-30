@@ -1,4 +1,5 @@
 mod agent;
+mod header;
 mod register;
 mod session;
 mod ui;
@@ -135,12 +136,12 @@ impl Host {
         paths::project_path(self.cwd(), std::path::Path::new(".pi").join(rel))
     }
 
-    /// Resize and close events of widget and footer surfaces.
+    /// Resize and close events of widget, header, and footer surfaces.
     pub fn surface_events(&self) -> SurfaceEvents {
         self.inner.surfaces.subscribe()
     }
 
-    /// The last width pi sent for `surface` (`widget:<key>`, `footer`, or a panel id).
+    /// The last width pi sent for `surface` (`widget:<key>`, `header`, `footer`, or a panel id).
     pub fn surface_width(&self, surface: &str) -> Option<usize> {
         self.inner.surfaces.width(surface)
     }

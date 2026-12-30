@@ -69,7 +69,7 @@ pub fn main() -> ExitCode {
 | `.autocomplete(&["@"], \|req: AutocompleteRequest, host\| ...)` | Editor suggestions. Return `None` to keep the suggestions of pi. |
 | `.on_start(\|host\| ...)` | Runs in its own task at the first `session_start`, when `host.snapshot()` holds the session ctx. |
 | `.on_shutdown(\|host\| ...)` | Runs one time on `shutdown`, `exit`, or EOF. The limit is 1.5 seconds. |
-| `.on_surface(\|event: SurfaceEvent, host\| ...)` | Runs when pi resizes or removes a widget or the footer. |
+| `.on_surface(\|event: SurfaceEvent, host\| ...)` | Runs when pi resizes or removes a widget, the header, or the footer. |
 | `.on_theme_change(\|theme: Theme, host\| ...)` | Runs when the TUI theme changes. `Theme::fg(token, text)` and `Theme::rgb(token)` use pi's colors. |
 | `.run()` | Builds a tokio runtime and serves stdin and stdout. Returns `ExitCode::FAILURE` on a protocol failure. With `--describe` among the arguments, it prints the describe document and exits instead; see `docs/describe.md`. |
 | `.serve(reader, writer)` | Serves any `AsyncRead` and `AsyncWrite`. Use it in tests with `tokio::io::duplex`. |
@@ -115,8 +115,8 @@ When you drop a `Host` request future, the SDK sends `$/cancelRequest` to pi. pi
 | --- | --- |
 | Raw | `call(method, params)`, `call_as::<T>(..)`, `notify(method, params)`, `pi_call(target, method, args)` |
 | State | `init()` (`init().has_feature("toolRenderers")` tells which optional protocol parts the host speaks), `snapshot()` (last ctx snapshot), `has_ui()`, `cwd()`, `agent_dir()`, `project_dir()` |
-| UI | `notify_info`, `notify_warning`, `notify_error`, `notify_as`, `select`, `confirm`, `input`, `editor`, `set_status`, `set_widget(key, lines, Placement)`, `clear_widget`, `set_footer(lines)`, `clear_footer`, `set_title`, `set_working_message`, `set_working_indicator(frames, interval_ms)`, `set_working_visible`, `set_hidden_thinking_label`, `set_chat_style(&ChatStyle)`, `theme()`, `set_editor_text`, `editor_text`, `write_terminal`, `panel(lines)` |
-| Surfaces | `surface_events()` (resize and close of `widget:<key>` and `footer`), `surface_width(surface)` |
+| UI | `notify_info`, `notify_warning`, `notify_error`, `notify_as`, `select`, `confirm`, `input`, `editor`, `set_status`, `set_widget(key, lines, Placement)`, `clear_widget`, `set_footer(lines)`, `clear_footer`, `set_header(lines)`, `set_header_with_expanded(lines, expanded)`, `clear_header`, `set_title`, `set_working_message`, `set_working_indicator(frames, interval_ms)`, `set_working_visible`, `set_hidden_thinking_label`, `set_chat_style(&ChatStyle)`, `theme()`, `set_editor_text`, `editor_text`, `write_terminal`, `panel(lines)` |
+| Surfaces | `surface_events()` (resize and close of `widget:<key>`, `header`, and `footer`), `surface_width(surface)` |
 | Session | `send_message(CustomMessage)`, `send_user_message`, `append_entry(custom_type, &T)`, `entries()`, `find_custom_message_ids(custom_type, ids)` (`None` when the host lacks the feature), `branch(from_id)`, `entries_of::<T>(custom_type)`, `set_session_name`, `session_name` |
 | Model and tools | `model`, `set_model`, `thinking_level`, `set_thinking_level`, `active_tools`, `set_active_tools`, `all_tools`, `all_commands`, `flag::<T>(name)` |
 | Settings | `settings::<T>(namespace)` returns `Option<T>`, `all_settings()`, `set_settings(namespace, value, SettingsScope::Global)` |
@@ -164,7 +164,7 @@ async fn pick(host: Host) -> Result<Value> {
 - When you drop an open panel, the SDK sends `ui.close`.
 - `Key::parse(raw)` reads raw terminal input: arrows, enter, escape, tab, backspace, ctrl and alt keys, and kitty `CSI u` keys. `key.is("ctrl+c")` compares with a name. `key.is_cancel()` is true for escape, ctrl+c, and `q`.
 
-## Widgets and footer
+## Widgets, header, and footer
 
 ```rust,no_run
 use pi_ext_sdk::prelude::*;
@@ -181,6 +181,8 @@ fn ext() -> Extension {
     })
 }
 ```
+
+`set_header` replaces the logo, version, and key hints at the top of the TUI. It needs a host with the feature `ui.setHeader`; test it with `init().has_feature("ui.setHeader")`. The last extension that sets a header owns it. The extension it replaced gets `SurfaceEvent::Closed` for `header`. Do not call `set_header` in answer to that event, or two extensions replace each other without end.
 
 ## Helpers
 
