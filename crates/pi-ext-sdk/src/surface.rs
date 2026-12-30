@@ -6,7 +6,8 @@ use tokio::sync::{broadcast, mpsc};
 use crate::keys::Key;
 use crate::panel::{KeyInput, PanelEvent, PanelMessage};
 
-/// A change to a widget (`widget:<key>`) or the footer (`footer`) surface.
+/// A change to a widget (`widget:<key>`), the header (`header`), or the footer (`footer`) surface.
+/// `Closed` for `header` means another extension replaced it; setting it again takes it back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SurfaceEvent {
     Resize { surface: String, width: usize },

@@ -319,7 +319,7 @@ impl Extension {
         self
     }
 
-    /// Runs for each resize or close of a widget or footer surface.
+    /// Runs for each resize or close of a widget, header, or footer surface.
     pub fn on_surface<F, Fut>(mut self, handle: F) -> Self
     where
         F: Fn(SurfaceEvent, Host) -> Fut + Send + Sync + 'static,
